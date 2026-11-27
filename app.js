@@ -534,7 +534,9 @@
   try { S.visao = localStorage.getItem("livia_visao") || ""; } catch (e) { S.visao = ""; }
   // Quem entrou define o que aparece: Dra. Lívia vê retornos, dúvidas e lâminas; a Equipe vê agendar e cobrar.
   // (no site o perfil vem do login; na página do Claude dá para escolher em Mais)
-  const ehDra = () => MODO === "supabase" ? /l[ií]via/i.test(S.eu || "") : S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
+  // Equipe pode espiar o perfil da Dra. (só visualizar, nada muda)
+  const ehDra = () => !!S.espiar || ehDraDeVerdade();
+  const ehDraDeVerdade = () => MODO === "supabase" ? /l[ií]via/i.test(S.eu || "") : S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
   // quem pode informar que a lâmina chegou: no site, só quem entrou como Dra. Lívia (o banco também confere)
   const souDra = () => true; // a Dra. e a equipe podem informar (deixado como função caso a regra mude)
   const usarRecente = pid => { S.recentes = [pid, ...S.recentes.filter(x => x !== pid)].slice(0, 5); };
@@ -592,7 +594,8 @@
     renderCasca();
     const v = $("#view"), y = window.scrollY;
     const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas }[S.tab];
-    v.innerHTML = (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
+    document.body.classList.toggle("espiando", !!S.espiar);
+    v.innerHTML = (S.espiar ? `<div class="espiar-bar"><span><b>👀 Vendo como a Dra. Lívia</b><small>só visualizar, nada é alterado</small></span><button class="btn sm" data-action="sairEspiar">Voltar ao meu</button></div>` : "") + (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
     if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
     S.entrar = false;
@@ -1221,7 +1224,8 @@
   /* ---------- Mais, Avisos e Busca ---------- */
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
-    abrirModal(`<div class="sh-b"><div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+    abrirModal(`<div class="sh-b">${!ehDraDeVerdade() ? (S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${CFG.fotoEquipe || "icones/foto-equipe.jpg"}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização da Dra.</small></span>${ic("seta", "sm")}</button>`
+      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1324,6 +1328,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1331,6 +1336,8 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "espiar": S.espiar = true; S.f.inbox = "tudo"; fecharModal(); ir("hoje"); toast("👀 Vendo o perfil da Dra. · só visualizar"); break;
+      case "sairEspiar": S.espiar = false; S.f.inbox = "tudo"; fecharModal(); ir("hoje"); break;
       case "demanda": modalDemanda(id); break;
       case "demPausa": { const d = S.demandas.find(x => x.id === id); if (d) acao(() => DB.alterar("demandas", id, { ativa: !d.ativa }), d.ativa ? "Pedido pausado" : "Pedido ativado"); break; }
       case "demExcluir": { const d = S.demandas.find(x => x.id === id); if (d && confirm("Excluir o pedido \"" + d.texto + "\"?")) { fecharModal(); acao(() => DB.excluir("demandas", id), "Pedido excluído"); } break; }
@@ -1448,6 +1455,7 @@
     }
     const f = e.target.closest("form[data-form]");
     if (!f) return;
+    if (S.espiar) { toast("👀 Só visualização."); return; }
     if (f.dataset.form === "demanda") {
       const fd = new FormData(f), freq = fd.get("freq") || "uma", id = fd.get("id");
       const row = { texto: (fd.get("texto") || "").trim(), freq, dias: freq === "semana" ? fd.getAll("dias").map(Number) : null,
@@ -1490,7 +1498,7 @@
     let row = null, x0 = 0, y0 = 0, dx = 0, modo = "", acaoBtn = null;
     const LIM = 90, MAX = 130;
     document.addEventListener("touchstart", e => {
-      const r = e.target.closest(".row[data-card]"); if (!r || e.target.closest("input,textarea,select,.exp") || $("#modalCard")) return;
+      const r = e.target.closest(".row[data-card]"); if (S.espiar || !r || e.target.closest("input,textarea,select,.exp") || $("#modalCard")) return;
       row = r; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; modo = "";
       acaoBtn = r.querySelector(".acts .acao.cheia");
     }, { passive: true });
@@ -1523,7 +1531,7 @@
     let c = null, x0 = 0, y0 = 0, dx = 0, modo = "";
     const LIM = 100;
     document.addEventListener("touchstart", e => {
-      const f = e.target.closest(".foco[data-foco]"); if (!f || e.target.closest("a") || $("#modalCard")) return;
+      const f = e.target.closest(".foco[data-foco]"); if (S.espiar || !f || e.target.closest("a") || $("#modalCard")) return;
       c = f; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; modo = "";
     }, { passive: true });
     document.addEventListener("touchmove", e => {
