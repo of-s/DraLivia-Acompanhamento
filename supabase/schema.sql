@@ -21,7 +21,7 @@ create table if not exists public.pacotes (
   id           uuid primary key default gen_random_uuid(),
   paciente_id  uuid not null references public.pacientes(id) on delete cascade,
   data_compra  date not null default current_date,
-  qtd_laminas  int  not null check (qtd_laminas > 0),
+  qtd_laminas  int  not null default 3 check (qtd_laminas > 0),  -- sempre 3
   descricao    text,
   obs          text,
   criado_em    timestamptz not null default now(),
@@ -60,6 +60,13 @@ create table if not exists public.tarefas (
   atualizado_em  timestamptz,
   atualizado_por text
 );
+-- Consultas pagas: pagamento, chegada da lâmina e pacote usado
+alter table public.tarefas add column if not exists pagamento text
+  check (pagamento in ('pago','pendente_lamina','pendente_consulta','pendente_complemento'));
+alter table public.tarefas add column if not exists pago_em   timestamptz;
+alter table public.tarefas add column if not exists lamina_em date;
+alter table public.tarefas add column if not exists pacote_id uuid references public.pacotes(id) on delete set null;
+
 create index if not exists tarefas_aberto_idx on public.tarefas (tipo, status, prazo);
 
 -- Quem mexeu por último fica registrado automaticamente

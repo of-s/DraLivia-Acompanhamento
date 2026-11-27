@@ -3,7 +3,7 @@
 (() => {
   const CFG = Object.assign({
     nome: "Dra. Lívia", supabaseUrl: "", supabaseAnonKey: "",
-    prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 1
+    prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 3
   }, window.CONSULTORIO || {});
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
@@ -100,7 +100,7 @@
       async excluir(tab, id) {
         const db = load(); db[tab] = db[tab].filter(x => x.id !== id);
         if (tab === "pacientes") for (const t of ["pacotes", "laminas", "tarefas"]) db[t] = db[t].filter(x => x.paciente_id !== id);
-        if (tab === "pacotes") db.laminas.forEach(l => { if (l.pacote_id === id) l.pacote_id = null; });
+        if (tab === "pacotes") [...db.laminas, ...db.tarefas].forEach(l => { if (l.pacote_id === id) l.pacote_id = null; });
         save();
       },
       async upsertPacientes(rows) {
@@ -171,7 +171,7 @@
           await serial("pacientes/" + b, () => tentar(() => db.doc("pacientes/" + b).set({ rows: { ...m } })));
           return;
         }
-        if (tab === "pacotes") for (const l of [...cache.laminas.values()]) if (l.pacote_id === id) await this.alterar("laminas", l.id, { pacote_id: null });
+        if (tab === "pacotes") { for (const l of [...cache.laminas.values()]) if (l.pacote_id === id) await this.alterar("laminas", l.id, { pacote_id: null }); for (const t of [...cache.tarefas.values()]) if (t.pacote_id === id) await this.alterar("tarefas", t.id, { pacote_id: null }); }
         cache[tab].delete(id); await apagarDoc(tab, id);
       },
       async upsertPacientes(rows, progresso) {
@@ -184,32 +184,33 @@
   }
 
   function seed() {
-    const ago = ms => new Date(Date.now() - ms).toISOString();
+    const ago = ms => new Date(Date.now() - ms).toISOString(), em = ms => new Date(Date.now() + ms).toISOString();
     const P = (nome, cpf, tel) => ({ id: uid(), nome, cpf, telefone: tel, email: "", obs: "", criado_em: nowISO(), criado_por: "exemplo" });
     const p = [
       P("Ana Beatriz Souza (exemplo)", "52998224725", "21987654321"),
       P("Carla Mendes Oliveira (exemplo)", "11144477735", "21991234567"),
       P("Juliana Ferreira Lima (exemplo)", "39053344705", "11988887777"),
-      P("Patrícia Rocha Alves (exemplo)", "86288366757", "")
+      P("Patrícia Rocha Alves (exemplo)", "86288366757", "21977776666"),
+      P("Renata Gomes Prado (exemplo)", "", "21966665555"),
+      P("Bruna Teixeira Melo (exemplo)", "", "21955554444")
     ];
     const pk = [
-      { id: uid(), paciente_id: p[1].id, data_compra: toDateInput(ago(40 * D)), qtd_laminas: 1, descricao: "Pacote 1", obs: "" },
-      { id: uid(), paciente_id: p[1].id, data_compra: toDateInput(ago(40 * D)), qtd_laminas: 1, descricao: "Pacote 2", obs: "" },
-      { id: uid(), paciente_id: p[1].id, data_compra: toDateInput(ago(40 * D)), qtd_laminas: 1, descricao: "Pacote 3", obs: "" }
+      { id: uid(), paciente_id: p[1].id, data_compra: toDateInput(ago(40 * D)), qtd_laminas: 3, descricao: "Pacote 1", obs: "" },
+      { id: uid(), paciente_id: p[1].id, data_compra: toDateInput(ago(40 * D)), qtd_laminas: 3, descricao: "Pacote 2", obs: "" }
     ];
-    const lm = [
-      { id: uid(), paciente_id: p[1].id, pacote_id: pk[0].id, enviada_em: toDateInput(ago(20 * D)), recebida_em: toDateInput(ago(9 * D)), rastreio: "BR123456789BR", obs: "" },
-      { id: uid(), paciente_id: p[2].id, pacote_id: null, enviada_em: toDateInput(ago(5 * D)), recebida_em: null, rastreio: "", obs: "Avulsa" }
-    ];
-    const T = (o) => ({ id: uid(), status: "aberta", resposta: "", data_consulta: null, lamina_id: null, concluida_em: null, criado_em: nowISO(), criado_por: "exemplo", ...o });
+    const T = (o) => ({ id: uid(), status: "aberta", resposta: "", data_consulta: null, concluida_em: null, criado_em: nowISO(), criado_por: "exemplo", ...o });
     const tf = [
-      T({ paciente_id: p[0].id, tipo: "feedback", descricao: "Consulta online", data_ref: ago(80 * H), prazo: new Date(Date.now() - 8 * H).toISOString() }),
-      T({ paciente_id: p[3].id, tipo: "feedback", descricao: "Retorno presencial", data_ref: ago(60 * H), prazo: new Date(Date.now() + 12 * H).toISOString() }),
-      T({ paciente_id: p[2].id, tipo: "duvida", status: "aguardando_dra", descricao: "Posso tomar o manipulado junto com o anticoncepcional?", data_ref: ago(30 * H), prazo: new Date(Date.now() + 18 * H).toISOString() }),
+      T({ paciente_id: p[0].id, tipo: "feedback", descricao: "", data_ref: ago(80 * H), prazo: ago(8 * H) }),
+      T({ paciente_id: p[3].id, tipo: "feedback", descricao: "Retorno com exames", data_ref: ago(60 * H), prazo: em(12 * H) }),
+      T({ paciente_id: p[5].id, tipo: "feedback", descricao: "", data_ref: ago(10 * H), prazo: em(62 * H) }),
+      T({ paciente_id: p[2].id, tipo: "duvida", status: "aguardando_dra", descricao: "Posso tomar o manipulado junto com o anticoncepcional?", data_ref: ago(30 * H), prazo: em(18 * H) }),
       T({ paciente_id: p[0].id, tipo: "duvida", status: "respondida", descricao: "Qual o melhor horário para a coleta?", resposta: "Pela manhã, em jejum.", data_ref: ago(50 * H), prazo: ago(2 * H) }),
-      T({ paciente_id: p[1].id, tipo: "acompanhamento", descricao: "Agendar consulta após recebimento da lâmina", lamina_id: lm[0].id, data_ref: lm[0].recebida_em + "T12:00:00", prazo: new Date(new Date(lm[0].recebida_em + "T12:00").getTime() + 7 * D).toISOString() })
+      T({ paciente_id: p[4].id, tipo: "acompanhamento", pagamento: "pago", pago_em: ago(6 * D), lamina_em: null, data_ref: ago(6 * D), prazo: null, descricao: "" }),
+      T({ paciente_id: p[1].id, tipo: "acompanhamento", pagamento: "pago", pago_em: ago(12 * D), lamina_em: toDateInput(ago(3 * H)), pacote_id: pk[0].id, data_ref: ago(12 * D), prazo: em(7 * D), descricao: "" }),
+      T({ paciente_id: p[2].id, tipo: "acompanhamento", pagamento: "pendente_complemento", pago_em: null, lamina_em: toDateInput(ago(2 * D)), data_ref: ago(2 * D), prazo: null, descricao: "Pagou a lâmina em março" }),
+      T({ paciente_id: p[3].id, tipo: "acompanhamento", status: "agendada", pagamento: "pago", pago_em: ago(20 * D), lamina_em: toDateInput(ago(9 * D)), data_consulta: em(3 * D), data_ref: ago(20 * D), prazo: null, descricao: "" })
     ];
-    return { pacientes: p, pacotes: pk, laminas: lm, tarefas: tf };
+    return { pacientes: p, pacotes: pk, laminas: [], tarefas: tf };
   }
 
   /* ================= estado ================= */
@@ -217,7 +218,8 @@
   const pac = id => S.pacientes.find(p => p.id === id) || { nome: "(paciente removida)" };
   const abertas = tipo => S.tarefas.filter(t => t.tipo === tipo && t.status !== "concluida");
   const porPrazo = (a, b) => new Date(a.prazo || 8.64e15) - new Date(b.prazo || 8.64e15);
-  const enviadas = pacoteId => S.laminas.filter(l => l.pacote_id === pacoteId).length;
+  // lâminas usadas do pacote: usos avulsos (laminas) + consultas em que a lâmina chegou pelo pacote
+  const enviadas = pacoteId => S.laminas.filter(l => l.pacote_id === pacoteId).length + S.tarefas.filter(t => t.pacote_id === pacoteId).length;
   const saldoPacote = pk => pk.qtd_laminas - enviadas(pk.id);
   const pacotesDe = pid => S.pacotes.filter(k => k.paciente_id === pid).sort((a, b) => (a.data_compra || "").localeCompare(b.data_compra || ""));
   const saldoPaciente = pid => pacotesDe(pid).reduce((s, k) => s + Math.max(0, saldoPacote(k)), 0);
@@ -326,6 +328,7 @@
 
 
   /* ================= salvar ================= */
+  const pacoteLivre = pid => pacotesDe(pid).find(k => saldoPacote(k) > 0);
   async function salvar(tipo, fd, formEl) {
     const v = Object.fromEntries(fd.entries());
     if ("paciente_id" in v && !v.paciente_id) { toast("Escolha a paciente na lista."); return; }
@@ -333,26 +336,35 @@
     const voltar = formEl.dataset.voltar;
     const fim = () => { fecharModal(); if (voltar) modalFicha(voltar); };
     const ins = (tab, rows, msg) => acao(async () => { await DB.inserir(tab, rows); fim(); }, msg);
+    const agora = new Date();
     switch (tipo) {
-      case "feedback": {
-        const ref = new Date(v.data_ref);
-        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aberta", descricao: v.descricao, data_ref: ref.toISOString(), prazo: new Date(ref.getTime() + CFG.prazoFeedbackHoras * H).toISOString() }], "✓ Feedback lançado");
+      case "feedback":
+        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aberta", descricao: v.descricao || "", data_ref: agora.toISOString(), prazo: new Date(agora.getTime() + CFG.prazoFeedbackHoras * H).toISOString() }], `✓ Retorno cadastrado · a Dra. tem até ${fmtDH(agora.getTime() + CFG.prazoFeedbackHoras * H)}`);
+      case "duvida":
+        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aguardando_dra", descricao: v.descricao, data_ref: agora.toISOString(), prazo: new Date(agora.getTime() + CFG.prazoDuvidaHoras * H).toISOString() }], "✓ Dúvida enviada para a Dra.");
+      case "pagou": {
+        if (abertas("acompanhamento").some(t => t.paciente_id === pid && etapa(t) === "aguardando")) { toast("Essa paciente já está aguardando a lâmina."); return; }
+        const d = new Date(v.pago_em + "T12:00").toISOString();
+        return ins("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", pagamento: "pago", pago_em: d, lamina_em: null, data_ref: d, prazo: null, descricao: v.descricao || "" }], "✓ Consulta paga · aguardando a lâmina");
       }
-      case "duvida": {
-        const ref = new Date(v.data_ref);
-        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aguardando_dra", descricao: v.descricao, data_ref: ref.toISOString(), prazo: new Date(ref.getTime() + CFG.prazoDuvidaHoras * H).toISOString() }], "✓ Dúvida enviada para a Dra.");
-      }
-      case "acompanhamento": {
-        const ref = new Date(v.data_ref + "T12:00");
-        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aberta", descricao: v.descricao, data_ref: ref.toISOString(), prazo: new Date(ref.getTime() + CFG.prazoAgendarDias * D).toISOString() }], "✓ Acompanhamento lançado");
+      case "chegou": {
+        const lam = v.lamina_em || toDateInput(agora);
+        const prazoAg = new Date(new Date(lam + "T12:00").getTime() + CFG.prazoAgendarDias * D).toISOString();
+        const tId = v.vincular || "";
+        const t0 = tId && S.tarefas.find(t => t.id === tId);
+        const pacPid = t0 ? t0.paciente_id : pid;
+        const k = v.usar_pacote ? pacoteLivre(pacPid) : null;
+        const nome = primeiroNome(pac(pacPid).nome);
+        if (t0) return acao(async () => { await DB.alterar("tarefas", tId, { lamina_em: lam, prazo: prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null) }); fim(); }, `✓ Lâmina de ${nome} registrada · a equipe já pode agendar`);
+        const pg = v.pagamento || "pago";
+        return ins("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", pagamento: pg, pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: pg === "pago" ? prazoAg : null, descricao: v.descricao || "" }],
+          pg === "pago" ? `✓ Lâmina de ${nome} registrada · a equipe já pode agendar` : `✓ Lâmina de ${nome} registrada · pagamento pendente`);
       }
       case "pacote": {
         const n = Math.max(1, +v.n || 1), ja = pacotesDe(pid).length;
-        const rows = Array.from({ length: n }, (_, i) => ({ paciente_id: pid, data_compra: v.data_compra, qtd_laminas: Math.max(1, +v.qtd_laminas || 1), descricao: "Pacote " + (ja + i + 1), obs: v.obs || null }));
-        return ins("pacotes", rows, `✓ ${n} pacote(s) lançado(s)`);
+        const rows = Array.from({ length: n }, (_, i) => ({ paciente_id: pid, data_compra: v.data_compra, qtd_laminas: CFG.laminasPorPacote, descricao: "Pacote " + (ja + i + 1), obs: v.obs || null }));
+        return ins("pacotes", rows, `✓ ${n} pacote${n > 1 ? "s" : ""} · ${n * CFG.laminasPorPacote} lâminas`);
       }
-      case "lamina":
-        return ins("laminas", [{ paciente_id: pid, pacote_id: v.pacote_id || null, enviada_em: v.enviada_em, rastreio: v.rastreio || null, obs: v.obs || null }], "✓ Envio registrado");
       case "paciente": {
         const cpf = so(v.cpf) || null;
         if (cpf && cpf.length !== 11) { toast("CPF precisa ter 11 números."); return; }
@@ -361,22 +373,11 @@
         return acao(async () => { if (v.id) await DB.alterar("pacientes", v.id, row); else await DB.inserir("pacientes", [row]); fecharModal(); if (v.id) modalFicha(v.id); }, cpf && !cpfValido(cpf) ? "Salvo, mas confira o CPF (dígito inválido)" : "✓ Paciente salva");
       }
       case "responder":
-        return acao(async () => { await DB.alterar("tarefas", v.id, { resposta: v.resposta, status: "respondida" }); fim(); }, "✓ Resposta salva, equipe vai repassar");
+        return acao(async () => { await DB.alterar("tarefas", v.id, { resposta: v.resposta, status: "respondida" }); fim(); }, "✓ Resposta salva · a equipe vai repassar");
       case "agendar":
         return acao(async () => { await DB.alterar("tarefas", v.id, { data_consulta: new Date(v.data_consulta).toISOString(), status: "agendada" }); fim(); }, "✓ Consulta agendada");
-      case "receber":
-        return acao(async () => {
-          const l = S.laminas.find(x => x.id === v.id);
-          await DB.alterar("laminas", v.id, { recebida_em: v.recebida_em });
-          if (v.criar) {
-            const ref = new Date(v.recebida_em + "T12:00");
-            await DB.inserir("tarefas", [{ paciente_id: l.paciente_id, tipo: "acompanhamento", status: "aberta", lamina_id: l.id, descricao: "Agendar consulta após recebimento da lâmina", data_ref: ref.toISOString(), prazo: new Date(ref.getTime() + CFG.prazoAgendarDias * D).toISOString() }]);
-          }
-          fim();
-        }, v.criar ? "✓ Recebida · acompanhamento criado" : "✓ Recebida");
     }
   }
-
 
   /* ================= interface ================= */
   const ICONS = {
@@ -400,12 +401,15 @@
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     spark: '<path d="M12 3c.4 4.4 2.6 6.6 7 7-4.4.4-6.6 2.6-7 7-.4-4.4-2.6-6.6-7-7 4.4-.4 6.6-2.6 7-7Z"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    reabrir: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
+    reabrir: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    pag: '<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
+    sino: '<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>',
+    hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>'
   };
   const ic = (n, c = "") => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
   const PAGINAS = {
     inicio: { t: "Início", i: "home" }, feedback: { t: "Feedback 72h", i: "feedback", curto: "Feedback" },
-    consultas: { t: "Consultas", i: "cal" }, laminas: { t: "Lâminas", i: "lamina" },
+    consultas: { t: "Consultas pagas", i: "cal", curto: "Consultas" }, pacotes: { t: "Pacotes", i: "lamina" },
     duvidas: { t: "Dúvidas", i: "duvida" }, pacientes: { t: "Pacientes", i: "users" }, importar: { t: "Importar do DS", i: "upload" }
   };
   const CORES = ["#643660", "#8C4479", "#9A6B8F", "#5B4A8B", "#3F6E73", "#A0524F", "#6E5A3A", "#4E6A8C"];
@@ -422,10 +426,14 @@
   const diaHora = v => { const d = new Date(v); return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "") + " · " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
   const waTexto = (tel, txt) => { const l = waLink(tel); return l ? l + (txt ? "?text=" + encodeURIComponent(txt) : "") : ""; };
   const MSG = Object.assign({
-    feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Passando para saber como você está depois do atendimento. 💜",
-    consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Vimos que sua lâmina chegou. Vamos agendar sua consulta de acompanhamento? Qual dia e horário ficam melhores para você?",
-    resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}"
+    feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
+    consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
+    resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}",
+    pendente_lamina: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para seguirmos com a análise, falta o pagamento da lâmina. Posso te enviar os dados?",
+    pendente_consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para agendarmos sua consulta, falta o pagamento da consulta. Posso te enviar os dados?",
+    pendente_complemento: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Como o prazo da consulta anterior venceu, falta o complemento para uma nova consulta. Posso te enviar os dados?"
   }, CFG.mensagens || {});
+  const PAG = { pago: "Pago", pendente_lamina: "Falta pagar a lâmina", pendente_consulta: "Falta pagar nova consulta", pendente_complemento: "Falta complementar (prazo vencido)" };
   const msg = (k, p, extra = {}) => MSG[k].replace("{nome}", primeiroNome(p.nome)).replace("{resposta}", extra.resposta || "");
 
   function anel(t) {
@@ -444,17 +452,21 @@
   const fb = () => abertas("feedback");
   const dvDra = () => abertas("duvida").filter(t => t.status === "aguardando_dra");
   const dvRep = () => abertas("duvida").filter(t => t.status === "respondida");
-  const acAg = () => abertas("acompanhamento").filter(t => t.status !== "agendada");
-  const acMarc = () => abertas("acompanhamento").filter(t => t.status === "agendada");
-  const transito = () => S.laminas.filter(l => !l.recebida_em);
+  // Consulta paga: aguardando lâmina → (pagamento pendente) → agendar → agendada → feita
+  const laminaEm = t => t.lamina_em || (t.pagamento == null ? String(t.data_ref || "").slice(0, 10) : null); // registros antigos
+  const pendente = t => !!t.pagamento && t.pagamento !== "pago";
+  const etapa = t => t.status === "concluida" ? "feita" : t.status === "agendada" ? "agendada" : pendente(t) ? "pagar" : !laminaEm(t) ? "aguardando" : "agendar";
+  const naEtapa = e => abertas("acompanhamento").filter(t => etapa(t) === e);
+  const acAg = () => naEtapa("agendar"), acMarc = () => naEtapa("agendada"), acPagar = () => naEtapa("pagar"), acEspera = () => naEtapa("aguardando");
+  const recente = t => laminaEm(t) && Date.now() - new Date(laminaEm(t) + "T23:59") < D;
   const comSaldo = () => S.pacientes.filter(p => saldoPaciente(p.id) > 0);
+  try { S.visao = localStorage.getItem("livia_visao") || ""; } catch (e) { S.visao = ""; }
 
   function contagens() {
     const f = fb(), a = acAg();
     return {
       feedback: { n: f.length, late: f.filter(atrasada).length },
-      consultas: { n: a.length, late: a.filter(atrasada).length },
-      laminas: { n: comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0) + transito().length, late: 0 },
+      consultas: { n: a.length + acPagar().length, late: a.filter(atrasada).length },
       duvidas: { n: dvDra().length + dvRep().length, late: [...dvDra(), ...dvRep()].filter(atrasada).length }
     };
   }
@@ -464,7 +476,7 @@
     const item = k => { const n = c[k]; return n ? `<span class="cnt ${n.late ? "late" : ""}">${n.late || n.n}</span>` : ""; };
     $("#sidenav").innerHTML = Object.entries(PAGINAS).filter(([k]) => k !== "importar").map(([k, p]) =>
       `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(p.i)}${p.t}${c[k] ? item(k) : ""}</button>`).join("");
-    $("#bottomnav").innerHTML = ["inicio", "feedback", "consultas", "laminas", "duvidas"].map(k => {
+    $("#bottomnav").innerHTML = ["inicio", "feedback", "consultas", "pacotes", "duvidas"].map(k => {
       const p = PAGINAS[k], n = c[k];
       return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(p.i)}<span>${p.curto || p.t}</span>${n && n.n ? `<span class="dot ${n.late ? "" : "calm"}">${n.late || n.n}</span>` : ""}</button>`;
     }).join("");
@@ -478,7 +490,7 @@
     S.pendRender = false;
     renderNav();
     const v = $("#view"), y = window.scrollY;
-    const f = { inicio: vInicio, feedback: vFeedback, consultas: vConsultas, laminas: vLaminas, duvidas: vDuvidas, pacientes: vPacientes, importar: vImportar }[S.tab];
+    const f = { inicio: vInicio, feedback: vFeedback, consultas: vConsultas, pacotes: vPacotes, duvidas: vDuvidas, pacientes: vPacientes, importar: vImportar }[S.tab];
     v.innerHTML = (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
     if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
@@ -509,25 +521,45 @@
     const aberto = S.aberto && S.aberto.id === t.id;
     if (t.tipo === "feedback") {
       lead = t.status === "concluida" ? `<div class="leadic">${ic("check")}</div>` : anel(t);
-      meta = `<span>${ic("feedback", "sm")} Feedback</span><span>atendida ${fmtDH(t.data_ref)}</span>`;
+      meta = `<span>${ic("feedback", "sm")} pediu retorno ${fmtDH(t.data_ref)}</span>`;
       acts = t.status === "concluida" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`
-        : wa(msg("feedback", p)) + `<button class="btn done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Feedback dado</button>`;
+        : wa(msg("feedback", p)) + `<button class="btn done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Retorno feito</button>`;
     } else if (t.tipo === "acompanhamento") {
-      lead = `<div class="leadic ${e === "late" ? "late" : ""}">${ic("cal")}</div>`;
-      meta = t.status === "agendada" ? `<span class="chip ok">${ic("cal", "sm")}${diaHora(t.data_consulta)}</span>` : `<span>lâmina recebida ${fmtData(t.data_ref)}</span>`;
-      if (t.status === "concluida") acts = `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`;
-      else if (t.status === "agendada") acts = `<button class="btn sm" data-action="inline" data-id="${t.id}">Remarcar</button><button class="btn done sm" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>`;
-      else acts = wa(msg("consulta", p)) + `<button class="btn pri" data-action="inline" data-id="${t.id}">${ic("cal", "sm")}Agendar</button>`;
-      if (aberto) inline = `<form class="inline" data-form="agendar" data-inline="${t.id}"><input type="hidden" name="id" value="${t.id}"/>
+      const et = etapa(t), lam = laminaEm(t);
+      const fechar = `<button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button>`;
+      lead = `<div class="leadic ${e === "late" && et === "agendar" ? "late" : ""}">${ic({ aguardando: "hourglass", pagar: "pag", agendar: "cal", agendada: "cal", feita: "check" }[et])}</div>`;
+      const pagoHa = t.pago_em ? Math.floor((Date.now() - new Date(t.pago_em)) / D) : null;
+      if (et === "aguardando") {
+        meta = `<span>consulta paga ${pagoHa == null ? "" : pagoHa <= 0 ? "hoje" : `há ${pagoHa} dia${pagoHa > 1 ? "s" : ""}`}</span><span class="chip">aguardando lâmina</span>`;
+        acts = aberto ? "" : `<button class="btn pri" data-action="inline" data-id="${t.id}">${ic("lamina", "sm")}Lâmina chegou</button>`;
+        if (aberto) { const k = pacoteLivre(t.paciente_id);
+          inline = `<form class="inline" data-form="chegou" data-inline="${t.id}"><input type="hidden" name="vincular" value="${t.id}"/>
+          <label>A lâmina chegou em<input type="date" name="lamina_em" value="${toDateInput(new Date())}" required/></label>
+          ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/> Usar 1 lâmina do pacote (saldo ${saldoPaciente(t.paciente_id)})</label>` : ""}
+          <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${fechar}</form>`; }
+      } else if (et === "pagar") {
+        meta = `<span>lâmina chegou ${fmtData(lam)}</span><span class="chip soon">${ic("pag", "sm")}${PAG[t.pagamento]}</span>`;
+        acts = wa(msg(t.pagamento, p)) + `<button class="btn done" data-action="pago" data-id="${t.id}">${ic("check", "sm")}Pagou</button>`;
+      } else if (et === "agendar") {
+        meta = `<span>lâmina chegou ${fmtData(lam)}</span>${recente(t) ? `<span class="chip marca">${ic("sino", "sm")}novo</span>` : ""}`;
+        acts = aberto ? "" : wa(msg("consulta", p)) + `<button class="btn pri" data-action="inline" data-id="${t.id}">${ic("cal", "sm")}Agendar</button>`;
+      } else if (et === "agendada") {
+        meta = `<span class="chip ok">${ic("cal", "sm")}${diaHora(t.data_consulta)}</span>`;
+        acts = aberto ? "" : `<button class="btn sm" data-action="inline" data-id="${t.id}">Remarcar</button><button class="btn done sm" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>`;
+      } else {
+        meta = `<span>consulta realizada ${fmtData(t.concluida_em)}</span>`;
+        acts = `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`;
+      }
+      if (aberto && (et === "agendar" || et === "agendada")) inline = `<form class="inline" data-form="agendar" data-inline="${t.id}"><input type="hidden" name="id" value="${t.id}"/>
         <label>Dia e hora da consulta<input type="datetime-local" name="data_consulta" required value="${t.data_consulta ? toLocalInput(t.data_consulta) : ""}"/></label>
-        <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button><button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button></form>`;
+        <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${fechar}</form>`;
     } else {
       lead = `<div class="leadic ${e === "late" ? "late" : ""}">${ic("duvida")}</div>`;
-      meta = `<span>dúvida ${t.status === "respondida" ? "respondida" : "para a Dra."}</span>`;
+      meta = `<span>${t.status === "respondida" ? "dúvida respondida pela Dra." : "paciente com dúvida"}</span>`;
       acts = t.status === "aguardando_dra" ? `<button class="btn pri" data-action="nav" data-tab="duvidas">Responder</button>`
         : t.status === "respondida" ? `<button class="btn done" data-action="nav" data-tab="duvidas">Repassar</button>` : "";
     }
-    const prazo = t.status === "concluida" || t.status === "agendada" ? "" : chipPrazo(t);
+    const prazo = t.status === "concluida" || t.status === "agendada" || (t.tipo === "acompanhamento" && etapa(t) !== "agendar") ? "" : chipPrazo(t);
     return `<article class="card ${e === "late" && t.status !== "concluida" ? "late" : ""}" data-card="${t.id}">
       <div class="lead">${lead}</div>
       <div class="body"><button class="nome" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="meta">${meta}${prazo}</div></div>
@@ -537,31 +569,54 @@
   const lista = (arr, vz) => arr.length ? `<div class="stack stag">${arr.map(t => cartao(t)).join("")}</div>` : vz;
 
   /* ---------- Início ---------- */
-  function vInicio() {
-    const c = contagens(), hr = new Date().getHours();
-    const pend = [...fb(), ...dvDra(), ...dvRep(), ...acAg()];
-    const late = pend.filter(atrasada).sort(porPrazo);
-    const hoje = pend.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).sort(porPrazo);
-    const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-    const frase = late.length ? `<span class="chip late"><span class="pt"></span>${late.length} atrasada${late.length > 1 ? "s" : ""}</span> Comece por elas, estão logo abaixo.`
-      : hoje.length ? `<span class="chip soon">${hoje.length} vence${hoje.length > 1 ? "m" : ""} hoje</span> Nada atrasado até agora.`
-      : `<span class="chip ok">${ic("check", "sm")}tudo em dia</span> Nenhuma pendência urgente. Bom trabalho!`;
-    const faces = arr => `<span class="faces">${arr.slice(0, 3).map(t => av(pac(t.paciente_id || t.id).nome)).join("")}</span>`;
-    const tile = (k, icon, n, label, sub, rostos, alerta) => `<button class="tile ${alerta ? "alerta" : ""}" data-action="nav" data-tab="${k}">
+  const ehDra = () => S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
+  const faces = arr => `<span class="faces">${arr.slice(0, 3).map(t => av(pac(t.paciente_id).nome)).join("")}</span>`;
+  const tile = (k, icon, n, label, sub, rostos, alerta) => `<button class="tile ${alerta ? "alerta" : ""}" data-action="nav" data-tab="${k}">
       <span class="top"><span class="bolota">${ic(icon)}</span><span class="seta">${ic("seta", "sm")}</span></span>
       <span class="n num" data-count="${n}">${n}</span><span class="l">${label}</span><span class="s">${rostos || ""}${sub}</span></button>`;
-    const tr = transito();
-    return `<section class="hero"><p class="eyebrow">${data}</p><h2>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? `, <em>${esc(primeiroNome(S.eu))}</em>` : ""}</h2><p class="resumo">${frase}</p></section>
+  const plural = (n, um, varios) => n === 1 ? um : varios;
+  function vInicio() {
+    const dra = ehDra(), hr = new Date().getHours();
+    const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+    const visao = `<div class="seg visao">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<button class="${(dra ? "dra" : "equipe") === v ? "on" : ""}" data-action="visao" data-v="${v}">${l}</button>`).join("")}</div>`;
+    const ola = `${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? `, <em>${esc(primeiroNome(S.eu))}</em>` : ""}`;
+    const f = fb().sort(porPrazo), fLate = f.filter(atrasada).length;
+    if (dra) {
+      const resp = [...f, ...dvDra()].sort(porPrazo), late = resp.filter(atrasada).length;
+      const frase = late ? `<span class="chip late"><span class="pt"></span>${late} ${plural(late, "retorno atrasado", "retornos atrasados")}</span>` : resp.length ? `<span class="chip soon">${resp.length} para responder</span> Os mais urgentes estão primeiro.` : `<span class="chip ok">${ic("check", "sm")}tudo respondido</span> Nenhum retorno ou dúvida esperando você.`;
+      return `<section class="hero"><div class="hero-top"><p class="eyebrow">${data}</p>${visao}</div><h2>${ola}</h2><p class="resumo">${frase}</p>
+        <div class="hero-acts"><button class="btn pri lg" data-action="novo" data-tipo="chegou">${ic("lamina", "sm")}Registrar lâmina que chegou</button></div></section>
+        <div class="tiles">
+          ${tile("feedback", "feedback", f.length, "Retornos 72h", fLate ? `<span class="chip late">${fLate} ${plural(fLate, "atrasado", "atrasados")}</span>` : "para dar retorno", faces(f), fLate)}
+          ${tile("duvidas", "duvida", dvDra().length, "Dúvidas para responder", dvDra().filter(atrasada).length ? `<span class="chip late">${dvDra().filter(atrasada).length} atrasada(s)</span>` : "das pacientes", faces(dvDra()), dvDra().filter(atrasada).length)}
+          ${tile("consultas", "hourglass", acEspera().length, "Aguardando lâmina", "consultas já pagas", faces(acEspera()), false)}
+          ${tile("consultas", "cal", acMarc().length, "Consultas agendadas", "pendentes de passar", faces(acMarc()), false)}
+        </div>
+        <section class="sec"><div class="sec-h"><h3>Para você responder</h3><span class="c">${resp.length}</span><span class="sp"></span><span class="muted small">mais urgentes primeiro</span></div>
+          ${lista(resp, vazio("Tudo respondido ✨", `<span class="small">Nenhum retorno ou dúvida esperando.</span>`))}</section>
+        <section class="sec"><div class="sec-h"><h3>Aguardando lâmina</h3><span class="c">${acEspera().length}</span><span class="sp"></span><span class="muted small">quando a lâmina chegar, toque em "Lâmina chegou"</span></div>
+          ${lista(acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), vazio("Nenhuma paciente aguardando lâmina", "", "hourglass"))}</section>`;
+    }
+    const ag = acAg().sort(porPrazo), novos = ag.filter(recente), pagar = acPagar();
+    const fila = [...f, ...dvRep(), ...ag].filter(t => atrasada(t) || (t.prazo && new Date(t.prazo) - Date.now() < D)).sort(porPrazo);
+    const late = fila.filter(atrasada).length;
+    const frase = late ? `<span class="chip late"><span class="pt"></span>${late} ${plural(late, "atrasada", "atrasadas")}</span> Comece por elas, estão logo abaixo.`
+      : fila.length ? `<span class="chip soon">${fila.length} ${plural(fila.length, "vence", "vencem")} hoje</span> Nada atrasado até agora.`
+      : `<span class="chip ok">${ic("check", "sm")}tudo em dia</span> Nenhuma pendência urgente. Bom trabalho!`;
+    const nomes = arr => { const n = arr.map(t => esc(primeiroNome(pac(t.paciente_id).nome))); return n.length <= 3 ? n.join(", ").replace(/, ([^,]*)$/, " e $1") : n.slice(0, 3).join(", ") + ` e mais ${n.length - 3}`; };
+    const proximas = acMarc().sort((a, b) => new Date(a.data_consulta) - new Date(b.data_consulta)).slice(0, 5);
+    return `<section class="hero"><div class="hero-top"><p class="eyebrow">${data}</p>${visao}</div><h2>${ola}</h2><p class="resumo">${frase}</p></section>
+      ${novos.length ? `<button class="aviso" data-action="nav" data-tab="consultas"><span class="sino">${ic("sino")}</span><span><b>A Dra. registrou ${novos.length} ${plural(novos.length, "lâmina que chegou", "lâminas que chegaram")}</b><span>Agende a consulta de ${nomes(novos)}</span></span>${ic("seta")}</button>` : ""}
       <div class="tiles">
-        ${tile("feedback", "feedback", c.feedback.n, "Feedbacks pendentes", c.feedback.late ? `<span class="chip late">${c.feedback.late} atrasado${c.feedback.late > 1 ? "s" : ""}</span>` : "prazo de 72h", faces(fb().sort(porPrazo)), c.feedback.late)}
-        ${tile("consultas", "cal", c.consultas.n, "Consultas a agendar", c.consultas.late ? `<span class="chip late">${c.consultas.late} fora do prazo</span>` : `${acMarc().length} já agendada${acMarc().length === 1 ? "" : "s"}`, faces(acAg().sort(porPrazo)), c.consultas.late)}
-        ${tile("laminas", "lamina", comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0), "Lâminas a enviar", `${tr.length} em trânsito`, "", false)}
-        ${tile("duvidas", "duvida", dvDra().length, "Dúvidas para a Dra.", dvRep().length ? `<span class="chip marca">${dvRep().length} para repassar</span>` : "nenhuma para repassar", faces(dvDra()), c.duvidas.late)}
+        ${tile("consultas", "cal", ag.length, "Consultas para agendar", ag.filter(atrasada).length ? `<span class="chip late">${ag.filter(atrasada).length} fora do prazo</span>` : "lâmina já chegou", faces(ag), ag.filter(atrasada).length)}
+        ${tile("consultas", "pag", pagar.length, "Pagamentos pendentes", pagar.length ? "lâmina chegou sem pagamento" : "nenhum", faces(pagar), false)}
+        ${tile("feedback", "feedback", f.length, "Retornos 72h", fLate ? `<span class="chip late">${fLate} ${plural(fLate, "atrasado", "atrasados")}</span>` : "com a Dra.", faces(f), fLate)}
+        ${tile("duvidas", "duvida", dvRep().length, "Dúvidas para repassar", `${dvDra().length} com a Dra.`, faces(dvRep()), dvRep().filter(atrasada).length)}
       </div>
-      <section class="sec"><div class="sec-h"><h3>Fila de hoje</h3><span class="c">${late.length + hoje.length}</span><span class="sp"></span><span class="muted small">atrasados primeiro</span></div>
-        ${lista([...late, ...hoje], vazio("Tudo em dia ✨", `<span class="small">Nada atrasado e nada vencendo nas próximas 24h.</span>`))}</section>
-      ${tr.length ? `<section class="sec"><div class="sec-h"><h3>Lâminas em trânsito</h3><span class="c">${tr.length}</span><span class="sp"></span><button class="btn sm ghost" data-action="nav" data-tab="laminas">Ver todas ${ic("seta", "sm")}</button></div>
-        <div class="stack stag">${tr.sort((a, b) => (a.enviada_em || "").localeCompare(b.enviada_em || "")).slice(0, 4).map(cartaoLamina).join("")}</div></section>` : ""}`;
+      <section class="sec"><div class="sec-h"><h3>Fila de hoje</h3><span class="c">${fila.length}</span><span class="sp"></span><span class="muted small">atrasados primeiro</span></div>
+        ${lista(fila, vazio("Tudo em dia ✨", `<span class="small">Nada atrasado e nada vencendo nas próximas 24h.</span>`))}</section>
+      ${pagar.length ? `<section class="sec"><div class="sec-h"><h3>Pagamentos pendentes</h3><span class="c">${pagar.length}</span></div>${lista(pagar)}</section>` : ""}
+      ${proximas.length ? `<section class="sec"><div class="sec-h"><h3>Próximas consultas</h3><span class="c">${acMarc().length}</span><span class="sp"></span><button class="btn sm ghost" data-action="nav" data-tab="consultas">Ver todas ${ic("seta", "sm")}</button></div>${lista(proximas)}</section>` : ""}`;
   }
 
   /* ---------- Feedback ---------- */
@@ -572,61 +627,43 @@
     else {
       const g = (t, arr) => arr.length ? `<section class="sec" style="margin-top:22px"><div class="sec-h"><h3>${t}</h3><span class="c">${arr.length}</span></div>${lista(arr)}</section>` : "";
       corpo = f.length ? g("Atrasados", f.filter(t => estado(t) === "late")) + g("Vencem em 24h", f.filter(t => estado(t) === "soon")) + g("No prazo", f.filter(t => estado(t) === "ok"))
-        : vazio("Nenhum feedback pendente", `<span class="small">Lance um novo pelo botão + quando atender alguém.</span>`);
+        : vazio("Nenhum retorno pendente", `<span class="small">Quando uma paciente pedir feedback, cadastre pelo botão +.</span>`);
     }
-    return ph("Feedback 72h", `Cada paciente atendida recebe um retorno em até ${CFG.prazoFeedbackHoras}h. O anel mostra quanto tempo ainda resta.`,
-      `<button class="btn pri" data-action="novo" data-tipo="feedback">${ic("plus", "sm")}Novo feedback</button>`) +
+    return ph("Feedback 72h", `Pacientes em retorno que escolheram receber feedback. A Dra. tem ${CFG.prazoFeedbackHoras}h a partir do cadastro. O anel mostra o tempo que resta.`,
+      `<button class="btn pri" data-action="novo" data-tipo="feedback">${ic("plus", "sm")}Pediu retorno</button>`) +
       seg("feedback", [["pend", "Pendentes", f.length], ["done", "Concluídos", null]]) + corpo;
   }
 
-  /* ---------- Consultas (acompanhamento) ---------- */
+  /* ---------- Consultas pagas ---------- */
   function vConsultas() {
-    const a = acAg().sort(porPrazo), g = acMarc().sort((x, y) => new Date(x.data_consulta) - new Date(y.data_consulta));
-    const feitas = S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").sort((x, y) => new Date(y.concluida_em) - new Date(x.concluida_em)).slice(0, 30);
-    const col = (titulo, n, step, arr, vz) => `<div class="col"><div class="col-h"><span class="step">${step}</span>${titulo}<span class="c">${n}</span></div>${arr.length ? `<div class="stack stag">${arr.map(t => cartao(t)).join("")}</div>` : `<div class="vazio">${vz}</div>`}</div>`;
-    return ph("Consultas", `Depois que a paciente recebe a lâmina, ela tem ${CFG.prazoAgendarDias} dias para agendar a consulta de acompanhamento.`,
-      `<button class="btn pri" data-action="novo" data-tipo="acompanhamento">${ic("plus", "sm")}Novo acompanhamento</button>`) +
-      seg("consultas", [["abertas", "Em andamento", a.length + g.length], ["feitas", "Realizadas", null]]) +
+    const esp = acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), pg = acPagar(), a = acAg().sort(porPrazo), g = acMarc().sort((x, y) => new Date(x.data_consulta) - new Date(y.data_consulta));
+    const feitas = S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").sort((x, y) => new Date(y.concluida_em) - new Date(x.concluida_em)).slice(0, 40);
+    const col = (titulo, step, arr, vz, cls = "") => `<div class="col ${cls}"><div class="col-h"><span class="step">${step}</span>${titulo}<span class="c">${arr.length}</span></div>${arr.length ? `<div class="stack stag">${arr.map(t => cartao(t)).join("")}</div>` : `<div class="vazio">${vz}</div>`}</div>`;
+    return ph("Consultas pagas", `Pacientes que já pagaram a consulta. A Dra. agenda com o resultado da lâmina: quando ela registra que a lâmina chegou, a paciente vai para "Agendar".`,
+      `<button class="btn" data-action="novo" data-tipo="chegou">${ic("lamina", "sm")}Lâmina chegou</button><button class="btn pri" data-action="novo" data-tipo="pagou">${ic("plus", "sm")}Pagou a consulta</button>`) +
+      seg("consultas", [["abertas", "Em andamento", esp.length + pg.length + a.length + g.length], ["feitas", "Realizadas", null]]) +
       (S.f.consultas === "feitas" ? lista(feitas, vazio("Nenhuma consulta realizada ainda", "", "cal"))
-        : `<div class="board two">${col("A agendar", a.length, 1, a, "Ninguém esperando agendamento.")}${col("Agendadas", g.length, 2, g, "Nenhuma consulta marcada.")}</div>`);
+        : `<div class="board four">${col("Aguardando lâmina", 1, esp, "Ninguém aguardando.")}${col("Pagamento pendente", "!", pg, "Nenhum pagamento pendente.", "col-pag")}${col("Agendar", 2, a, "Nada para agendar.")}${col("Agendadas", 3, g, "Nenhuma consulta marcada.")}</div>`);
   }
 
-  /* ---------- Lâminas ---------- */
-  function cartaoLamina(l) {
-    const p = pac(l.paciente_id), dias = Math.floor((Date.now() - new Date(l.enviada_em + "T12:00")) / D), aberto = S.aberto && S.aberto.id === l.id;
-    return `<article class="card" data-card="${l.id}"><div class="body"><button class="nome" data-action="ficha" data-id="${l.paciente_id}">${esc(p.nome)}</button>
-      <div class="meta"><span>${ic("box", "sm")} enviada ${dias <= 0 ? "hoje" : `há ${dias} dia${dias > 1 ? "s" : ""}`}</span>${l.rastreio ? `<span class="chip">${esc(l.rastreio)}</span>` : ""}${l.pacote_id ? "" : `<span class="chip">avulsa</span>`}</div></div>
-      <div class="acts">${aberto ? "" : `<button class="btn pri sm" data-action="inline" data-id="${l.id}">${ic("check", "sm")}Recebida</button>`}</div>
-      ${aberto ? `<form class="inline" data-form="receber" data-inline="${l.id}"><input type="hidden" name="id" value="${l.id}"/>
-        <label>Recebida em<input type="date" name="recebida_em" value="${toDateInput(new Date())}" required/></label>
-        <label class="check" style="flex-basis:100%"><input type="checkbox" name="criar" checked/> Criar consulta a agendar (prazo ${CFG.prazoAgendarDias} dias)</label>
-        <button class="btn pri" type="submit">Confirmar</button><button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button></form>` : ""}</article>`;
-  }
-  function cartaoSaldo(p) {
-    const ks = pacotesDe(p.id), aberto = S.aberto && S.aberto.id === "envio-" + p.id;
+  /* ---------- Pacotes (sempre 3 lâminas) ---------- */
+  function cartaoPacote(p) {
+    const ks = pacotesDe(p.id), tot = ks.reduce((s, k) => s + k.qtd_laminas, 0), sl = saldoPaciente(p.id);
     const dots = ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => i < enviadas(k.id)));
-    const prox = ks.find(k => saldoPacote(k) > 0);
-    return `<article class="card" data-card="envio-${p.id}"><div class="body"><button class="nome" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
-      <div class="meta"><span>${ks.length} pacote${ks.length > 1 ? "s" : ""} · <b>${saldoPaciente(p.id)}</b> a enviar</span></div>
-      <div class="dots" title="Cheio = já enviada">${dots.map(x => `<i class="${x ? "" : "livre"}"></i>`).join("")}</div></div>
-      <div class="acts">${aberto ? "" : `<button class="btn pri sm" data-action="inline" data-id="envio-${p.id}">${ic("send", "sm")}Enviar lâmina</button>`}</div>
-      ${aberto ? `<form class="inline" data-form="lamina" data-inline="envio-${p.id}"><input type="hidden" name="paciente_id" value="${p.id}"/><input type="hidden" name="pacote_id" value="${prox ? prox.id : ""}"/>
-        <label>Enviada em<input type="date" name="enviada_em" value="${toDateInput(new Date())}" required/></label>
-        <label>Rastreio (opcional)<input name="rastreio" placeholder="BR123..."/></label>
-        <button class="btn pri" type="submit">Registrar envio</button><button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button></form>` : ""}</article>`;
+    return `<article class="card"><div class="body"><button class="nome" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
+      <div class="meta"><span>${ks.length} ${plural(ks.length, "pacote", "pacotes")} · ${tot - sl} de ${tot} lâminas usadas</span>${sl ? `<span class="chip marca">${sl} ${plural(sl, "disponível", "disponíveis")}</span>` : `<span class="chip">pacotes usados</span>`}</div>
+      <div class="dots" title="Cheio = lâmina usada">${dots.map(x => `<i class="${x ? "" : "livre"}"></i>`).join("")}</div></div>
+      <div class="acts">${sl ? `<button class="btn sm" data-action="usarLamina" data-id="${p.id}">Usar 1 lâmina</button>` : ""}<button class="btn sm ghost" data-action="novo" data-tipo="pacote" data-pid="${p.id}">${ic("plus", "sm")}Pacote</button></div></article>`;
   }
-  function vLaminas() {
-    const saldo = comSaldo().sort((a, b) => norm(a.nome).localeCompare(norm(b.nome))), tr = transito().sort((a, b) => (a.enviada_em || "").localeCompare(b.enviada_em || ""));
-    const rec = S.laminas.filter(l => l.recebida_em && Date.now() - new Date(l.recebida_em + "T12:00") < 30 * D).sort((a, b) => b.recebida_em.localeCompare(a.recebida_em));
-    const recCard = l => { const t = S.tarefas.find(x => x.lamina_id === l.id), p = pac(l.paciente_id);
-      const st = !t ? `<span class="chip">sem consulta</span>` : t.status === "agendada" ? `<span class="chip ok">consulta ${diaHora(t.data_consulta)}</span>` : t.status === "concluida" ? `<span class="chip ok">consulta feita</span>` : `<span class="chip ${estado(t) === "late" ? "late" : "soon"}">agendar consulta</span>`;
-      return `<article class="card"><div class="body"><button class="nome" data-action="ficha" data-id="${l.paciente_id}">${esc(p.nome)}</button><div class="meta"><span>recebida ${fmtData(l.recebida_em)}</span>${st}</div></div></article>`; };
-    const col = (step, titulo, n, corpo, vz) => `<div class="col"><div class="col-h"><span class="step">${step}</span>${titulo}<span class="c">${n}</span></div>${n ? `<div class="stack stag">${corpo}</div>` : `<div class="vazio">${vz}</div>`}</div>`;
-    return ph("Lâminas", "A jornada de cada lâmina, do pacote comprado até a consulta.", `<button class="btn" data-action="novo" data-tipo="lamina">${ic("send", "sm")}Envio avulso</button><button class="btn pri" data-action="novo" data-tipo="pacote">${ic("plus", "sm")}Novo pacote</button>`) +
-      `<div class="fluxo"><span>${ic("box", "sm")}Pacote comprado</span>${ic("seta", "sm")}<span>${ic("send", "sm")}Lâmina enviada</span>${ic("seta", "sm")}<span>${ic("check", "sm")}Recebida</span>${ic("seta", "sm")}<span>${ic("cal", "sm")}Consulta</span></div>
-      <div class="board">${col(1, "Para enviar", saldo.length, saldo.map(cartaoSaldo).join(""), "Nenhum pacote com saldo.")}
-        ${col(2, "Em trânsito", tr.length, tr.map(cartaoLamina).join(""), "Nenhuma lâmina a caminho.")}
-        ${col(3, "Recebidas (30 dias)", rec.length, rec.map(recCard).join(""), "Nenhuma recebida nos últimos 30 dias.")}</div>`;
+  function vPacotes() {
+    const ids = [...new Set(S.pacotes.map(k => k.paciente_id))].map(id => S.pacientes.find(p => p.id === id)).filter(Boolean);
+    const com = ids.filter(p => saldoPaciente(p.id) > 0).sort((a, b) => norm(a.nome).localeCompare(norm(b.nome))), sem = ids.filter(p => !saldoPaciente(p.id));
+    const disp = com.reduce((s, p) => s + saldoPaciente(p.id), 0);
+    return ph("Pacotes de lâminas", `Cada pacote tem ${CFG.laminasPorPacote} lâminas. Quando a Dra. registra que a lâmina chegou, ela desconta do pacote automaticamente.`, `<button class="btn pri" data-action="novo" data-tipo="pacote">${ic("plus", "sm")}Comprou pacote</button>`) +
+      `<div class="stats"><span class="chip marca">${S.pacotes.length} ${plural(S.pacotes.length, "pacote vendido", "pacotes vendidos")}</span><span class="chip ok">${disp} ${plural(disp, "lâmina disponível", "lâminas disponíveis")}</span><span class="chip">${com.length} ${plural(com.length, "paciente com saldo", "pacientes com saldo")}</span></div>` +
+      (ids.length ? `<section class="sec" style="margin-top:14px"><div class="sec-h"><h3>Com lâminas disponíveis</h3><span class="c">${com.length}</span></div>${com.length ? `<div class="stack stag">${com.map(cartaoPacote).join("")}</div>` : vazio("Nenhum pacote com saldo", "", "box")}</section>
+        ${sem.length ? `<section class="sec"><div class="sec-h"><h3>Pacotes já usados</h3><span class="c">${sem.length}</span></div><div class="stack">${sem.map(cartaoPacote).join("")}</div></section>` : ""}`
+        : vazio("Nenhum pacote vendido ainda", `<p class="small">Quando uma paciente comprar, toque em "Comprou pacote".</p>`, "box"));
   }
 
   /* ---------- Dúvidas ---------- */
@@ -723,39 +760,49 @@
     <div class="form-acts"><button type="button" class="btn ghost" data-action="fechar">Cancelar</button><button class="btn pri" type="submit">${ic("check", "sm")}Salvar</button></div></form>`;
 
   function modalNovo(tipo, pid) {
-    const agora = toLocalInput(new Date()), hoje = toDateInput(new Date());
+    const hoje = toDateInput(new Date());
     if (tipo === "menu") {
       const op = (t, icon, titulo, sub) => `<button data-action="novo" data-tipo="${t}"><span class="leadic">${ic(icon)}</span><b>${titulo}</b><span>${sub}</span></button>`;
       return abrirModal(`<h2>O que aconteceu?</h2><div class="menu-novo">
-        ${op("feedback", "feedback", "Atendi uma paciente", "Feedback em 72h")}${op("duvida", "duvida", "Dúvida para a Dra.", "A Dra. responde no app")}
-        ${op("pacote", "box", "Comprou pacote", "Lâminas para enviar")}${op("lamina", "send", "Enviei uma lâmina", "Desconta do pacote")}
-        ${op("acompanhamento", "cal", "Recebeu a lâmina", "Agendar consulta")}${op("paciente", "user", "Nova paciente", "Cadastro rápido")}</div>`);
+        ${op("feedback", "feedback", "Pediu retorno", "Feedback · a Dra. tem 72h")}${op("duvida", "duvida", "Paciente com dúvida", "A Dra. responde no app")}
+        ${op("pagou", "pag", "Pagou a consulta", "Fica aguardando a lâmina")}${op("chegou", "lamina", "Lâmina chegou", "Vai para agendar")}
+        ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`)}${op("paciente", "user", "Nova paciente", "Cadastro rápido")}</div>`);
     }
+    const limite = fmtDH(Date.now() + CFG.prazoFeedbackHoras * H);
     const M = {
-      feedback: () => form("Novo feedback", "feedback", `${picker(pid)}
-        <label>Quando foi o atendimento<input type="datetime-local" name="data_ref" value="${agora}" required/></label>
-        <div class="quickset"><button type="button" class="btn sm" data-action="quando" data-h="0">Agora</button><button type="button" class="btn sm" data-action="quando" data-h="-24">Ontem</button><button type="button" class="btn sm" data-action="quando" data-h="-48">Anteontem</button></div>
-        <p class="hint">O prazo de ${CFG.prazoFeedbackHoras}h começa a contar daqui.</p>
-        <label>O que foi feito (opcional)<input name="descricao" placeholder="Consulta online, retorno, resultado de exame..."/></label>`),
-      duvida: () => form("Dúvida para a Dra.", "duvida", `${picker(pid)}
-        <label>A dúvida da paciente<textarea name="descricao" required placeholder="Escreva como a paciente perguntou"></textarea></label>
-        <label>Quando perguntou<input type="datetime-local" name="data_ref" value="${agora}" required/></label>`),
-      acompanhamento: () => form("Recebeu a lâmina", "acompanhamento", `${picker(pid)}
-        <label>Lâmina recebida em<input type="date" name="data_ref" value="${hoje}" required/></label>
-        <p class="hint">Ela entra em Consultas com prazo de ${CFG.prazoAgendarDias} dias para agendar.</p>
-        <input type="hidden" name="descricao" value="Agendar consulta após recebimento da lâmina"/>`),
-      pacote: () => form("Novo pacote de lâminas", "pacote", `${picker(pid)}
-        <div class="row2"><label>Quantos pacotes<input type="number" name="n" min="1" value="1" required/></label>
-        <label>Lâminas em cada pacote<input type="number" name="qtd_laminas" min="1" value="${CFG.laminasPorPacote}" required/></label></div>
+      feedback: () => form("Pediu retorno (feedback)", "feedback", `${picker(pid)}
+        <div class="ctx">${ic("clock", "sm")}<span>O prazo de ${CFG.prazoFeedbackHoras}h começa agora. A Dra. tem até <b>${limite}</b> para dar o retorno.</span></div>
+        <label>Observação (opcional)<input name="descricao" placeholder="Ex.: retorno com exames"/></label>`),
+      duvida: () => form("Paciente com dúvida", "duvida", `${picker(pid)}
+        <label>A dúvida da paciente<textarea name="descricao" required placeholder="Escreva como a paciente perguntou"></textarea></label>`),
+      pagou: () => form("Pagou a consulta", "pagou", `${picker(pid)}
+        <label>Data do pagamento<input type="date" name="pago_em" value="${hoje}" required/></label>
+        <div class="ctx">${ic("hourglass", "sm")}<span>Ela fica em <b>Aguardando lâmina</b>. Quando a lâmina chegar, a Dra. registra e a equipe agenda.</span></div>
+        <label>Observação (opcional)<input name="descricao" placeholder="Ex.: Pix, cartão, valor"/></label>`),
+      chegou: () => form("Lâmina chegou", "chegou", `${picker(pid)}
+        <label>A lâmina chegou em<input type="date" name="lamina_em" value="${hoje}" required/></label>
+        <div data-ctx="chegou">${ctxChegou(pid)}</div>
+        <label>Observação (opcional)<input name="descricao"/></label>`),
+      pacote: () => form("Comprou pacote", "pacote", `${picker(pid)}
+        <label>Quantos pacotes<div class="stepper"><button type="button" class="btn icon" data-action="passo" data-d="-1">−</button><input type="number" name="n" min="1" value="1" required/><button type="button" class="btn icon" data-action="passo" data-d="1">${ic("plus", "sm")}</button></div></label>
+        <p class="hint" data-total>Cada pacote tem ${CFG.laminasPorPacote} lâminas · total ${CFG.laminasPorPacote} lâminas</p>
         <label>Data da compra<input type="date" name="data_compra" value="${hoje}" required/></label>
         <label>Observação (opcional)<input name="obs" placeholder="Pago via Pix, NF emitida..."/></label>`),
-      lamina: () => form("Envio de lâmina", "lamina", `${picker(pid)}
-        <label>Descontar de<select name="pacote_id">${opcoesPacote(pid)}</select></label>
-        <div class="row2"><label>Enviada em<input type="date" name="enviada_em" value="${hoje}" required/></label>
-        <label>Rastreio (opcional)<input name="rastreio"/></label></div>`),
       paciente: () => formPaciente()
     };
     abrirModal(M[tipo]());
+  }
+  // O que acontece quando a lâmina chega, conforme a situação da paciente
+  function ctxChegou(pid) {
+    if (!pid) return `<p class="hint">Escolha a paciente para ver a situação dela.</p>`;
+    const esp = abertas("acompanhamento").find(t => t.paciente_id === pid && etapa(t) === "aguardando");
+    const k = pacoteLivre(pid);
+    const pacote = k ? `<label class="check"><input type="checkbox" name="usar_pacote" checked/> Usar 1 lâmina do pacote (saldo ${saldoPaciente(pid)})</label>` : "";
+    if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="ctx ok">${ic("check", "sm")}<span>Consulta já paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. Ela vai direto para <b>Agendar</b> e a equipe é avisada.</span></div>${pacote}`;
+    const op = (v, t, sub, on) => `<label class="opcao"><input type="radio" name="pagamento" value="${v}" ${on ? "checked" : ""}/><span><b>${t}</b><small>${sub}</small></span></label>`;
+    return `<div class="ctx">${ic("pag", "sm")}<span>Essa paciente não tem consulta paga aguardando lâmina. Qual a situação do pagamento?</span></div>
+      <div class="opcoes">${op("pago", "Já pagou a consulta", "Vai direto para Agendar", true)}${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}
+      ${op("pendente_consulta", "Falta pagar nova consulta", "Não pagou nem a lâmina nem a consulta")}${op("pendente_complemento", "Falta complementar", "Pagou a lâmina, mas o prazo venceu e precisa de nova consulta")}</div>${pacote}`;
   }
   function opcoesPacote(pid) {
     if (!pid) return `<option value="">Escolha a paciente primeiro</option>`;
@@ -776,8 +823,8 @@
     const ks = pacotesDe(id), ls = S.laminas.filter(l => l.paciente_id === id).sort((a, b) => b.enviada_em.localeCompare(a.enviada_em));
     const ts = S.tarefas.filter(t => t.paciente_id === id).sort((a, b) => new Date(b.data_ref) - new Date(a.data_ref));
     const comp = ks.reduce((s, k) => s + k.qtd_laminas, 0), env = ks.reduce((s, k) => s + enviadas(k.id), 0);
-    const rot = { feedback: "Feedback", duvida: "Dúvida", acompanhamento: "Consulta de acompanhamento" };
-    const stTxt = t => t.status === "concluida" ? `<span class="chip ok">concluído ${fmtData(t.concluida_em)}</span>` : t.status === "agendada" ? `<span class="chip ok">${diaHora(t.data_consulta)}</span>` : t.status === "respondida" ? `<span class="chip marca">respondida, repassar</span>` : chipPrazo(t);
+    const rot = { feedback: "Pediu retorno (feedback)", duvida: "Dúvida", acompanhamento: "Consulta paga" };
+    const stTxt = t => t.tipo === "acompanhamento" && t.status !== "concluida" ? ({ aguardando: `<span class="chip">aguardando lâmina</span>`, pagar: `<span class="chip soon">${PAG[t.pagamento]}</span>`, agendar: `<span class="chip marca">lâmina chegou · agendar</span>`, agendada: `<span class="chip ok">${diaHora(t.data_consulta)}</span>` }[etapa(t)] || "") : t.status === "concluida" ? `<span class="chip ok">concluído ${fmtData(t.concluida_em)}</span>` : t.status === "agendada" ? `<span class="chip ok">${diaHora(t.data_consulta)}</span>` : t.status === "respondida" ? `<span class="chip marca">respondida, repassar</span>` : chipPrazo(t);
     const itemTL = t => `<li class="${t.status === "concluida" ? "feito" : estado(t) === "late" && t.status !== "agendada" ? "late" : ""}"><div class="t">${rot[t.tipo]}</div>
       <div class="m">${fmtDH(t.data_ref)} ${stTxt(t)}</div>${t.descricao ? `<div class="small" style="margin-top:4px;white-space:pre-wrap">${esc(t.descricao)}</div>` : ""}${t.resposta ? `<div class="bolha dra small" style="margin-top:6px"><small>Dra. Lívia</small>${esc(t.resposta)}</div>` : ""}
       <div class="acts">${t.status === "concluida" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>` : t.tipo === "feedback" || t.status === "respondida" || t.status === "agendada" ? `<button class="btn sm done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Concluir</button>` : ""}
@@ -795,7 +842,8 @@
         ${ks.length ? `<div class="dots" style="margin:0 0 12px">${ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => `<i class="${i < enviadas(k.id) ? "" : "livre"}"></i>`)).join("")}</div>
         <div class="tbl-wrap"><table class="mini-t"><tr><th>Pacote</th><th>Compra</th><th class="num">Saldo</th><th></th></tr>${ks.map(k => `<tr><td>${esc(k.descricao || "Pacote")}${k.obs ? `<div class="muted small">${esc(k.obs)}</div>` : ""}</td><td>${fmtData(k.data_compra)}</td><td class="num">${saldoPacote(k)} de ${k.qtd_laminas}</td>
           <td style="text-align:right"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacotes" data-id="${k.id}" data-pid="${id}" title="Excluir pacote">${ic("trash", "sm")}</button></td></tr>`).join("")}</table></div>` : `<p class="muted small">Nenhum pacote.</p>`}
-        ${ls.length ? `<div class="tbl-wrap" style="margin-top:10px"><table class="mini-t"><tr><th>Envio</th><th>Rastreio</th><th>Recebida</th></tr>${ls.map(l => `<tr><td>${fmtData(l.enviada_em)}</td><td>${esc(l.rastreio || "")}</td><td>${l.recebida_em ? fmtData(l.recebida_em) : `<button class="btn sm" data-action="recebidaFicha" data-id="${l.id}">Marcar</button>`}</td></tr>`).join("")}</table></div>` : ""}</section>
+        ${(() => { const usos = [...S.tarefas.filter(t => t.paciente_id === id && t.pacote_id).map(t => laminaEm(t) || ""), ...ls.map(l => l.recebida_em || l.enviada_em || "")].filter(Boolean).sort().reverse();
+          return usos.length ? `<p class="small muted" style="margin-top:10px">Lâminas usadas em: ${usos.map(fmtData).join(" · ")}</p>` : ""; })()}</section>
       <section class="sec" style="margin-top:22px"><div class="sec-h"><h3>Linha do tempo</h3></div>${ts.length ? `<ul class="tl">${ts.map(itemTL).join("")}</ul>` : `<p class="muted small">Nada lançado ainda.</p>`}</section>
       <div class="form-acts" style="margin-top:24px"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacientes" data-id="${id}">${ic("trash", "sm")}Excluir paciente</button></div>`, true);
     $("#modalCard").dataset.ficha = id;
@@ -832,7 +880,7 @@
       try { await DB.alterar("tarefas", id, { status: "concluida", concluida_em: nowISO() }); await carregar(); render(true); if (modalAberto() && $("#modalCard").dataset.ficha) modalFicha($("#modalCard").dataset.ficha); }
       catch (e) { toast("⚠️ " + e.message); return; }
       const nome = primeiroNome(pac(t.paciente_id).nome);
-      toast({ feedback: `Feedback de ${nome} concluído ✓`, duvida: `Resposta repassada a ${nome} ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo],
+      toast({ feedback: `Retorno de ${nome} feito ✓`, duvida: `Resposta repassada a ${nome} ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo],
         () => acao(() => DB.alterar("tarefas", id, antes), "Desfeito"));
     };
     if (card && !matchMedia("(prefers-reduced-motion: reduce)").matches) { card.style.maxHeight = card.offsetHeight + "px"; requestAnimationFrame(() => card.classList.add("concluindo")); setTimeout(go, 650); }
@@ -864,8 +912,11 @@
         const st = t.tipo === "duvida" ? (t.resposta ? "respondida" : "aguardando_dra") : (t.tipo === "acompanhamento" && t.data_consulta ? "agendada" : "aberta");
         await DB.alterar("tarefas", id, { status: st, concluida_em: null }); if (fichaId) modalFicha(fichaId);
       }, "Reaberto"); break;
-      case "recebidaFicha": fecharModal(); S.tab = "laminas"; S.aberto = { id, foco: true }; S.entrar = true; render(true); break;
-      case "trocarPac": { const pk = el.closest(".picker"), f = pk.closest("form"); pk.outerHTML = picker(""); f.querySelector(".pick-q").focus(); const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(""); break; }
+      case "visao": S.visao = el.dataset.v; try { localStorage.setItem("livia_visao", S.visao); } catch (er) { } S.entrar = true; render(true); break;
+      case "pago": await acao(async () => { const tt = S.tarefas.find(x => x.id === id); await DB.alterar("tarefas", id, { pagamento: "pago", pago_em: nowISO(), prazo: laminaEm(tt) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }); if (fichaId) modalFicha(fichaId); }, "✓ Pagamento confirmado · já pode agendar"); break;
+      case "usarLamina": { const k = pacoteLivre(id); if (!k) break; await acao(async () => { await DB.inserir("laminas", [{ paciente_id: id, pacote_id: k.id, enviada_em: toDateInput(new Date()), recebida_em: toDateInput(new Date()), rastreio: null, obs: "uso manual" }]); }, `✓ 1 lâmina usada · saldo ${saldoPaciente(id) - 1}`); break; }
+      case "passo": { const i = el.closest("form").querySelector("[name=n]"); i.value = Math.max(1, (+i.value || 1) + (+el.dataset.d)); i.dispatchEvent(new Event("input", { bubbles: true })); break; }
+      case "trocarPac": { const pk = el.closest(".picker"), f = pk.closest("form"); pk.outerHTML = picker(""); f.querySelector(".pick-q").focus(); const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(""); const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(""); break; }
       case "pickRecente": escolherPac(el.closest(".picker"), id); break;
       case "quando": { const i = el.closest("form").querySelector("[name=data_ref]"); i.value = toLocalInput(Date.now() + (+el.dataset.h) * H); break; }
       case "excluir": {
@@ -881,6 +932,7 @@
     const f = pk.closest("form"); usarRecente(id);
     pk.outerHTML = picker(id);
     const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(id);
+    const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(id);
     const nx = f.querySelector("input:not([type=hidden]):not([readonly]),textarea"); if (nx && matchMedia("(min-width: 641px)").matches) nx.focus();
   }
 
@@ -889,6 +941,7 @@
     if (el.id === "busca") { S.busca = el.value; S.focoBusca = true; render(true); return; }
     if (el.id === "palQ") { S.palSel = 0; pintarPaleta(el.value); return; }
     if (el.dataset.rascunho) { S.rascunho[el.dataset.rascunho] = el.value; return; }
+    if (el.name === "n" && el.closest("form[data-form=pacote]")) { const n = Math.max(1, +el.value || 1), h = el.closest("form").querySelector("[data-total]"); if (h) h.textContent = `Cada pacote tem ${CFG.laminasPorPacote} lâminas · total ${n * CFG.laminasPorPacote} lâminas`; return; }
     if (el.classList.contains("pick-q")) {
       const box = el.closest(".picker").querySelector(".opts");
       const arr = el.value.trim().length >= 2 ? filtrarPacientes(el.value, 8) : [];
