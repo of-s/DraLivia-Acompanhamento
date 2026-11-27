@@ -162,3 +162,27 @@ do $$ begin
     alter publication supabase_realtime add table public.rotina;
   end if;
 end $$;
+
+-- PEDIDOS DA DRA. PARA A EQUIPE (aparecem na Rotina do dia conforme a frequência)
+create table if not exists public.demandas (
+  id          uuid primary key default gen_random_uuid(),
+  texto       text not null,
+  freq        text not null default 'uma' check (freq in ('uma','dia','semana','mes')),  -- só uma vez, todo dia, toda semana, todo mês
+  dias        int[],          -- toda semana: dias da semana (1 = segunda ... 5 = sexta)
+  dia_mes     int check (dia_mes between 1 and 31),  -- todo mês: dia do mês
+  data        date,           -- só uma vez: a partir de quando aparece
+  ativa       boolean not null default true,
+  por         text,
+  criado_em   timestamptz not null default now(),
+  criado_por  text default (auth.jwt() ->> 'email')
+);
+alter table public.demandas enable row level security;
+drop policy if exists equipe_demandas on public.demandas;
+create policy equipe_demandas on public.demandas for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on public.demandas to authenticated;
+revoke all on public.demandas from anon;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='demandas') then
+    alter publication supabase_realtime add table public.demandas;
+  end if;
+end $$;

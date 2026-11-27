@@ -10,7 +10,7 @@
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
   const H = 3600e3, D = 24 * H;
-  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina"];
+  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas"];
 
   /* ================= utilidades ================= */
   const $ = (s, el = document) => el.querySelector(s);
@@ -102,7 +102,7 @@
       aoVivo(cb) {
         let t; const avisa = () => { clearTimeout(t); t = setTimeout(cb, 500); };
         const ch = sb.channel("consultorio-ao-vivo");
-        ["tarefas", "pacotes", "laminas", "importacoes", "rotina"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
+        ["tarefas", "pacotes", "laminas", "importacoes", "rotina", "demandas"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
         ch.subscribe();
       }
     };
@@ -155,7 +155,7 @@
      Pacientes ficam agrupadas em 16 documentos (cabe o cadastro todo do DS);
      pacotes, lâminas e tarefas são um documento cada. */
   function artDB(db, userNs) {
-    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map(), rotina: new Map() };
+    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map(), rotina: new Map(), demandas: new Map() };
     const buckets = new Map(), NB = 16;
     let euId = null; if (userNs) userNs.id().then(v => euId = v).catch(() => { });
     const bucketOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return "b" + String(Math.abs(h) % NB).padStart(2, "0"); };
@@ -182,7 +182,7 @@
           snap.docs.forEach(d => { const rows = { ...((d.data() || {}).rows || {}) }; Object.defineProperty(rows, "__existe", { value: true }); buckets.set(d.id, rows); Object.values(rows).forEach(r => r && r.id && cache.pacientes.set(r.id, r)); });
           vistos.add("pacientes"); aviso(snap.metadata);
         }, onError);
-        ["pacotes", "laminas", "tarefas", "importacoes", "rotina"].forEach(t => db.collection(t).onSnapshot(snap => {
+        ["pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas"].forEach(t => db.collection(t).onSnapshot(snap => {
           cache[t].clear(); snap.docs.forEach(d => cache[t].set(d.id, { ...d.data(), id: d.id }));
           vistos.add(t); aviso(snap.metadata);
         }, onError));
@@ -228,7 +228,7 @@
   }
 
   /* ================= estado ================= */
-  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], rotina: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
+  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], rotina: [], demandas: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
   const pac = id => S.pacientes.find(p => p.id === id) || { nome: "(paciente removida)" };
   const abertas = tipo => S.tarefas.filter(t => t.tipo === tipo && t.status !== "concluida");
   const porPrazo = (a, b) => new Date(a.prazo || 8.64e15) - new Date(b.prazo || 8.64e15);
@@ -443,6 +443,7 @@
 
   /* ================= interface ================= */
   const ICONS = {
+    send: '<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/>',
     lista: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.3 1.3L7.3 4.8M3.5 12l1.3 1.3 2.5-2.5M3.5 18l1.3 1.3 2.5-2.5"/>',
     home: '<path d="M3.5 10.2 12 3.5l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1Z"/>',
     ret: '<path d="M20.5 12a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.2-4.2A8.5 8.5 0 1 1 20.5 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
@@ -477,7 +478,7 @@
   const iniciais = n => { const p = String(n || "?").trim().split(/\s+/).filter(w => /^\p{L}/u.test(w)); if (!p.length) return "?"; return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
   const corDe = n => { let h = 0; for (const c of String(n)) h = (h * 33 + c.charCodeAt(0)) | 0; return CORES[Math.abs(h) % CORES.length]; };
   // Fotos de perfil (a da Dra. entra quando chegar; até lá, o logo)
-  const fotoEu = () => ehDra() ? (CFG.fotoDra || "icones/logo.png") : (CFG.fotoEquipe || "icones/foto-equipe.jpg");
+  const fotoEu = () => ehDra() ? (CFG.fotoDra || "icones/foto-dra.jpg") : (CFG.fotoEquipe || "icones/foto-equipe.jpg");
   const av = (nome, cls = "") => `<span class="av ${cls}" style="background:${corDe(nome)}">${esc(iniciais(nome))}</span>`;
   const relTempo = ms => { const a = Math.abs(ms); return a < H ? Math.max(1, Math.round(a / 60e3)) + " min" : a < D ? Math.round(a / H) + "h" : Math.round(a / D) + (Math.round(a / D) === 1 ? " dia" : " dias"); };
   const estado = t => { if (!t.prazo) return "ok"; const d = new Date(t.prazo) - Date.now(); return d < 0 ? "late" : d < D ? "soon" : "ok"; };
@@ -564,17 +565,17 @@
   }
 
   /* ---------- casca: menu lateral, barra inferior, topo ---------- */
-  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia" };
+  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia", demandas: "Pedidos para a equipe" };
   function renderCasca() {
     const c = contagens();
     const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
     const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
-    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
+    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("demandas", "send") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
     $("#sideEu").innerHTML = `<img class="av s av-foto" src="${fotoEu()}" alt=""/><div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
     const maisN = c.duvidas.n + c.retornos.n;
     $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
-      `<button class="${["retornos", "duvidas", "pacotes", "rotina"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
+      `<button class="${["retornos", "duvidas", "pacotes", "rotina", "demandas"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
     const nAv = avisos().length, hr = new Date().getHours();
     const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
     $("#top").innerHTML = `<div class="tt">${titulo}</div>
@@ -590,7 +591,7 @@
     S.pendRender = false;
     renderCasca();
     const v = $("#view"), y = window.scrollY;
-    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina }[S.tab];
+    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas }[S.tab];
     v.innerHTML = (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
     if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
@@ -753,7 +754,7 @@
 
     // 2) Registrar em um toque
     const rp = (tipo, ty, icone, l) => `<button class="rp ty-${ty}" data-action="novo" data-tipo="${tipo}"><span class="bol">${ic(icone)}</span><span>${l}</span></button>`;
-    const rapido = `<div class="sec-t">Registrar</div><div class="rapido">${rp("feedback", "ret", "ret", "Pediu retorno")}${rp("duvida", "duv", "duv", "Tem dúvida")}${rp("pagou", "pag", "pag", "Pagou consulta")}${souDra() ? rp("chegou", "lam", "lam", "Lâmina chegou") : ""}</div>`;
+    const rapido = `<div class="sec-t">Registrar</div><div class="rapido">${rp("feedback", "ret", "ret", "Pediu retorno")}${rp("duvida", "duv", "duv", "Tem dúvida")}${ehDra() ? "" : rp("pagou", "pag", "pag", "Pagou consulta")}${souDra() ? rp("chegou", "lam", "lam", "Lâmina chegou") : ""}${ehDra() ? `<button class="rp ty-con" data-action="demanda"><span class="bol">${ic("send")}</span><span>Pedir à equipe</span></button>` : ""}</div>`;
 
     // 3) Categorias: só as que têm algo; o toque filtra a lista aqui mesmo
     const cats = (ehDra() ? [["retornos", "ret", "ret", "Retornos", fb()], ["duvidas", "duv", "duv", "Dúvidas", dvDra()]]
@@ -825,7 +826,7 @@
     const usou = S.rotina.some(r => r.dia === da);
     const ontem = usou ? [...tarefasDoDia(ant).filter(x => !/cancelar|confirmar/.test(x.chave)), ...S.rotina.filter(r => r.dia === da && r.chave.startsWith("extra")).map(r => ({ chave: r.chave, titulo: r.texto, sub: "" }))]
       .filter(x => !feitoEm(da, x.chave)).map(x => ({ ...x, grupo: "Ficou de " + (ant.getDay() === hoje.getDay() - 1 ? "ontem" : DIAS[ant.getDay()]), dia: da, deOntem: true })) : [];
-    const todas = [...ontem, ...fixas, ...extras];
+    const todas = [...ontem, ...demandasDoDia(hoje), ...fixas, ...extras];
     const feitas = todas.filter(x => feitoEm(x.dia, x.chave)).length;
     return { todas, feitas, faltam: todas.length - feitas, dia };
   }
@@ -875,6 +876,66 @@
       const r = rotinaHoje(); if (!f && r.todas.length && !r.faltam) setTimeout(comemorar, 400);
     } catch (e) { toast("⚠️ " + e.message); }
   }
+
+  /* ---------- Pedidos da Dra. para a equipe ---------- */
+  const DIAS_CURTO = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  const listaE = arr => arr.length < 2 ? arr.join("") : arr.slice(0, -1).join(", ") + " e " + arr[arr.length - 1];
+  function freqTxt(d) {
+    if (d.freq === "dia") return "todo dia (segunda a sexta)";
+    if (d.freq === "semana") return "toda " + listaE((d.dias || []).slice().sort().map(n => DIAS[n]));
+    if (d.freq === "mes") return `todo mês, dia ${d.dia_mes}`;
+    const hj = ymd(new Date());
+    return !d.data || d.data === hj ? "só hoje" : d.data > hj ? `só uma vez · ${ddmm(new Date(d.data + "T12:00"))}` : `só uma vez · desde ${ddmm(new Date(d.data + "T12:00"))}`;
+  }
+  // o dia útil do mês em que um pedido mensal aparece (se cair no fim de semana, vai para o próximo dia útil)
+  function diaDoMes(d, n) { const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); let x = new Date(d.getFullYear(), d.getMonth(), Math.min(n, ult)); while (!util(x)) x = maisDias(x, 1); return ymd(x); }
+  function demandasDoDia(d) {
+    const dia = ymd(d), wd = d.getDay();
+    return S.demandas.filter(x => x.ativa !== false).filter(x => {
+      if (x.freq === "uma") { const f = S.rotina.find(r => r.chave === "dem:" + x.id && r.feito_em); return (x.data || dia) <= dia && (!f || f.dia === dia); }
+      if (!util(d)) return false;
+      if (x.freq === "dia") return true;
+      if (x.freq === "semana") return (x.dias || []).includes(wd);
+      if (x.freq === "mes") return diaDoMes(d, x.dia_mes || 1) === dia;
+      return false;
+    }).sort((a, b) => (a.criado_em || "").localeCompare(b.criado_em || ""))
+      .map(x => ({ grupo: "Pedidos da Dra.", chave: "dem:" + x.id, titulo: x.texto, sub: freqTxt(x) + (x.freq === "uma" && x.data && x.data < dia ? " · ainda não feito" : ""), dia, forte: true, ped: true }));
+  }
+  function modalDemanda(id) {
+    const d = id ? S.demandas.find(x => x.id === id) : null, freq = d ? d.freq : "uma";
+    const pill = (v, l) => `<label class="pill"><input type="radio" name="freq" value="${v}" ${freq === v ? "checked" : ""}/><span>${l}</span></label>`;
+    const box = (v, html) => `<div class="freq-box" data-freq-box="${v}" ${freq === v ? "" : "hidden"}>${html}</div>`;
+    abrirModal(form("demanda", `${d ? `<input type="hidden" name="id" value="${d.id}"/>` : ""}
+      <label>O que a equipe precisa fazer<input name="texto" required maxlength="160" value="${d ? esc(d.texto) : ""}" placeholder="Ex.: enviar relatório de lâminas para o laboratório"/></label>
+      <div class="campo"><span class="rot">Quando</span><div class="pills freq">${pill("uma", "Só uma vez")}${pill("dia", "Todo dia")}${pill("semana", "Toda semana")}${pill("mes", "Todo mês")}</div></div>
+      ${box("uma", `<label>A partir de<input type="date" name="data" value="${d && d.data ? d.data : ymd(new Date())}"/></label><p class="dica-f">Fica na lista até a equipe marcar como feito.</p>`)}
+      ${box("dia", `<p class="dica-f">Aparece todos os dias úteis, de segunda a sexta.</p>`)}
+      ${box("semana", `<div class="campo"><span class="rot">Em quais dias</span><div class="dias-sem">${[1, 2, 3, 4, 5].map(n => `<label><input type="checkbox" name="dias" value="${n}" ${d && (d.dias || []).includes(n) ? "checked" : ""}/><span>${DIAS_CURTO[n]}</span></label>`).join("")}</div></div>`)}
+      ${box("mes", `<label>Dia do mês<input type="number" name="dia_mes" min="1" max="31" value="${d && d.dia_mes ? d.dia_mes : new Date().getDate()}"/></label><p class="dica-f">Se cair no fim de semana, aparece no próximo dia útil.</p>`)}
+      ${d ? `<div class="dem-acts"><button type="button" class="btn" data-action="demPausa" data-id="${d.id}">${d.ativa === false ? "Ativar de novo" : "Pausar"}</button><button type="button" class="btn ghost perigo" data-action="demExcluir" data-id="${d.id}">${ic("x", "sm")}Excluir</button></div>` : ""}`,
+      d ? "Salvar" : "Enviar para a equipe"), "sheet", d ? "Editar pedido" : "Pedido para a equipe");
+  }
+  function vDemandas() {
+    const hoje = new Date(), dia = ymd(hoje), hojeIds = new Set(demandasDoDia(hoje).map(x => x.chave));
+    const arr = [...S.demandas].sort((a, b) => (a.ativa === false) - (b.ativa === false) || (b.criado_em || "").localeCompare(a.criado_em || ""));
+    const st = d => {
+      const k = "dem:" + d.id, f = S.rotina.filter(r => r.chave === k && r.feito_em).sort((a, b) => b.feito_em.localeCompare(a.feito_em))[0];
+      if (d.ativa === false) return `<span class="tag">pausado</span>`;
+      if (f && (f.dia === dia || d.freq === "uma")) return `<span class="tag ok">✓ feito ${quandoCurto(f.feito_em)}${f.feito_por ? " · " + esc(primeiroNome(f.feito_por)) : ""}</span>`;
+      if (hojeIds.has(k)) return `<span class="tag soon">para hoje</span>`;
+      return "";
+    };
+    const linhaD = d => `<button class="dem ${d.ativa === false ? "pausado" : ""}" data-action="demanda" data-id="${d.id}"><span class="bol">${ic(d.freq === "uma" ? "check" : "reabrir", "sm")}</span>
+      <span class="dem-mid"><b>${esc(d.texto)}</b><span>${freqTxt(d)}</span></span>${st(d)}</button>`;
+    return `<div class="narrow"><p class="expl">Pedidos da Dra. para a equipe. Eles aparecem na <b>Rotina do dia</b> da secretária no dia certo. Toque num pedido para mudar, pausar ou excluir.</p>
+      <div class="page-acts"><button class="btn pri" data-action="demanda">${ic("send", "sm")}Novo pedido</button></div>
+      ${arr.length ? `<div class="rt-g">${arr.map(linhaD).join("")}</div>` : `<div class="group">${vazio("Nenhum pedido ainda", "<span>Crie um pedido e ele aparece na rotina da equipe.</span>", "send", false)}</div>`}</div>`;
+  }
+  // mostrar só o bloco da frequência escolhida
+  document.addEventListener("change", e => {
+    if (e.target.name !== "freq") return;
+    document.querySelectorAll("[data-freq-box]").forEach(b => b.hidden = b.dataset.freqBox !== e.target.value);
+  });
 
   /* ---------- Retornos ---------- */
   function vRetornos() {
@@ -1160,7 +1221,7 @@
   /* ---------- Mais, Avisos e Busca ---------- */
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
-    abrirModal(`<div class="sh-b"><div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+    abrirModal(`<div class="sh-b"><div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1270,6 +1331,9 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "demanda": modalDemanda(id); break;
+      case "demPausa": { const d = S.demandas.find(x => x.id === id); if (d) acao(() => DB.alterar("demandas", id, { ativa: !d.ativa }), d.ativa ? "Pedido pausado" : "Pedido ativado"); break; }
+      case "demExcluir": { const d = S.demandas.find(x => x.id === id); if (d && confirm("Excluir o pedido \"" + d.texto + "\"?")) { fecharModal(); acao(() => DB.excluir("demandas", id), "Pedido excluído"); } break; }
       case "rotinaExtraX": { const r = S.rotina.find(x => x.id === id); if (r) acao(() => DB.excluir("rotina", id), "Tarefa removida"); break; }
       case "tile": if (el.dataset.k) S.f[el.dataset.k] = el.dataset.v; ir(el.dataset.tab); break;
       case "filtro": S.f[el.dataset.k] = el.dataset.v; S.entrar = true; render(true); break;
@@ -1384,6 +1448,16 @@
     }
     const f = e.target.closest("form[data-form]");
     if (!f) return;
+    if (f.dataset.form === "demanda") {
+      const fd = new FormData(f), freq = fd.get("freq") || "uma", id = fd.get("id");
+      const row = { texto: (fd.get("texto") || "").trim(), freq, dias: freq === "semana" ? fd.getAll("dias").map(Number) : null,
+        dia_mes: freq === "mes" ? Math.min(31, Math.max(1, +fd.get("dia_mes") || 1)) : null, data: freq === "uma" ? (fd.get("data") || ymd(new Date())) : null };
+      if (!row.texto) return;
+      if (freq === "semana" && !row.dias.length) { toast("Escolha pelo menos um dia da semana"); return; }
+      try { if (id) await DB.alterar("demandas", id, row); else await DB.inserir("demandas", [{ ...row, ativa: true, por: S.eu || null }]);
+        await carregar(); fecharModal(); render(true); toast(id ? "Pedido atualizado ✓" : "Pedido enviado para a equipe ✓"); } catch (er) { toast("⚠️ " + er.message); }
+      return;
+    }
     if (f.dataset.form === "rotinaExtra") {
       const tx = (new FormData(f).get("texto") || "").trim(); if (!tx) return;
       try { await DB.inserir("rotina", [{ dia: ymd(new Date()), chave: "extra:" + uid(), texto: tx }]); await carregar(); render(true); toast("Tarefa adicionada para hoje"); } catch (er) { toast("⚠️ " + er.message); }
