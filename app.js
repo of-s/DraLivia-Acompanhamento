@@ -3,12 +3,14 @@
 (() => {
   const CFG = Object.assign({
     nome: "Dra. Lívia", supabaseUrl: "", supabaseAnonKey: "",
-    prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 3
+    prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 3,
+    agendaSemana: { 1: "Online", 2: "Tijuca", 3: "Barra", 4: "Botafogo", 5: "Niterói (1x por mês)" },
+    livance: [{ local: "Barra", dia: 3 }, { local: "Botafogo", dia: 4 }], livanceReservaDia: 1
   }, window.CONSULTORIO || {});
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
   const H = 3600e3, D = 24 * H;
-  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes"];
+  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina"];
 
   /* ================= utilidades ================= */
   const $ = (s, el = document) => el.querySelector(s);
@@ -100,7 +102,7 @@
       aoVivo(cb) {
         let t; const avisa = () => { clearTimeout(t); t = setTimeout(cb, 500); };
         const ch = sb.channel("consultorio-ao-vivo");
-        ["tarefas", "pacotes", "laminas", "importacoes"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
+        ["tarefas", "pacotes", "laminas", "importacoes", "rotina"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
         ch.subscribe();
       }
     };
@@ -153,7 +155,7 @@
      Pacientes ficam agrupadas em 16 documentos (cabe o cadastro todo do DS);
      pacotes, lâminas e tarefas são um documento cada. */
   function artDB(db, userNs) {
-    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map() };
+    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map(), rotina: new Map() };
     const buckets = new Map(), NB = 16;
     let euId = null; if (userNs) userNs.id().then(v => euId = v).catch(() => { });
     const bucketOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return "b" + String(Math.abs(h) % NB).padStart(2, "0"); };
@@ -180,7 +182,7 @@
           snap.docs.forEach(d => { const rows = { ...((d.data() || {}).rows || {}) }; Object.defineProperty(rows, "__existe", { value: true }); buckets.set(d.id, rows); Object.values(rows).forEach(r => r && r.id && cache.pacientes.set(r.id, r)); });
           vistos.add("pacientes"); aviso(snap.metadata);
         }, onError);
-        ["pacotes", "laminas", "tarefas", "importacoes"].forEach(t => db.collection(t).onSnapshot(snap => {
+        ["pacotes", "laminas", "tarefas", "importacoes", "rotina"].forEach(t => db.collection(t).onSnapshot(snap => {
           cache[t].clear(); snap.docs.forEach(d => cache[t].set(d.id, { ...d.data(), id: d.id }));
           vistos.add(t); aviso(snap.metadata);
         }, onError));
@@ -226,7 +228,7 @@
   }
 
   /* ================= estado ================= */
-  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
+  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], rotina: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
   const pac = id => S.pacientes.find(p => p.id === id) || { nome: "(paciente removida)" };
   const abertas = tipo => S.tarefas.filter(t => t.tipo === tipo && t.status !== "concluida");
   const porPrazo = (a, b) => new Date(a.prazo || 8.64e15) - new Date(b.prazo || 8.64e15);
@@ -441,6 +443,7 @@
 
   /* ================= interface ================= */
   const ICONS = {
+    lista: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.3 1.3L7.3 4.8M3.5 12l1.3 1.3 2.5-2.5M3.5 18l1.3 1.3 2.5-2.5"/>',
     home: '<path d="M3.5 10.2 12 3.5l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1Z"/>',
     ret: '<path d="M20.5 12a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.2-4.2A8.5 8.5 0 1 1 20.5 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
     cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -557,17 +560,17 @@
   }
 
   /* ---------- casca: menu lateral, barra inferior, topo ---------- */
-  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS" };
+  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia" };
   function renderCasca() {
     const c = contagens();
     const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
     const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
-    $("#sidenav").innerHTML = item("hoje", "home") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
+    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
     $("#sideEu").innerHTML = `${av(S.eu || "Equipe", "s")}<div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
     const maisN = c.duvidas.n + c.retornos.n;
     $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
-      `<button class="${["retornos", "duvidas", "pacotes"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
+      `<button class="${["retornos", "duvidas", "pacotes", "rotina"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
     const nAv = avisos().length, hr = new Date().getHours();
     const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
     $("#top").innerHTML = `<div class="tt">${titulo}</div>
@@ -582,7 +585,7 @@
     S.pendRender = false;
     renderCasca();
     const v = $("#view"), y = window.scrollY;
-    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar }[S.tab];
+    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina }[S.tab];
     v.innerHTML = (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
     if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
@@ -769,7 +772,101 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
+  }
+
+  /* ---------- Rotina do dia (checklist da secretária) ---------- */
+  const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const maisDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const util = d => d.getDay() >= 1 && d.getDay() <= 5;
+  const proxUtil = d => { let x = maisDias(d, 1); while (!util(x)) x = maisDias(x, 1); return x; };
+  const antUtil = d => { let x = maisDias(d, -1); while (!util(x)) x = maisDias(x, -1); return x; };
+  const ddmm = d => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  // As tarefas fixas de cada dia útil (a agenda da Dra. e as salas da Livance vêm do config.js)
+  function tarefasDoDia(d) {
+    if (!util(d)) return [];
+    const LOC = CFG.agendaSemana, LIV = CFG.livance, wd = d.getDay(), pu = proxUtil(d), out = [];
+    const t = (grupo, chave, titulo, sub, extra = {}) => out.push({ grupo, chave, titulo, sub, ...extra });
+    t("Atendimento", "confirmar", pu.getDay() === wd + 1 ? `Confirmar pacientes de amanhã (${DIAS[pu.getDay()]})` : `Confirmar pacientes de ${DIAS[pu.getDay()]}`, `${LOC[pu.getDay()] || "agenda"} · ${ddmm(pu)}${pu.getDay() === 5 ? " · se for a sexta do mês" : ""} · e a agenda extra, se tiver`, { forte: true });
+    t("Atendimento", "mensagens", "Responder todas as mensagens", "WhatsApp e Instagram");
+    t("Atendimento", "leads", "Reativar leads", "quem conversou e ainda não agendou");
+    // Livance: reservar 4 semanas antes, pôr os nomes na véspera e cancelar o que sobrar no dia
+    if (wd === CFG.livanceReservaDia) {
+      const alvo = maisDias(d, 28), seg = maisDias(alvo, 1 - alvo.getDay());
+      t("Livance", "livance-reservar", "Reservar as salas da Livance", `para a semana de ${ddmm(seg)} (4 semanas à frente): ${LIV.map(l => `${l.local} ${DIAS[l.dia].slice(0, 3)} ${ddmm(maisDias(seg, l.dia - 1))}`).join(" · ")}`, { forte: true });
+    }
+    LIV.forEach(l => {
+      if (proxUtil(d).getDay() === l.dia) t("Livance", `livance-nomes-${l.dia}`, `Livance ${l.local}: pôr os nomes das pacientes de amanhã`, "cadastrar os nomes e cancelar as salas que sobraram · deixe 1 ou 2 horários livres para encaixe");
+      if (wd === l.dia) t("Primeiro: antes do 1º horário", `livance-cancelar-${l.dia}`, `Livance ${l.local}: cancelar os horários vagos`, "até 30 min antes de cada horário (o ideal é 30 a 15 min), senão a Dra. paga a sala", { urgente: true });
+    });
+    // o que tem hora certa vem primeiro
+    out.sort((a, b) => (b.urgente ? 1 : 0) - (a.urgente ? 1 : 0));
+    t("Financeiro", "notas", "Lançar as notas fiscais na planilha do contador", "quem pagou para o CNPJ, por link ou no cartão", { forte: true });
+    t("Financeiro", "cobrar", "Cobrar pagamentos pendentes", "", { n: () => acPagar().length, vai: ["consultas", "consultas", "pagar"] });
+    t("Acompanhamento", "agendar", "Agendar quem já recebeu a lâmina", "consulta paga e lâmina chegou", { n: () => acAg().length, vai: ["consultas", "consultas", "agendar"] });
+    t("Acompanhamento", "pendencias", "Conferir retornos e dúvidas com a Dra.", "ver se nada está passando do prazo", { n: () => fb().length + dvDra().length, vai: ["hoje"] });
+    return out;
+  }
+  const feitoEm = (dia, chave) => S.rotina.find(r => r.dia === dia && r.chave === chave && r.feito_em);
+  function rotinaHoje() {
+    const hoje = new Date(), dia = ymd(hoje), fixas = tarefasDoDia(hoje).map(x => ({ ...x, dia }));
+    const extras = S.rotina.filter(r => r.dia === dia && r.chave.startsWith("extra")).sort((a, b) => (a.criado_em || "").localeCompare(b.criado_em || ""))
+      .map(r => ({ grupo: "Só hoje", chave: r.chave, titulo: r.texto, sub: "", dia, id: r.id }));
+    // o que ficou por fazer no último dia útil (se a rotina foi usada naquele dia); "cancelar" e "confirmar" valem só no dia
+    const ant = antUtil(hoje), da = ymd(ant);
+    const usou = S.rotina.some(r => r.dia === da);
+    const ontem = usou ? [...tarefasDoDia(ant).filter(x => !/cancelar|confirmar/.test(x.chave)), ...S.rotina.filter(r => r.dia === da && r.chave.startsWith("extra")).map(r => ({ chave: r.chave, titulo: r.texto, sub: "" }))]
+      .filter(x => !feitoEm(da, x.chave)).map(x => ({ ...x, grupo: "Ficou de " + (ant.getDay() === hoje.getDay() - 1 ? "ontem" : DIAS[ant.getDay()]), dia: da, deOntem: true })) : [];
+    const todas = [...ontem, ...fixas, ...extras];
+    const feitas = todas.filter(x => feitoEm(x.dia, x.chave)).length;
+    return { todas, feitas, faltam: todas.length - feitas, dia };
+  }
+  function cartaoRotina() {
+    const r = rotinaHoje(); if (!r.todas.length) return "";
+    const prox = r.todas.find(x => !feitoEm(x.dia, x.chave));
+    return `<button class="rot-card ${prox ? "" : "ok"}" data-action="nav" data-tab="rotina"><span class="bol">${ic(prox ? "lista" : "check")}</span>
+      <span class="rot-tx"><b>Rotina do dia</b><small>${prox ? "agora: " + esc(prox.titulo) : "tudo feito hoje ✨"}</small></span>
+      <span class="rot-pg"><b>${r.feitas}/${r.todas.length}</b><i><i style="width:${Math.round(100 * r.feitas / r.todas.length)}%"></i></i></span></button>`;
+  }
+  function vRotina() {
+    const hoje = new Date(), wd = hoje.getDay();
+    if (!util(hoje)) { const pu = proxUtil(hoje); return `<div class="narrow">${`<div class="group">${vazio("Fim de semana 🌿", `<span>A rotina volta ${DIAS[pu.getDay()]}, ${ddmm(pu)}.</span>`)}</div>`}</div>`; }
+    const r = rotinaHoje(), pct = Math.round(100 * r.feitas / Math.max(1, r.todas.length));
+    const R = 26, C = 2 * Math.PI * R;
+    const local = CFG.agendaSemana[wd], pu = proxUtil(hoje);
+    const topo = `<section class="rot-hero"><div class="h2-anel"><svg viewBox="0 0 60 60"><circle class="tr" cx="30" cy="30" r="${R}"/><circle class="ar" cx="30" cy="30" r="${R}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - pct / 100)).toFixed(1)}"/></svg><span>${pct}<small>%</small></span></div>
+      <div class="h2-fr"><b>${r.faltam ? `Faltam ${r.faltam} de ${r.todas.length}` : "Rotina completa ✨"}</b><span>Hoje a Dra. atende: <strong>${local || "—"}</strong> · ${DIAS[pu.getDay()]}: <strong>${CFG.agendaSemana[pu.getDay()] || "—"}</strong></span></div></section>`;
+    const grupos = [];
+    r.todas.forEach(x => { let g = grupos.find(g => g.nome === x.grupo); if (!g) grupos.push(g = { nome: x.grupo, itens: [] }); g.itens.push(x); });
+    const item = x => {
+      const f = feitoEm(x.dia, x.chave), n = x.n ? x.n() : null;
+      const quem = f ? `<small class="rt-quem">${ic("check", "xs")}feito ${quandoCurto(f.feito_em)}${f.feito_por ? " · " + esc(primeiroNome(f.feito_por)) : ""}</small>` : "";
+      return `<div class="rt ${f ? "ok" : ""} ${x.urgente && !f ? "urg" : ""} ${x.forte && !f ? "forte" : ""}">
+        <button class="rt-chk" data-action="rotina" data-k="${esc(x.chave)}" data-dia="${x.dia}" aria-pressed="${!!f}" aria-label="${f ? "Desmarcar" : "Marcar como feito"}: ${esc(x.titulo)}"><span class="cx">${ic("check", "sm")}</span>
+          <span class="rt-mid"><b>${esc(x.titulo)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}${quem}</span></button>
+        ${n != null ? `<button class="rt-n ${n ? "" : "zero"}" data-action="tile" data-tab="${x.vai[0]}" data-k="${x.vai[1] || ""}" data-v="${x.vai[2] || ""}" title="Abrir">${n}${ic("seta", "xs")}</button>` : ""}
+        ${x.id ? `<button class="rt-x" data-action="rotinaExtraX" data-id="${x.id}" aria-label="Remover">${ic("x", "xs")}</button>` : ""}</div>`;
+    };
+    const soHoje = grupos.find(g => g.nome === "Só hoje"); if (soHoje) grupos.splice(grupos.indexOf(soHoje), 1);
+    const lista = grupos.map(g => secT(g.nome, null, "", g.nome.startsWith("Ficou") ? "late" : "") + `<div class="rt-g">${g.itens.map(item).join("")}</div>`).join("");
+    const add = `<form class="rt-add" data-form="rotinaExtra"><input name="texto" placeholder="＋ Tarefa só de hoje (ex.: agenda extra de sábado)" autocomplete="off" required maxlength="140"/><button class="btn pri" type="submit">Adicionar</button></form>`;
+    return `<div class="narrow rotina">${topo}${lista}${secT("Só hoje")}${soHoje ? `<div class="rt-g" style="margin-bottom:8px">${soHoje.itens.map(item).join("")}</div>` : ""}${add}</div>`;
+  }
+  async function marcarRotina(el) {
+    const { k, dia } = el.dataset, f = feitoEm(dia, k), linhaEl = el.closest(".rt");
+    try { navigator.vibrate && navigator.vibrate(f ? 8 : 18); } catch (e) { }
+    if (!f && linhaEl && !matchMedia("(prefers-reduced-motion: reduce)").matches) { linhaEl.classList.add("marcando"); confete(el.querySelector(".cx")); }
+    try {
+      if (f) { if (k.startsWith("extra")) await DB.alterar("rotina", f.id, { feito_em: null, feito_por: null }); else await DB.excluir("rotina", f.id); }
+      else {
+        const ex = S.rotina.find(r => r.dia === dia && r.chave === k);
+        if (ex) await DB.alterar("rotina", ex.id, { feito_em: nowISO(), feito_por: S.eu || null });
+        else await DB.inserir("rotina", [{ dia, chave: k, feito_em: nowISO(), feito_por: S.eu || null }]);
+      }
+      await carregar(); setTimeout(() => render(true), f ? 0 : 280);
+      const r = rotinaHoje(); if (!f && r.todas.length && !r.faltam) setTimeout(comemorar, 400);
+    } catch (e) { toast("⚠️ " + e.message); }
   }
 
   /* ---------- Retornos ---------- */
@@ -1056,7 +1153,7 @@
   /* ---------- Mais, Avisos e Busca ---------- */
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
-    abrirModal(`<div class="sh-b"><div class="group">${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+    abrirModal(`<div class="sh-b"><div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1165,6 +1262,8 @@
       case "nav": ir(el.dataset.tab); break;
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
+      case "rotina": marcarRotina(el); break;
+      case "rotinaExtraX": { const r = S.rotina.find(x => x.id === id); if (r) acao(() => DB.excluir("rotina", id), "Tarefa removida"); break; }
       case "tile": if (el.dataset.k) S.f[el.dataset.k] = el.dataset.v; ir(el.dataset.tab); break;
       case "filtro": S.f[el.dataset.k] = el.dataset.v; S.entrar = true; render(true); break;
       case "visao": S.visao = el.dataset.v; try { localStorage.setItem("livia_visao", S.visao); } catch (er) { } S.f.inbox = "tudo"; S.entrar = true; fecharModal(); render(true); break;
@@ -1278,6 +1377,11 @@
     }
     const f = e.target.closest("form[data-form]");
     if (!f) return;
+    if (f.dataset.form === "rotinaExtra") {
+      const tx = (new FormData(f).get("texto") || "").trim(); if (!tx) return;
+      try { await DB.inserir("rotina", [{ dia: ymd(new Date()), chave: "extra:" + uid(), texto: tx }]); await carregar(); render(true); toast("Tarefa adicionada para hoje"); } catch (er) { toast("⚠️ " + er.message); }
+      return;
+    }
     const pid = f.querySelector("[name=paciente_id]"); if (pid && pid.value) usarRecente(pid.value);
     const b = f.querySelector("[type=submit]"); if (b) b.disabled = true;
     const exp = f.closest("[data-exp]");

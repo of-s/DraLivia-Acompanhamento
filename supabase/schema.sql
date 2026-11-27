@@ -139,3 +139,26 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ROTINA DO DIA (checklist da secretária): cada linha = uma tarefa marcada como feita num dia
+create table if not exists public.rotina (
+  id          uuid primary key default gen_random_uuid(),
+  dia         date not null,
+  chave       text not null,          -- tarefa fixa (ex.: 'confirmar') ou 'extra:...' para tarefa só daquele dia
+  texto       text,                   -- texto da tarefa extra
+  feito_em    timestamptz,
+  feito_por   text,
+  criado_em   timestamptz not null default now(),
+  criado_por  text default (auth.jwt() ->> 'email')
+);
+create index if not exists rotina_dia_idx on public.rotina (dia);
+alter table public.rotina enable row level security;
+drop policy if exists equipe_rotina on public.rotina;
+create policy equipe_rotina on public.rotina for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on public.rotina to authenticated;
+revoke all on public.rotina from anon;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='rotina') then
+    alter publication supabase_realtime add table public.rotina;
+  end if;
+end $$;
