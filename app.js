@@ -338,8 +338,13 @@
     const ins = (tab, rows, msg) => acao(async () => { await DB.inserir(tab, rows); fim(); }, msg);
     const agora = new Date();
     switch (tipo) {
-      case "feedback":
-        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aberta", descricao: v.descricao || "", data_ref: agora.toISOString(), prazo: new Date(agora.getTime() + CFG.prazoFeedbackHoras * H).toISOString() }], `✓ Retorno cadastrado · a Dra. tem até ${fmtDH(agora.getTime() + CFG.prazoFeedbackHoras * H)}`);
+      case "feedback": {
+        // por padrão o pedido é "agora"; se a paciente pediu antes, a data pode ser ajustada (nunca no futuro)
+        let ref = v.data_ref ? new Date(v.data_ref) : agora;
+        if (isNaN(ref) || ref > agora) ref = agora;
+        const lim = ref.getTime() + CFG.prazoFeedbackHoras * H;
+        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aberta", descricao: v.descricao || "", data_ref: ref.toISOString(), prazo: new Date(lim).toISOString() }], `✓ Retorno cadastrado · a Dra. tem até ${fmtDH(lim)}`);
+      }
       case "duvida":
         return ins("tarefas", [{ paciente_id: pid, tipo, status: "aguardando_dra", descricao: v.descricao, data_ref: agora.toISOString(), prazo: new Date(agora.getTime() + CFG.prazoDuvidaHoras * H).toISOString() }], "✓ Dúvida enviada para a Dra.");
       case "pagou": {
@@ -768,10 +773,14 @@
         ${op("pagou", "pag", "Pagou a consulta", "Fica aguardando a lâmina")}${op("chegou", "lamina", "Lâmina chegou", "Vai para agendar")}
         ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`)}${op("paciente", "user", "Nova paciente", "Cadastro rápido")}</div>`);
     }
-    const limite = fmtDH(Date.now() + CFG.prazoFeedbackHoras * H);
     const M = {
       feedback: () => form("Pediu retorno (feedback)", "feedback", `${picker(pid)}
-        <div class="ctx">${ic("clock", "sm")}<span>O prazo de ${CFG.prazoFeedbackHoras}h começa agora. A Dra. tem até <b>${limite}</b> para dar o retorno.</span></div>
+        <div class="ctx" data-prazo>${ic("clock", "sm")}<span data-prazo-txt>${textoPrazo(Date.now())}</span>
+          <button type="button" class="btn sm ghost ajustar" data-action="ajustarData">${ic("plus", "sm")}Ajustar data</button></div>
+        <div class="ajuste hidden" data-ajuste>
+          <label>Quando a paciente pediu o retorno<input type="datetime-local" name="data_ref" value="${toLocalInput(new Date())}" max="${toLocalInput(new Date())}"/></label>
+          <div class="quickset"><button type="button" class="btn sm" data-action="quando" data-h="0">Agora</button><button type="button" class="btn sm" data-action="quando" data-h="-3">3h atrás</button><button type="button" class="btn sm" data-action="quando" data-h="-24">Ontem</button><button type="button" class="btn sm" data-action="quando" data-h="-48">2 dias atrás</button></div>
+        </div>
         <label>Observação (opcional)<input name="descricao" placeholder="Ex.: retorno com exames"/></label>`),
       duvida: () => form("Paciente com dúvida", "duvida", `${picker(pid)}
         <label>A dúvida da paciente<textarea name="descricao" required placeholder="Escreva como a paciente perguntou"></textarea></label>`),
@@ -791,6 +800,12 @@
       paciente: () => formPaciente()
     };
     abrirModal(M[tipo]());
+  }
+  // Texto do prazo do retorno, conforme a hora em que a paciente pediu
+  function textoPrazo(ms) {
+    const lim = ms + CFG.prazoFeedbackHoras * H, agora = Date.now() - ms < 60e3;
+    const pediu = agora ? `O prazo de ${CFG.prazoFeedbackHoras}h começa agora.` : `Pediu em <b>${fmtDH(ms)}</b>.`;
+    return `${pediu} A Dra. tem até <b>${fmtDH(lim)}</b> para dar o retorno${lim < Date.now() ? ` <span class="chip late">já vencido</span>` : ""}.`;
   }
   // O que acontece quando a lâmina chega, conforme a situação da paciente
   function ctxChegou(pid) {
@@ -918,7 +933,8 @@
       case "passo": { const i = el.closest("form").querySelector("[name=n]"); i.value = Math.max(1, (+i.value || 1) + (+el.dataset.d)); i.dispatchEvent(new Event("input", { bubbles: true })); break; }
       case "trocarPac": { const pk = el.closest(".picker"), f = pk.closest("form"); pk.outerHTML = picker(""); f.querySelector(".pick-q").focus(); const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(""); const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(""); break; }
       case "pickRecente": escolherPac(el.closest(".picker"), id); break;
-      case "quando": { const i = el.closest("form").querySelector("[name=data_ref]"); i.value = toLocalInput(Date.now() + (+el.dataset.h) * H); break; }
+      case "quando": { const i = el.closest("form").querySelector("[name=data_ref]"); i.value = toLocalInput(Date.now() + (+el.dataset.h) * H); i.dispatchEvent(new Event("input", { bubbles: true })); break; }
+      case "ajustarData": { const f = el.closest("form"), box = f.querySelector("[data-ajuste]"); box.classList.remove("hidden"); el.classList.add("hidden"); box.querySelector("input").focus(); break; }
       case "excluir": {
         const nomes = { pacientes: "a paciente e todo o histórico", pacotes: "o pacote", tarefas: "o lançamento" };
         if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.dataset.html = el.innerHTML; el.textContent = "Confirmar?"; el.classList.add("armado"); toast(`Toque de novo para excluir ${nomes[tab]}`); setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.innerHTML = el.dataset.html; el.classList.remove("armado"); } }, 4000); return; }
@@ -941,6 +957,7 @@
     if (el.id === "busca") { S.busca = el.value; S.focoBusca = true; render(true); return; }
     if (el.id === "palQ") { S.palSel = 0; pintarPaleta(el.value); return; }
     if (el.dataset.rascunho) { S.rascunho[el.dataset.rascunho] = el.value; return; }
+    if (el.name === "data_ref" && el.closest("form[data-form=feedback]")) { const ms = new Date(el.value).getTime(), t = el.closest("form").querySelector("[data-prazo-txt]"); if (t && !isNaN(ms)) t.innerHTML = textoPrazo(Math.min(ms, Date.now())); return; }
     if (el.name === "n" && el.closest("form[data-form=pacote]")) { const n = Math.max(1, +el.value || 1), h = el.closest("form").querySelector("[data-total]"); if (h) h.textContent = `Cada pacote tem ${CFG.laminasPorPacote} lâminas · total ${n * CFG.laminasPorPacote} lâminas`; return; }
     if (el.classList.contains("pick-q")) {
       const box = el.closest(".picker").querySelector(".opts");

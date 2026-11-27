@@ -473,3 +473,7 @@ textarea { min-height: 90px; resize: vertical; }
 .stepper .btn { width: 44px; height: 44px; font-size: 20px; }
 .col .card > .lead { display: none; }
 .col .chip { white-space: normal; }
+.ctx[data-prazo] { align-items: center; flex-wrap: wrap; }
+.ctx[data-prazo] > span { flex: 1 1 220px; }
+.ctx .ajustar { margin-left: auto; color: var(--accent); }
+.ajuste { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; animation: subir .3s both; }
