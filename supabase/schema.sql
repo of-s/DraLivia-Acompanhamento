@@ -64,6 +64,8 @@ create table if not exists public.tarefas (
 alter table public.tarefas add column if not exists pagamento text
   check (pagamento in ('pago','pendente_lamina','pendente_consulta','pendente_complemento'));
 alter table public.tarefas add column if not exists pago_em   timestamptz;
+alter table public.tarefas add column if not exists forma_pagamento text check (forma_pagamento in ('pix','cartao'));
+alter table public.pacotes add column if not exists forma_pagamento text check (forma_pagamento in ('pix','cartao'));
 alter table public.tarefas add column if not exists lamina_em date;
 alter table public.tarefas add column if not exists pacote_id uuid references public.pacotes(id) on delete set null;
 
