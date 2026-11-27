@@ -402,6 +402,19 @@
       }
       case "responder":
         return acao(async () => { await DB.alterar("tarefas", v.id, { resposta: v.resposta, status: "respondida" }); fim(); }, "✓ Resposta salva · a equipe vai repassar");
+      case "editar": {
+        const t = S.tarefas.find(x => x.id === v.id); if (!t) return;
+        const patch = { paciente_id: pid, descricao: v.descricao || "" };
+        if (t.tipo === "feedback" || t.tipo === "duvida") {
+          let ref = new Date(v.data_ref); if (isNaN(ref) || ref > agora) ref = agora;
+          patch.data_ref = ref.toISOString();
+          patch.prazo = new Date(ref.getTime() + (t.tipo === "feedback" ? CFG.prazoFeedbackHoras : CFG.prazoDuvidaHoras) * H).toISOString();
+        } else {
+          if (v.pago_em) { patch.pago_em = new Date(v.pago_em + "T12:00").toISOString(); patch.data_ref = patch.pago_em; }
+          if (v.lamina_em) { patch.lamina_em = v.lamina_em; if (etapa(t) === "agendar") patch.prazo = new Date(new Date(v.lamina_em + "T12:00").getTime() + CFG.prazoAgendarDias * D).toISOString(); }
+        }
+        return acao(async () => { await DB.alterar("tarefas", v.id, patch); fim(); }, "✓ Alterações salvas");
+      }
       case "agendar":
         return acao(async () => { await DB.alterar("tarefas", v.id, { data_consulta: new Date(v.data_consulta).toISOString(), status: "agendada" }); fim(); }, "✓ Consulta agendada");
     }
@@ -635,6 +648,8 @@
         acts = acao("Reabrir", "reabrir", "reabrir");
       }
     }
+    // lápis para corrigir o que foi lançado (paciente, data, observação) ou excluir
+    if (!aberto) acts = `<button class="btn ghost ic-only editar" data-action="editarTarefa" data-id="${t.id}" title="Editar" aria-label="Editar">${ic("edit", "sm")}</button>` + acts;
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
     return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
       <div class="mid"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="st">${st}</div></div>
@@ -882,6 +897,24 @@
     };
     abrirModal(M[tipo][1](), "sheet", M[tipo][0]);
   }
+  // Editar um registro já lançado: paciente, datas e observação (ou excluir)
+  function modalEditar(id) {
+    const t = S.tarefas.find(x => x.id === id); if (!t) return;
+    const agora = toLocalInput(new Date());
+    let corpo = `<input type="hidden" name="id" value="${t.id}"/>${picker(t.paciente_id)}`, titulo;
+    if (t.tipo === "feedback" || t.tipo === "duvida") {
+      titulo = t.tipo === "feedback" ? "Editar retorno" : "Editar dúvida";
+      corpo += `<label>${t.tipo === "feedback" ? "Quando a paciente pediu o retorno" : "Quando avisou a Dra."}<input type="datetime-local" name="data_ref" value="${toLocalInput(t.data_ref)}" max="${agora}" required/></label>
+        <p class="hint">${t.tipo === "feedback" ? `O prazo de ${CFG.prazoFeedbackHoras}h é recalculado a partir dessa data.` : `O prazo de ${CFG.prazoDuvidaHoras}h é recalculado a partir dessa data.`}</p>`;
+    } else {
+      titulo = "Editar consulta paga";
+      if (t.pago_em) corpo += `<label>Data do pagamento<input type="date" name="pago_em" value="${toDateInput(t.pago_em)}" required/></label>`;
+      if (laminaEm(t)) corpo += `<label>A lâmina chegou em<input type="date" name="lamina_em" value="${laminaEm(t)}" required/></label>`;
+    }
+    corpo += `<label>Observação (opcional)<input name="descricao" value="${esc(t.descricao || "")}"/></label>
+      <div style="text-align:center"><button type="button" class="btn sm ghost danger" data-action="excluir" data-tab="tarefas" data-id="${t.id}">${ic("trash", "sm")}Excluir este registro</button></div>`;
+    abrirModal(form("editar", corpo, "Salvar alterações"), "sheet", titulo);
+  }
   function textoPrazo(ms) {
     const lim = ms + CFG.prazoFeedbackHoras * H, agora = Date.now() - ms < 60e3;
     return `${agora ? `Conta a partir de agora.` : `Pediu em <b>${fmtDH(ms)}</b>.`} A Dra. tem até <b>${fmtDH(lim)}</b>${lim < Date.now() ? ` <span class="tag late">vencido</span>` : ""}.`;
@@ -1073,6 +1106,7 @@
       case "verImps": abrirImportacoes(); break;
       case "ficha": modalFicha(id); break;
       case "editarPac": abrirModal(formPaciente(pac(id)), "sheet", "Editar paciente"); break;
+      case "editarTarefa": modalEditar(id); break;
       case "novo": modalNovo(tipo, pid || ""); if (pid && $("#modalCard form")) $("#modalCard form").dataset.voltar = pid; break;
       case "inline": if (modalAberto()) fecharModal(); S.aberto = { id, foco: true }; render(true); break;
       case "fecharInline": S.aberto = null; render(true); break;
@@ -1101,7 +1135,7 @@
       case "excluir": {
         const nomes = { pacientes: "a paciente e todo o histórico", pacotes: "o pacote", tarefas: "o registro" };
         if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.dataset.html = el.innerHTML; el.textContent = "Confirmar?"; el.classList.add("armado"); toast(`Toque de novo para excluir ${nomes[tab]}`); setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.innerHTML = el.dataset.html; el.classList.remove("armado"); } }, 4000); return; }
-        await acao(async () => { await DB.excluir(tab, id); if (tab === "pacientes") fecharModal(); else if (pid) modalFicha(pid); }, "Excluído"); break;
+        await acao(async () => { await DB.excluir(tab, id); if (pid && tab !== "pacientes") modalFicha(pid); else fecharModal(); }, "Excluído"); break;
       }
       case "impCancelar": S.imp = null; render(true); break;
       case "impConfirmar": el.disabled = true; el.textContent = "Importando..."; await confirmarImport(); S.entrar = true; render(true); break;
