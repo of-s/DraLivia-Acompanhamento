@@ -323,7 +323,7 @@
     await acao(async () => {
       await DB.upsertPacientes(rows, (f, t) => { if (btn) btn.textContent = `Importando ${f} de ${t}...`; });
       S.imp = null; S.tab = "pacientes";
-    }, `✓ ${r.novas.length} nova(s) e ${r.atualizar.length} atualizada(s)`);
+    }, `✓ Importação concluída · ${r.novas.length.toLocaleString("pt-BR")} ${r.novas.length === 1 ? "nova" : "novas"}${r.atualizar.length ? ` e ${r.atualizar.length.toLocaleString("pt-BR")} ${r.atualizar.length === 1 ? "atualizada" : "atualizadas"}` : ""}`);
   }
 
 
@@ -470,7 +470,7 @@
   const comSaldo = () => S.pacientes.filter(p => saldoPaciente(p.id) > 0);
   const tipoDe = t => t.tipo === "acompanhamento" ? TY[etapa(t)] : TY[t.tipo];
 
-  Object.assign(S, { tab: "hoje", f: { inbox: "tudo", retornos: "pend", consultas: "", duvidas: "dra" }, aberto: null, rascunho: {}, recentes: [], eu: "", entrar: true, pendRender: false });
+  Object.assign(S, { tab: "hoje", f: { inbox: "tudo", retornos: "pend", consultas: "", duvidas: "dra", pac: "todas" }, aberto: null, rascunho: {}, recentes: [], eu: "", entrar: true, pendRender: false });
   try { S.visao = localStorage.getItem("livia_visao") || ""; } catch (e) { S.visao = ""; }
   const ehDra = () => S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
   const usarRecente = pid => { S.recentes = [pid, ...S.recentes.filter(x => x !== pid)].slice(0, 5); };
@@ -510,9 +510,9 @@
     $("#sidenav").innerHTML = item("hoje", "home") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
     $("#sideEu").innerHTML = `${av(S.eu || "Equipe", "s")}<div><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
-    const maisN = c.duvidas.n;
-    $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + tb("retornos", "ret", "Retornos") + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
-      `<button class="${["duvidas", "pacotes", "pacientes", "importar"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
+    const maisN = c.duvidas.n + c.retornos.n;
+    $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
+      `<button class="${["retornos", "duvidas", "pacotes"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
     const nAv = avisos().length, hr = new Date().getHours();
     const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
     $("#top").innerHTML = `<div class="tt">${titulo}</div>
@@ -540,7 +540,7 @@
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     root.querySelectorAll("[data-count]").forEach(el => {
       const alvo = +el.dataset.count; if (!alvo) return; const t0 = performance.now();
-      const passo = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(passo); };
+      const passo = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3))).toLocaleString("pt-BR"); if (k < 1) requestAnimationFrame(passo); };
       el.textContent = "0"; requestAnimationFrame(passo);
     });
   }
@@ -550,7 +550,7 @@
   const vazio = (titulo, sub = "", icone = "check", ok = true) => `<div class="vazio"><div class="ilu ${ok ? "" : "n"}">${ic(icone, "lg")}</div><b>${titulo}</b>${sub}</div>`;
   const secT = (titulo, n, extra = "", cls = "") => `<div class="sec-t ${cls}">${titulo}${n != null ? `<span class="q">${n}</span>` : ""}<span class="sp"></span>${extra}</div>`;
   const grupo = (arr, fn = linha) => `<div class="group">${arr.map(fn).join("")}</div>`;
-  const chips = (k, ops) => `<div class="chips-f" role="tablist">${ops.map(([v, l, n]) => `<button class="cf ${S.f[k] === v ? "on" : ""}" data-action="filtro" data-k="${k}" data-v="${v}">${l}${n != null ? `<b>${n}</b>` : ""}</button>`).join("")}</div>`;
+  const chips = (k, ops) => `<div class="chips-f" role="tablist">${ops.map(([v, l, n]) => `<button class="cf ${S.f[k] === v ? "on" : ""}" data-action="filtro" data-k="${k}" data-v="${v}">${l}${n != null ? `<b>${n.toLocaleString("pt-BR")}</b>` : ""}</button>`).join("")}</div>`;
 
   // Avatar com anel de tempo (retornos) e selo do tipo
   function avaDe(t, p) {
@@ -757,17 +757,31 @@
   }
   const linhaPac = p => `<div class="row clk" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st"><span>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</span>${situacao(p.id)}</div></div><span class="chev">${ic("seta", "sm")}</span></div>`;
   function vPacientes() {
-    const arr = filtrarPacientes(S.busca);
-    let corpo = "";
-    if (!S.pacientes.length) corpo = `<div class="group">${vazio("Nenhuma paciente ainda", `<p>Importe a planilha do sistema DS para começar.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users", false)}</div>`;
-    else if (!arr.length) corpo = `<div class="group">${vazio("Ninguém encontrado", "<span>Confira a grafia ou busque pelo CPF.</span>", "search", false)}</div>`;
+    const temPend = p => S.tarefas.some(t => t.paciente_id === p.id && t.status !== "concluida");
+    const F = { todas: () => true, pend: temPend, pacote: p => saldoPaciente(p.id) > 0 || S.pacotes.some(k => k.paciente_id === p.id), semcpf: p => !p.cpf };
+    const cont = k => S.pacientes.filter(F[k]).length;
+    if (!F[S.f.pac]) S.f.pac = "todas";
+    const n = S.pacientes.length, comCpf = S.pacientes.filter(p => p.cpf).length, comTel = S.pacientes.filter(p => p.telefone).length;
+    const topo = `<section class="pac-hero"><span class="orb o1"></span>
+      <div class="ph-txt"><div class="lbl">Pacientes cadastradas</div><div class="big"><b class="num" data-count="${n}">${n.toLocaleString("pt-BR")}</b></div>
+        <div class="chips"><span class="hc"><i class="verde"></i>${comCpf.toLocaleString("pt-BR")} com CPF</span><span class="hc"><i class="amar"></i>${comTel.toLocaleString("pt-BR")} com WhatsApp</span></div></div>
+      <div class="ph-bts"><button class="btn branco" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button><button class="btn vidro" data-action="novo" data-tipo="paciente">${ic("plus", "sm")}Nova paciente</button></div></section>`;
+    if (!n) return `<div class="narrow">${topo}<div class="group" style="margin-top:16px">${vazio("Nenhuma paciente ainda", `<p>Importe a planilha do sistema DS para começar. Leva poucos segundos.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users", false)}</div></div>`;
+    const q = S.busca, nq = norm(q), d = so(q);
+    let arr = S.pacientes.filter(F[S.f.pac]);
+    if (nq) arr = arr.filter(p => norm(p.nome).includes(nq) || (d.length >= 3 && so(p.cpf).includes(d)) || (d.length >= 4 && so(p.telefone).includes(d)));
+    const total = arr.length; arr = arr.slice(0, 150);
+    let corpo;
+    if (!arr.length) corpo = `<div class="group">${vazio("Ninguém encontrado", "<span>Confira a grafia ou busque pelo CPF.</span>", "search", false)}</div>`;
     else {
       let letra = "", h = "";
-      arr.forEach(p => { const l = (norm(p.nome)[0] || "#").toUpperCase(); if (!S.busca && l !== letra) { letra = l; h += `<div class="lt">${l}</div>`; } h += linhaPac(p); });
-      corpo = `<div class="group">${h}</div>${arr.length === 150 ? `<p class="expl">Mostrando as primeiras 150. Digite para encontrar as outras.</p>` : ""}`;
+      arr.forEach(p => { const l = (norm(p.nome)[0] || "#").toUpperCase(); if (!q && l !== letra) { letra = l; h += `<div class="lt">${l}</div>`; } h += linhaPac(p); });
+      corpo = `<div class="group">${h}</div>${total > 150 ? `<p class="expl">Mostrando 150 de ${total.toLocaleString("pt-BR")}. Digite o nome para encontrar as outras.</p>` : ""}`;
     }
-    return `<div class="narrow"><div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="paciente">${ic("plus", "sm")}Nova paciente</button><button class="btn" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button></div>
-      <div class="busca">${ic("search")}<input type="search" id="busca" placeholder="Buscar em ${S.pacientes.length.toLocaleString("pt-BR")} pacientes" value="${esc(S.busca)}" autocomplete="off"/></div>${corpo}</div>`;
+    return `<div class="narrow">${topo}
+      <div class="busca" style="margin-top:16px">${ic("search")}<input type="search" id="busca" placeholder="Buscar por nome, CPF ou telefone" value="${esc(q)}" autocomplete="off"/></div>
+      ${chips("pac", [["todas", "Todas", n], ["pend", "Com pendência", cont("pend")], ["pacote", "Com pacote", cont("pacote")], ["semcpf", "Sem CPF", cont("semcpf")]])}
+      ${q ? secT("Resultado", total) : ""}${corpo}</div>`;
   }
 
   /* ---------- Importar ---------- */
@@ -929,7 +943,7 @@
   /* ---------- Mais, Avisos e Busca ---------- */
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
-    abrirModal(`<div class="sh-b"><div class="group">${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("pacientes", "users", "Pacientes", 0, "con")}${it("importar", "upload", "Importar do DS", 0, "ret")}</div>
+    abrirModal(`<div class="sh-b"><div class="group">${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}</div>
       ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div></div>`, "sheet", "Mais");
   }
   function abrirAvisos() {

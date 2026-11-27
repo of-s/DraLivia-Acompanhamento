@@ -641,3 +641,23 @@ button.row.espera .st { display: flex; }
 }
 .hero > .visao.visao { position: absolute; top: auto; bottom: 16px; right: 16px; display: flex; width: auto; }
 @media (max-width: 640px) { .hero > .visao.visao { position: relative; bottom: auto; right: auto; display: inline-flex; margin-bottom: 12px; } }
+
+/* ---------- Pacientes: cartão do topo ---------- */
+.pac-hero {
+  position: relative; overflow: hidden; border-radius: 24px; padding: 20px 22px; color: #fff; display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+  background: linear-gradient(140deg, #3F6FB8 0%, #2F5FA8 40%, #1D3B6E 100%);
+  box-shadow: 0 24px 50px -26px rgba(47,95,168,.85), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.pac-hero .orb.o1 { background: #8DB4F0; }
+.pac-hero > *:not(.orb) { position: relative; z-index: 1; }
+.pac-hero .ph-txt { flex: 1 1 240px; min-width: 0; }
+.pac-hero .lbl { font-size: 13px; font-weight: 700; opacity: .85; }
+.pac-hero .big b { font-size: 46px; font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
+.pac-hero .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pac-hero .hc { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 20px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.16); }
+.pac-hero .hc i { width: 7px; height: 7px; border-radius: 50%; background: #8DF0B8; } .pac-hero .hc i.amar { background: #FFD27A; }
+.pac-hero .ph-bts { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.branco { background: #fff; color: #1D3B6E; border-color: #fff; box-shadow: 0 10px 20px -10px rgba(0,0,0,.4); height: 44px; padding: 0 16px; }
+.btn.vidro { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.25); height: 44px; padding: 0 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.btn.vidro:hover, .btn.branco:hover { border-color: #fff; }
+@media (max-width: 640px) { .pac-hero .ph-bts { width: 100%; } .pac-hero .ph-bts .btn { flex: 1; } .pac-hero .big b { font-size: 40px; } }
