@@ -22,6 +22,18 @@ Os prazos são ajustados em `config.js`.
 3. ✅ Marca **"Recebida"** → o sistema cria sozinho o acompanhamento "agendar consulta" com prazo de 7 dias
 4. 📅 **Agendar consulta** → **Consulta realizada**
 
+## Em uso agora: página do Claude (artefato) ✅
+Link: https://claude.ai/artifact/8vympFBKKhf1vvzcb1qvDa
+
+- Os dados ficam no banco compartilhado da própria página: o que uma pessoa lança, as outras veem na hora.
+- Cada pessoa entra com a **própria conta Claude**. Não tem senha separada.
+- Para dar acesso: **Compartilhar** → adicionar a pessoa como **Colaborador** (ou Editor).
+- Quem tiver só permissão de **Ver** ou **Comentar** não enxerga nenhum dado de paciente (regra do banco).
+- Nunca crie link público para esta página.
+- Limite: 25.000 registros (o cadastro do DS usa só 16).
+
+Para trocar depois pelo Supabase, siga a instalação abaixo: com `config.js` preenchido, o sistema passa a usar o Supabase.
+
 ## Instalação (uma vez só, ~15 min)
 
 ### 1. Criar o banco no Supabase

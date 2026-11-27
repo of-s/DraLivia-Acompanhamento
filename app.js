@@ -5,7 +5,8 @@
     nome: "Dra. Lívia", supabaseUrl: "", supabaseAnonKey: "",
     prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 1
   }, window.CONSULTORIO || {});
-  const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
+  // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
+  let MODO = "demo";
   const H = 3600e3, D = 24 * H;
   const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas"];
 
@@ -49,7 +50,7 @@
   function toast(msg) { const el = $("#toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2600); }
 
   /* ================= camada de dados ================= */
-  const DB = DEMO ? demoDB() : supaDB();
+  let DB;
 
   function supaDB() {
     const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
@@ -111,6 +112,75 @@
           if (ex) Object.assign(ex, r); else db.pacientes.push({ criado_em: nowISO(), criado_por: user, ...r });
         }
         save();
+      }
+    };
+  }
+
+  /* Banco compartilhado da página do Claude (capability "db").
+     Pacientes ficam agrupadas em 16 documentos (cabe o cadastro todo do DS);
+     pacotes, lâminas e tarefas são um documento cada. */
+  function artDB(db, userNs) {
+    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map() };
+    const buckets = new Map(), NB = 16;
+    let euId = null; if (userNs) userNs.id().then(v => euId = v).catch(() => { });
+    const bucketOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return "b" + String(Math.abs(h) % NB).padStart(2, "0"); };
+    const fila = new Map();
+    const serial = (path, fn) => { const p = (fila.get(path) || Promise.resolve()).catch(() => { }).then(fn); fila.set(path, p); return p; };
+    const erro = e => new Error(e && e.code === "quota_exceeded" ? "O armazenamento da página está cheio. Exclua lançamentos antigos." :
+      e && e.code === "invalid_argument" ? "Sem permissão para alterar. Peça acesso de Colaborador a quem compartilhou." : (e && e.message) || "Não foi possível salvar.");
+    const semId = r => { const o = { ...r }; delete o.id; return o; };
+    const tentar = async fn => { try { return await fn(); } catch (e) { if (e && e.code === "unavailable") { await new Promise(r => setTimeout(r, 400 + Math.random() * 600)); try { return await fn(); } catch (e2) { throw erro(e2); } } throw erro(e); } };
+    const gravarBucket = (b, parcial) => serial("pacientes/" + b, () => tentar(() => {
+      const ref = db.doc("pacientes/" + b);
+      // update faz merge por paciente: duas pessoas editando pacientes diferentes não se atropelam
+      return buckets.has(b) && buckets.get(b).__existe ? ref.update({ rows: parcial }) : ref.set({ rows: buckets.get(b) || parcial });
+    }));
+    const putPacLocal = row => { const b = bucketOf(row.id); const m = buckets.get(b) || {}; m[row.id] = row; if (!buckets.has(b)) buckets.set(b, m); cache.pacientes.set(row.id, row); return b; };
+    const gravarDoc = (tab, row) => serial(tab + "/" + row.id, () => tentar(() => db.collection(tab).doc(row.id).set(semId(row))));
+    const apagarDoc = (tab, id) => serial(tab + "/" + id, () => tentar(() => db.collection(tab).doc(id).delete()));
+    return {
+      assinar(onChange, onError) {
+        const vistos = new Set();
+        const aviso = meta => onChange(vistos.size === TABELAS.length, meta);
+        db.collection("pacientes").onSnapshot(snap => {
+          buckets.clear(); cache.pacientes.clear();
+          snap.docs.forEach(d => { const rows = { ...((d.data() || {}).rows || {}) }; Object.defineProperty(rows, "__existe", { value: true }); buckets.set(d.id, rows); Object.values(rows).forEach(r => r && r.id && cache.pacientes.set(r.id, r)); });
+          vistos.add("pacientes"); aviso(snap.metadata);
+        }, onError);
+        ["pacotes", "laminas", "tarefas"].forEach(t => db.collection(t).onSnapshot(snap => {
+          cache[t].clear(); snap.docs.forEach(d => cache[t].set(d.id, { ...d.data(), id: d.id }));
+          vistos.add(t); aviso(snap.metadata);
+        }, onError));
+      },
+      async todos(tab) { return [...cache[tab].values()].map(r => ({ ...r })); },
+      async inserir(tab, rows) {
+        const out = rows.map(r => ({ ...r, id: uid(), criado_em: nowISO(), criado_por: euId }));
+        await Promise.all(out.map(r => tab === "pacientes" ? (b => gravarBucket(b, { [r.id]: r }))(putPacLocal(r)) : (cache[tab].set(r.id, r), gravarDoc(tab, r))));
+        return out;
+      },
+      async alterar(tab, id, patch) {
+        const cur = cache[tab].get(id) || { id };
+        const next = { ...cur, ...patch };
+        if (tab === "tarefas") Object.assign(next, { atualizado_em: nowISO(), atualizado_por: euId });
+        if (tab === "pacientes") { const b = putPacLocal(next); await gravarBucket(b, { [id]: next }); }
+        else { cache[tab].set(id, next); await gravarDoc(tab, next); }
+        return next;
+      },
+      async excluir(tab, id) {
+        if (tab === "pacientes") {
+          for (const t of ["pacotes", "laminas", "tarefas"]) for (const r of [...cache[t].values()]) if (r.paciente_id === id) { cache[t].delete(r.id); await apagarDoc(t, r.id); }
+          const b = bucketOf(id), m = buckets.get(b) || {}; delete m[id]; cache.pacientes.delete(id);
+          await serial("pacientes/" + b, () => tentar(() => db.doc("pacientes/" + b).set({ rows: { ...m } })));
+          return;
+        }
+        if (tab === "pacotes") for (const l of [...cache.laminas.values()]) if (l.pacote_id === id) await this.alterar("laminas", l.id, { pacote_id: null });
+        cache[tab].delete(id); await apagarDoc(tab, id);
+      },
+      async upsertPacientes(rows, progresso) {
+        const porB = new Map();
+        for (const r of rows) { const b = putPacLocal(r); porB.set(b, { ...(porB.get(b) || {}), [r.id]: r }); }
+        let i = 0;
+        for (const [b, parcial] of porB) { await gravarBucket(b, parcial); i++; if (progresso) progresso(Math.round(rows.length * i / porB.size), rows.length); }
       }
     };
   }
@@ -658,13 +728,36 @@
   async function iniciar(user) {
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
     $("#usuario").textContent = user; $("#marca").textContent = CFG.nome;
-    $("#demoBanner").classList.toggle("hidden", !DEMO);
+    $("#demoBanner").classList.toggle("hidden", MODO !== "demo");
+    if (MODO === "artefato") $("[data-action=sair]").classList.add("hidden");
     $("#view").innerHTML = `<p class="empty">Carregando...</p>`;
-    try { await carregar(); render(); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
+    if (MODO === "artefato") {
+      // dados chegam ao vivo; quando alguém da equipe lança algo, a tela atualiza sozinha
+      let pronto = false, t;
+      const lento = setTimeout(() => { if (!pronto) $("#view").innerHTML = `<p class="empty">Os dados estão demorando para chegar. Confira a internet; a tela atualiza sozinha.</p>`; }, 10e3);
+      DB.assinar((ok) => {
+        if (!ok) return;
+        if (!pronto) { pronto = true; clearTimeout(lento); }
+        clearTimeout(t); t = setTimeout(async () => { await carregar(); if (S.tab !== "importar" || !S.imp) render(); }, 60);
+      }, e => { clearTimeout(lento); $("#view").innerHTML = `<p class="erro">Não foi possível acessar os dados (${esc(e && e.code || "erro")}). Peça acesso de Colaborador a quem compartilhou esta página.</p>`; });
+    } else {
+      try { await carregar(); render(); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
+    }
     setInterval(() => { if ($("#modal").classList.contains("hidden") && S.tab !== "importar" && S.tab !== "pacientes") render(); }, 60e3); // atualiza contagem de horas
   }
   (async () => {
-    if (DEMO) { $("#loginForm [name=email]").value = "demo@consultorio"; $("#loginForm [name=senha]").value = "demo"; }
+    if (CFG.supabaseUrl && CFG.supabaseAnonKey) { MODO = "supabase"; DB = supaDB(); }
+    else if (window.claude && typeof window.claude.use === "function") {
+      $("#app").classList.remove("hidden"); $("#view").innerHTML = `<p class="empty">Conectando...</p>`;
+      const [db, userNs] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+      if (db) {
+        MODO = "artefato"; DB = artDB(db, userNs);
+        const me = userNs ? await userNs.me() : null;
+        return iniciar((me && me.name) || "");
+      }
+      $("#view").innerHTML = `<div class="head"><div><h2>Sem acesso aos dados</h2><p>Entre na sua conta Claude e peça a quem compartilhou esta página acesso de <b>Colaborador</b>.</p></div></div>`;
+      return;
+    } else { MODO = "demo"; DB = demoDB(); $("#loginForm [name=email]").value = "demo@consultorio"; $("#loginForm [name=senha]").value = "demo"; }
     const u = await DB.sessao();
     if (u) iniciar(u); else $("#login").classList.remove("hidden");
   })();
