@@ -678,7 +678,7 @@
     const atalhos = `<div class="sqs">${dra
       ? sq("ret", "ret", fb().length, "Retornos 72h", "para dar retorno", vai("retornos", "retornos", "pend"), nLate(fb())) +
         sq("duv", "duv", dvDra().length, "Dúvidas", "para responder", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
-        sq("lam", "hour", acEspera().length, "Aguardando lâmina", "consultas já pagas", vai("consultas", "consultas", "aguardando")) +
+        sq("lam", "hour", acEspera().length, "Consultas pagas", "aguardando lâmina", vai("consultas", "consultas", "aguardando")) +
         (souDra()
           ? `<button class="sq sq-acao" data-action="novo" data-tipo="chegou"><span class="sq-top"><span class="bol">${ic("lam")}</span></span><b>＋</b><span class="l">Lâmina chegou</span><span class="s">registrar agora</span></button>`
           : sq("con", "cal", acMarc().length, "Agendadas", "aguardando consulta", vai("consultas", "consultas", "agendada")))
@@ -686,7 +686,7 @@
         sq("pag", "pag", acPagar().length, "Pagamentos", "pendentes", vai("consultas", "consultas", "pagar")) +
         sq("duv", "duv", dvDra().length, "Dúvidas", "com a Dra.", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
         sq("ret", "ret", fb().length, "Retornos 72h", "com a Dra.", vai("retornos", "retornos", "pend"), nLate(fb())) +
-        sq("lam", "hour", acEspera().length, "Aguardando lâmina", "consultas pagas", vai("consultas", "consultas", "aguardando")) +
+        sq("lam", "hour", acEspera().length, "Consultas pagas", "aguardando lâmina", vai("consultas", "consultas", "aguardando")) +
         sq("pac", "box", lamDisp, "Lâminas em pacote", `${comSaldo().length} ${plural(comSaldo().length, "paciente", "pacientes")}`, vai("pacotes"))}</div>`;
     const ops = dra ? [["tudo", "Tudo", fazer.length + cx.laminas.length], ["retornos", "Retornos", cx.retornos.length], ["duvidas", "Dúvidas", cx.duvidas.length], ["laminas", "Aguardando lâmina", cx.laminas.length]]
       : [["tudo", "Tudo", todos.length], ["agendar", "Agendar", cx.agendar.length], ["pagamentos", "Pagamentos", cx.pagamentos.length]];
