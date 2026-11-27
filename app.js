@@ -694,6 +694,8 @@
       ? sq("ret", "ret", fb().length, "Retornos 72h", "para dar retorno", vai("retornos", "retornos", "pend"), nLate(fb())) +
         sq("duv", "duv", dvDra().length, "Dúvidas", "para responder", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
         sq("lam", "hour", acEspera().length, "Consultas pagas", "aguardando lâmina", vai("consultas", "consultas", "aguardando")) +
+        sq("con", "cal", acAg().length, "Consultas a marcar", "lâmina já chegou", vai("consultas", "consultas", "agendar"), nLate(acAg())) +
+        sq("con", "cal", acMarc().length, "Agendadas", "aguardando consulta", vai("consultas", "consultas", "agendada")) +
         (souDra()
           ? `<button class="sq sq-acao" data-action="novo" data-tipo="chegou"><span class="sq-top"><span class="bol">${ic("lam")}</span></span><b>＋</b><span class="l">Lâmina chegou</span><span class="s">registrar agora</span></button>`
           : sq("con", "cal", acMarc().length, "Agendadas", "aguardando consulta", vai("consultas", "consultas", "agendada")))
