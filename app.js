@@ -8,7 +8,7 @@
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
   const H = 3600e3, D = 24 * H;
-  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas"];
+  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes"];
 
   /* ================= utilidades ================= */
   const $ = (s, el = document) => el.querySelector(s);
@@ -88,14 +88,21 @@
           ck(await sb.from("pacientes").upsert(rows.slice(i, i + 500), { onConflict: "id" }));
           if (progresso) progresso(Math.min(rows.length, i + 500), rows.length);
         }
+      },
+      // exclui muitas pacientes de uma vez (desfazer uma importação); retornos, consultas e pacotes delas vão junto
+      async excluirPacientes(ids, progresso) {
+        for (let i = 0; i < ids.length; i += 200) {
+          ck(await sb.from("pacientes").delete().in("id", ids.slice(i, i + 200)));
+          if (progresso) progresso(Math.min(ids.length, i + 200), ids.length);
+        }
       }
     };
   }
 
   function demoDB() {
-    const KEY = "livia_acomp_demo_v1";
+    const KEY = "livia_acomp_demo_v2";
     let mem;
-    const load = () => { if (mem) return mem; try { mem = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (!mem) mem = seed(); return mem; };
+    const load = () => { if (mem) return mem; try { mem = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (!mem) mem = {}; TABELAS.forEach(t => { mem[t] = mem[t] || []; }); return mem; };
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };
     const user = "demo@consultorio";
     return {
@@ -125,6 +132,12 @@
           if (ex) Object.assign(ex, r); else db.pacientes.push({ criado_em: nowISO(), criado_por: user, ...r });
         }
         save();
+      },
+      async excluirPacientes(ids) {
+        const db = load(), fora = new Set(ids);
+        db.pacientes = db.pacientes.filter(p => !fora.has(p.id));
+        for (const t of ["pacotes", "laminas", "tarefas"]) db[t] = db[t].filter(x => !fora.has(x.paciente_id));
+        save();
       }
     };
   }
@@ -133,7 +146,7 @@
      Pacientes ficam agrupadas em 16 documentos (cabe o cadastro todo do DS);
      pacotes, lâminas e tarefas são um documento cada. */
   function artDB(db, userNs) {
-    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map() };
+    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map() };
     const buckets = new Map(), NB = 16;
     let euId = null; if (userNs) userNs.id().then(v => euId = v).catch(() => { });
     const bucketOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return "b" + String(Math.abs(h) % NB).padStart(2, "0"); };
@@ -160,7 +173,7 @@
           snap.docs.forEach(d => { const rows = { ...((d.data() || {}).rows || {}) }; Object.defineProperty(rows, "__existe", { value: true }); buckets.set(d.id, rows); Object.values(rows).forEach(r => r && r.id && cache.pacientes.set(r.id, r)); });
           vistos.add("pacientes"); aviso(snap.metadata);
         }, onError);
-        ["pacotes", "laminas", "tarefas"].forEach(t => db.collection(t).onSnapshot(snap => {
+        ["pacotes", "laminas", "tarefas", "importacoes"].forEach(t => db.collection(t).onSnapshot(snap => {
           cache[t].clear(); snap.docs.forEach(d => cache[t].set(d.id, { ...d.data(), id: d.id }));
           vistos.add(t); aviso(snap.metadata);
         }, onError));
@@ -194,42 +207,19 @@
         for (const r of rows) { const b = putPacLocal(r); porB.set(b, { ...(porB.get(b) || {}), [r.id]: r }); }
         let i = 0;
         for (const [b, parcial] of porB) { await gravarBucket(b, parcial); i++; if (progresso) progresso(Math.round(rows.length * i / porB.size), rows.length); }
+      },
+      async excluirPacientes(ids, progresso) {
+        const fora = new Set(ids), tocados = new Set();
+        for (const t of ["pacotes", "laminas", "tarefas"]) for (const r of [...cache[t].values()]) if (fora.has(r.paciente_id)) { cache[t].delete(r.id); await apagarDoc(t, r.id); }
+        for (const id of ids) { const b = bucketOf(id), m = buckets.get(b); if (m) { delete m[id]; tocados.add(b); } cache.pacientes.delete(id); }
+        let i = 0;
+        for (const b of tocados) { const m = buckets.get(b) || {}; await serial("pacientes/" + b, () => tentar(() => db.doc("pacientes/" + b).set({ rows: { ...m } }))); i++; if (progresso) progresso(Math.round(ids.length * i / tocados.size), ids.length); }
       }
     };
   }
 
-  function seed() {
-    const ago = ms => new Date(Date.now() - ms).toISOString(), em = ms => new Date(Date.now() + ms).toISOString();
-    const P = (nome, cpf, tel) => ({ id: uid(), nome, cpf, telefone: tel, email: "", obs: "", criado_em: nowISO(), criado_por: "exemplo" });
-    const p = [
-      P("Ana Beatriz Souza (exemplo)", "52998224725", "21987654321"),
-      P("Carla Mendes Oliveira (exemplo)", "11144477735", "21991234567"),
-      P("Juliana Ferreira Lima (exemplo)", "39053344705", "11988887777"),
-      P("Patrícia Rocha Alves (exemplo)", "86288366757", "21977776666"),
-      P("Renata Gomes Prado (exemplo)", "", "21966665555"),
-      P("Bruna Teixeira Melo (exemplo)", "", "21955554444")
-    ];
-    const pk = [
-      { id: uid(), paciente_id: p[1].id, data_compra: toDateInput(ago(40 * D)), qtd_laminas: 3, descricao: "Pacote 1", obs: "" },
-      { id: uid(), paciente_id: p[1].id, data_compra: toDateInput(ago(40 * D)), qtd_laminas: 3, descricao: "Pacote 2", obs: "" }
-    ];
-    const T = (o) => ({ id: uid(), status: "aberta", resposta: "", data_consulta: null, concluida_em: null, criado_em: nowISO(), criado_por: "exemplo", ...o });
-    const tf = [
-      T({ paciente_id: p[0].id, tipo: "feedback", descricao: "", data_ref: ago(80 * H), prazo: ago(8 * H) }),
-      T({ paciente_id: p[3].id, tipo: "feedback", descricao: "Retorno com exames", data_ref: ago(60 * H), prazo: em(12 * H) }),
-      T({ paciente_id: p[5].id, tipo: "feedback", descricao: "", data_ref: ago(10 * H), prazo: em(62 * H) }),
-      T({ paciente_id: p[2].id, tipo: "duvida", status: "aguardando_dra", descricao: "Posso tomar o manipulado junto com o anticoncepcional?", data_ref: ago(30 * H), prazo: em(18 * H) }),
-      T({ paciente_id: p[0].id, tipo: "duvida", status: "respondida", descricao: "Qual o melhor horário para a coleta?", resposta: "Pela manhã, em jejum.", data_ref: ago(50 * H), prazo: ago(2 * H) }),
-      T({ paciente_id: p[4].id, tipo: "acompanhamento", pagamento: "pago", pago_em: ago(6 * D), lamina_em: null, data_ref: ago(6 * D), prazo: null, descricao: "" }),
-      T({ paciente_id: p[1].id, tipo: "acompanhamento", pagamento: "pago", pago_em: ago(12 * D), lamina_em: toDateInput(ago(3 * H)), pacote_id: pk[0].id, data_ref: ago(12 * D), prazo: em(7 * D), descricao: "" }),
-      T({ paciente_id: p[2].id, tipo: "acompanhamento", pagamento: "pendente_complemento", pago_em: null, lamina_em: toDateInput(ago(2 * D)), data_ref: ago(2 * D), prazo: null, descricao: "Pagou a lâmina em março" }),
-      T({ paciente_id: p[3].id, tipo: "acompanhamento", status: "agendada", pagamento: "pago", pago_em: ago(20 * D), lamina_em: toDateInput(ago(9 * D)), data_consulta: em(3 * D), data_ref: ago(20 * D), prazo: null, descricao: "" })
-    ];
-    return { pacientes: p, pacotes: pk, laminas: [], tarefas: tf };
-  }
-
   /* ================= estado ================= */
-  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
+  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
   const pac = id => S.pacientes.find(p => p.id === id) || { nome: "(paciente removida)" };
   const abertas = tipo => S.tarefas.filter(t => t.tipo === tipo && t.status !== "concluida");
   const porPrazo = (a, b) => new Date(a.prazo || 8.64e15) - new Date(b.prazo || 8.64e15);
@@ -258,10 +248,13 @@
     const porCpf = new Map(S.pacientes.filter(p => p.cpf).map(p => [p.cpf, p]));
     const porNome = new Map();
     S.pacientes.filter(p => !p.cpf).forEach(p => { const k = norm(p.nome); porNome.set(k, [...(porNome.get(k) || []), p]); });
+    // A base do DS vem sempre inteira: quem já existe é atualizada por cima, nunca duplicada.
+    // Com CPF: pelo CPF. Sem CPF: pelo nome; se houver homônimas, o final do celular desempata.
     const acharExistente = x => {
       if (x.cpf && porCpf.has(x.cpf)) return porCpf.get(x.cpf);
       const cands = porNome.get(norm(x.nome)) || [];
-      return cands.find(p => !x.telefone || !p.telefone || fimTel(p.telefone) === fimTel(x.telefone));
+      if (cands.length <= 1) return cands[0];
+      return cands.find(p => x.telefone && p.telefone && fimTel(p.telefone) === fimTel(x.telefone)) || cands[0];
     };
     const vistos = new Map(); const cpfInv = []; let dup = 0, semCpf = 0;
     for (const row of I.rows) {
@@ -276,7 +269,8 @@
       vistos.set(k, x);
     }
     const novas = [], atualizar = [];
-    for (const x of vistos.values()) { const ex = acharExistente(x); if (ex) { x.ex = ex; atualizar.push(x); } else novas.push(x); }
+    const usados = new Set(); // cada paciente existente só pode ser atualizada por uma linha do arquivo
+    for (const x of vistos.values()) { const ex = acharExistente(x); if (ex && !usados.has(ex.id)) { usados.add(ex.id); x.ex = ex; atualizar.push(x); } else novas.push(x); }
     const all = [...vistos.values()];
     const preview = all.slice(0, 15).map(x => ({ ...x, sit: (x.ex ? `<span class="badge marca">atualizar</span>` : `<span class="badge ok">nova</span>`) + (x.cpf ? (cpfValido(x.cpf) ? "" : ` <span class="badge alerta">CPF?</span>`) : ` <span class="badge">sem CPF</span>`) }));
     return { novas, atualizar, semCpf, cpfInv, dup, preview, total: all.length };
@@ -330,15 +324,25 @@
 
   async function confirmarImport() {
     const r = analisarImport();
-    const rows = [...r.novas, ...r.atualizar].map(x => {
-      const ex = x.ex || {};
-      return { id: ex.id || uid(), cpf: x.cpf || ex.cpf || null, nome: x.nome, telefone: x.telefone || ex.telefone || null, email: x.email || ex.email || null };
-    });
     const btn = $("[data-action=impConfirmar]");
     await acao(async () => {
+      // registra a importação (data, arquivo, quantidades) para o histórico e para poder desfazê-la
+      const [imp] = await DB.inserir("importacoes", [{ arquivo: S.imp.arquivo, em: nowISO(), por: S.eu || null, novas: r.novas.length, atualizadas: r.atualizar.length, total: r.total }]);
+      const rows = [...r.novas, ...r.atualizar].map(x => {
+        const ex = x.ex || {};
+        return { id: ex.id || uid(), cpf: x.cpf || ex.cpf || null, nome: x.nome, telefone: x.telefone || ex.telefone || null, email: x.email || ex.email || null, importacao_id: ex.id ? (ex.importacao_id || null) : imp.id };
+      });
       await DB.upsertPacientes(rows, (f, t) => { if (btn) btn.textContent = `Importando ${f} de ${t}...`; });
       S.imp = null; S.tab = "pacientes";
     }, `✓ Importação concluída · ${r.novas.length.toLocaleString("pt-BR")} ${r.novas.length === 1 ? "nova" : "novas"}${r.atualizar.length ? ` e ${r.atualizar.length.toLocaleString("pt-BR")} ${r.atualizar.length === 1 ? "atualizada" : "atualizadas"}` : ""}`);
+  }
+  // Desfaz uma importação: tira as pacientes que entraram nela (e os registros delas) e apaga o registro
+  async function excluirImportacao(id) {
+    const ids = S.pacientes.filter(p => p.importacao_id === id).map(p => p.id);
+    await acao(async () => {
+      if (ids.length) await DB.excluirPacientes(ids, (f, t) => toast(`Excluindo ${f.toLocaleString("pt-BR")} de ${t.toLocaleString("pt-BR")}...`));
+      await DB.excluir("importacoes", id);
+    }, `✓ Importação excluída · ${ids.length.toLocaleString("pt-BR")} ${ids.length === 1 ? "paciente removida" : "pacientes removidas"}`);
   }
 
 
@@ -471,6 +475,8 @@
   // Consulta paga: aguardando lâmina → (pagamento pendente) → agendar → agendada → feita
   const laminaEm = t => t.lamina_em || (t.pagamento == null ? String(t.data_ref || "").slice(0, 10) : null); // registros antigos
   const pendente = t => !!t.pagamento && t.pagamento !== "pago";
+  // quando a equipe informou que agendou (o horário fica no sistema de agendamento do consultório)
+  const agendadaEm = t => t.agendada_em || t.data_consulta || (t.status === "agendada" ? t.atualizado_em : null);
   const etapa = t => t.status === "concluida" ? "feita" : t.status === "agendada" ? "agendada" : pendente(t) ? "pagar" : !laminaEm(t) ? "aguardando" : "agendar";
   const naEtapa = e => abertas("acompanhamento").filter(t => etapa(t) === e);
   const acAg = () => naEtapa("agendar"), acMarc = () => naEtapa("agendada"), acPagar = () => naEtapa("pagar"), acEspera = () => naEtapa("aguardando");
@@ -618,17 +624,15 @@
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>` + extra;
       } else if (et === "agendar") {
         st = `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
-        acts = aberto ? "" : wa(msg("consulta", p)) + acao("Agendar", "inline", "cal", true);
+        // o horário fica no sistema de agendamento do consultório; aqui só se informa que foi agendada
+        acts = wa(msg("consulta", p)) + acao("Agendada", "agendada", "check", true);
       } else if (et === "agendada") {
-        st = `<span class="k">Consulta</span><span>${diaHora(t.data_consulta)}</span>`;
-        acts = aberto ? "" : `<button class="btn sm" data-action="inline" data-id="${t.id}">Remarcar</button>` + acao("Feita", "concluir", "check", true);
+        st = `<span class="k">Agendada</span><span>informado ${quandoCurto(agendadaEm(t))}</span><span>· aguardando a consulta</span>`;
+        acts = `<button class="btn sm ghost" data-action="desagendar" data-id="${t.id}" title="Voltar para Agendar">Desfazer</button>` + acao("Consulta feita", "concluir", "check", true);
       } else {
         st = `<span class="k">Consulta realizada</span><span>${fmtData(t.concluida_em)}</span>`;
         acts = acao("Reabrir", "reabrir", "reabrir");
       }
-      if (aberto && (et === "agendar" || et === "agendada")) extra = `<div class="exp" data-exp="${t.id}"><form class="inline-f" data-form="agendar"><input type="hidden" name="id" value="${t.id}"/>
-        <label>Dia e hora da consulta<input type="datetime-local" name="data_consulta" required value="${t.data_consulta ? toLocalInput(t.data_consulta) : ""}"/></label>
-        <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${cancelar}</form></div>`;
     }
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
     return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
@@ -687,9 +691,9 @@
     const lista = S.f.inbox === "tudo" ? (dra ? [...fazer, ...cx.laminas] : todos) : cx[S.f.inbox] || [];
     const caixaHtml = chips("inbox", ops) + porUrgencia(lista, `<div class="group">${vazio("Tudo em dia ✨", `<span>Nada pendente aqui. Bom trabalho!</span>`)}</div>`);
     // coluna lateral
-    const prox = acMarc().sort((a, b) => new Date(a.data_consulta) - new Date(b.data_consulta)).slice(0, 5);
-    const consultasCard = `<div class="card"><h3>${ic("cal", "sm")}Próximas consultas<span class="sp"></span><button class="btn ghost sm" data-action="nav" data-tab="consultas">Ver</button></h3>
-      ${prox.length ? prox.map(t => { const d = new Date(t.data_consulta), p = pac(t.paciente_id); return `<div class="mini"><div class="dia"><b>${d.getDate()}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div><div class="t"><b>${esc(p.nome)}</b><span>${d.toLocaleDateString("pt-BR", { weekday: "long" })} às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span></div></div>`; }).join("") : `<p class="muted" style="margin:0;font-size:13.5px">Nenhuma consulta marcada.</p>`}</div>`;
+    const prox = acMarc().sort((a, b) => new Date(agendadaEm(a)) - new Date(agendadaEm(b))).slice(0, 6);
+    const consultasCard = `<div class="card"><h3>${ic("cal", "sm")}Agendadas · aguardando consulta<span class="sp"></span><button class="btn ghost sm" data-action="tile" data-tab="consultas" data-k="consultas" data-v="agendada">Ver</button></h3>
+      ${prox.length ? prox.map(t => { const p = pac(t.paciente_id); return `<div class="mini">${av(p.nome, "s")}<div class="t"><b>${esc(p.nome)}</b><span>agendada ${quandoCurto(agendadaEm(t))}</span></div></div>`; }).join("") : `<p class="muted" style="margin:0;font-size:13.5px">Ninguém aguardando consulta.</p>`}</div>`;
     const resumo = `<div class="stats">
       <button class="stat" data-action="nav" data-tab="retornos" style="text-align:left;cursor:pointer"><b class="num">${fb().length}</b><span>${dra ? "retornos" : "retornos com a Dra."}</span></button>
       <button class="stat" data-action="nav" data-tab="consultas" style="text-align:left;cursor:pointer"><b class="num">${acEspera().length}</b><span>aguardando lâmina</span></button>
@@ -709,13 +713,13 @@
 
   /* ---------- Consultas ---------- */
   function vConsultas() {
-    const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: acMarc().sort((a, b) => new Date(a.data_consulta) - new Date(b.data_consulta)),
+    const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: acMarc().sort((a, b) => new Date(agendadaEm(a)) - new Date(agendadaEm(b))),
       feita: S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 40) };
     if (!S.f.consultas) S.f.consultas = E.agendar.length ? "agendar" : E.pagar.length ? "pagar" : E.aguardando.length ? "aguardando" : "agendada";
     const k = S.f.consultas;
-    const TXT = { agendar: "A lâmina chegou e o pagamento está ok. Marque a consulta com a paciente.", pagar: "A lâmina chegou, mas falta pagamento. Envie a mensagem e marque Pix ou Cartão quando ela pagar.",
-      aguardando: "Pagaram a consulta e estão esperando a lâmina chegar. Quando chegar, toque em Chegou.", agendada: "Consultas marcadas, pendentes de acontecer.", feita: "Últimas consultas realizadas." };
-    const VZ = { agendar: "Nada para agendar", pagar: "Nenhum pagamento pendente", aguardando: "Ninguém aguardando lâmina", agendada: "Nenhuma consulta marcada", feita: "Nenhuma consulta realizada ainda" };
+    const TXT = { agendar: "A lâmina chegou e o pagamento está ok. Agende no sistema de agendamento e toque em Agendada.", pagar: "A lâmina chegou, mas falta pagamento. Envie a mensagem e marque Pix ou Cartão quando ela pagar.",
+      aguardando: "Pagaram a consulta e estão esperando a lâmina chegar. Quando chegar, toque em Chegou.", agendada: "Já agendadas, aguardando a consulta. Depois da consulta, toque em Consulta feita.", feita: "Últimas consultas realizadas." };
+    const VZ = { agendar: "Nada para agendar", pagar: "Nenhum pagamento pendente", aguardando: "Ninguém aguardando lâmina", agendada: "Ninguém aguardando consulta", feita: "Nenhuma consulta realizada ainda" };
     return `<div class="narrow"><div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="pagou">${ic("pag", "sm")}Pagou consulta</button><button class="btn" data-action="novo" data-tipo="chegou">${ic("lam", "sm")}Lâmina chegou</button></div>
       ${chips("consultas", [["agendar", "Agendar", E.agendar.length], ["pagar", "Pagamento", E.pagar.length], ["aguardando", "Aguardando lâmina", E.aguardando.length], ["agendada", "Agendadas", E.agendada.length], ["feita", "Feitas", null]])}
       <p class="expl">${TXT[k]}</p>
@@ -776,9 +780,10 @@
     const cont = k => S.pacientes.filter(F[k]).length;
     if (!F[S.f.pac]) S.f.pac = "todas";
     const n = S.pacientes.length;
+    const imps = [...S.importacoes].sort((a, b) => new Date(b.em) - new Date(a.em)), ult = imps[0];
     const topo = `<section class="pac-hero"><span class="orb o1"></span>
       <div class="ph-txt"><div class="lbl">Pacientes cadastradas</div><div class="big"><b class="num" data-count="${n}">${n.toLocaleString("pt-BR")}</b></div>
-</div>
+        ${ult ? `<button class="ult-imp" data-action="verImps">${ic("upload", "sm")}Última importação: ${fmtDH(ult.em)}${imps.length > 1 ? ` · ver ${imps.length}` : ""}</button>` : ""}</div>
       <div class="ph-bts"><button class="btn branco" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button><button class="btn vidro" data-action="novo" data-tipo="paciente">${ic("plus", "sm")}Nova paciente</button></div></section>`;
     if (!n) return `<div class="narrow">${topo}<div class="group" style="margin-top:16px">${vazio("Nenhuma paciente ainda", `<p>Importe a planilha do sistema DS para começar. Leva poucos segundos.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users", false)}</div></div>`;
     const q = S.busca, nq = norm(q), d = so(q);
@@ -913,7 +918,7 @@
       if (t.tipo === "duvida") return ["duv", "duv", "Dúvida com a Dra.", esc(String(t.descricao || "").slice(0, 70))];
       const e = etapa(t);
       return { aguardando: ["lam", "hour", "Aguardando lâmina", t.pago_em ? "consulta paga em " + fmtData(t.pago_em) : ""], pagar: ["pag", "pag", PAG[t.pagamento], "lâmina chegou " + fmtData(laminaEm(t))],
-        agendar: ["con", "cal", "Agendar consulta", txtLamina(t)], agendada: ["con", "cal", "Consulta marcada", diaHora(t.data_consulta)] }[e];
+        agendar: ["con", "cal", "Agendar consulta", txtLamina(t)], agendada: ["con", "cal", "Agendada · aguardando consulta", "informado " + quandoCurto(agendadaEm(t))] }[e];
     }).filter(Boolean);
     if (comp - usadas > 0) agora.push(["pac", "box", `${comp - usadas} ${plural(comp - usadas, "lâmina disponível", "lâminas disponíveis")} no pacote`, `${ks.length} ${plural(ks.length, "pacote", "pacotes")} comprados`]);
     // Histórico
@@ -936,8 +941,9 @@
         if (t.pago_em) add(t.pago_em, "pag", "pag", "Pagou a consulta", formaTag(t.forma_pagamento) + desc, lixo(t));
         if (laminaEm(t)) add(t.lamina_info_em || laminaEm(t), "lam", "lam", t.lamina_info_por === "dra" ? "Dra. informou: lâmina chegou" : "Lâmina chegou",
           `<span>chegou em ${fmtData(laminaEm(t))}</span>` + (t.pago_em && e !== "pagar" ? `<span class="tag ty ty-con">ligada à consulta paga em ${fmtData(t.pago_em)}</span>` : "") + (t.pacote_id ? `<span class="tag ty ty-pac">do pacote</span>` : "") + (e === "pagar" ? `<span class="tag soon">${PAG[t.pagamento]}</span>` : ""), t.pago_em ? "" : lixo(t));
-        if (t.data_consulta) add(t.data_consulta, "con", e === "feita" ? "check" : "cal", e === "feita" ? "Consulta realizada" : "Consulta marcada", "",
-          e === "agendada" ? `<button class="acao cheia ty-con" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>` : e === "feita" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>` : "");
+        if (agendadaEm(t)) add(agendadaEm(t), "con", "cal", "Consulta agendada", "",
+          e === "agendada" ? `<button class="acao cheia ty-con" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>` : "");
+        if (e === "feita") add(t.concluida_em, "con", "check", "Consulta realizada", "", `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`);
       }
     });
     ev.sort((a, b) => b.q - a.q);
@@ -960,6 +966,18 @@
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
     abrirModal(`<div class="sh-b"><div class="group">${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div></div>`, "sheet", "Mais");
+  }
+  // Histórico de importações do DS, com opção de desfazer uma importação inteira
+  function abrirImportacoes() {
+    const imps = [...S.importacoes].sort((a, b) => new Date(b.em) - new Date(a.em));
+    const item = (m, i) => { const n = S.pacientes.filter(p => p.importacao_id === m.id).length;
+      return `<div class="row imp"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("upload")}</span></div>
+        <div class="mid"><span class="nm">${fmtDH(m.em)}${i === 0 ? ` <span class="tag ty ty-con">última</span>` : ""}</span>
+          <div class="st"><span>${esc(m.arquivo || "arquivo")}</span>${m.por ? `<span>· ${esc(m.por)}</span>` : ""}</div>
+          <div class="st"><span class="tag ok">${(m.novas || 0).toLocaleString("pt-BR")} novas</span><span class="tag">${(m.atualizadas || 0).toLocaleString("pt-BR")} atualizadas</span></div>
+          <button class="btn sm danger" style="margin-top:10px" data-action="excluirImp" data-id="${m.id}" ${n ? "" : "disabled"}>${n ? "Excluir esta importação" : "Nenhuma paciente desta importação"}</button></div></div>`; };
+    abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0">Cada vez que a base do DS é importada, as pacientes que já existem são atualizadas por cima, sem duplicar. <b>Excluir uma importação</b> remove só as pacientes que entraram nela pela primeira vez.</p>
+      ${imps.length ? `<div class="group">${imps.map(item).join("")}</div>` : vazio("Nenhuma importação ainda", "", "upload", false)}</div>`, "sheet", "Importações");
   }
   function abrirAvisos() {
     const a = avisos();
@@ -988,13 +1006,19 @@
   }
   function concluir(id, btn) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return;
-    const antes = { status: t.status, concluida_em: t.concluida_em || null };
+    const nome = primeiroNome(pac(t.paciente_id).nome);
+    marcar(id, btn, { status: "concluida", concluida_em: nowISO() },
+      { feedback: `Retorno de ${nome} feito ✓`, duvida: `Dúvida de ${nome} respondida ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo]);
+  }
+  // Muda a tarefa com animação (✓, confete, linha saindo) e oferece "Desfazer"
+  function marcar(id, btn, patch, texto) {
+    const t = S.tarefas.find(x => x.id === id); if (!t) return;
+    const antes = Object.fromEntries(Object.keys(patch).map(k => [k, t[k] ?? null]));
     const row = btn && btn.closest(".row");
     const go = async () => {
-      try { await DB.alterar("tarefas", id, { status: "concluida", concluida_em: nowISO() }); await carregar(); render(true); if (modalAberto() && $("#modalCard").dataset.ficha) modalFicha($("#modalCard").dataset.ficha); }
+      try { await DB.alterar("tarefas", id, patch); await carregar(); render(true); if (modalAberto() && $("#modalCard").dataset.ficha) modalFicha($("#modalCard").dataset.ficha); }
       catch (e) { toast("⚠️ " + e.message); return; }
-      const nome = primeiroNome(pac(t.paciente_id).nome);
-      toast({ feedback: `Retorno de ${nome} feito ✓`, duvida: `Dúvida de ${nome} respondida ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo], () => acao(() => DB.alterar("tarefas", id, antes), "Desfeito"));
+      toast(texto, () => acao(() => DB.alterar("tarefas", id, antes), "Desfeito"));
     };
     try { navigator.vibrate && navigator.vibrate(18); } catch (e) { }
     if (btn && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1043,14 +1067,23 @@
       case "palette": abrirPaleta(); break;
       case "avisos": abrirAvisos(); break;
       case "mais": abrirMais(); break;
+      case "verImps": abrirImportacoes(); break;
       case "ficha": modalFicha(id); break;
       case "editarPac": abrirModal(formPaciente(pac(id)), "sheet", "Editar paciente"); break;
       case "novo": modalNovo(tipo, pid || ""); if (pid && $("#modalCard form")) $("#modalCard form").dataset.voltar = pid; break;
       case "inline": if (modalAberto()) fecharModal(); S.aberto = { id, foco: true }; render(true); break;
       case "fecharInline": S.aberto = null; render(true); break;
       case "concluir": concluir(id, el); break;
+      case "agendada": marcar(id, el, { status: "agendada", agendada_em: nowISO() }, `Consulta de ${primeiroNome(pac(t.paciente_id).nome)} agendada ✓`); break;
+      case "desagendar": await acao(() => DB.alterar("tarefas", id, { status: "aberta", agendada_em: null, data_consulta: null }), "Voltou para Agendar"); break;
+      case "excluirImp": {
+        const imp = S.importacoes.find(x => x.id === id), n = S.pacientes.filter(p => p.importacao_id === id).length;
+        if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.textContent = `Confirmar: excluir ${n.toLocaleString("pt-BR")} ${n === 1 ? "paciente" : "pacientes"}?`; el.classList.add("armado"); toast("Toque de novo para confirmar. Retornos e consultas dessas pacientes também saem."); setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.textContent = "Excluir esta importação"; el.classList.remove("armado"); } }, 5000); return; }
+        if (imp) { el.disabled = true; await excluirImportacao(id); if (modalAberto()) abrirImportacoes(); }
+        break;
+      }
       case "reabrir": await acao(async () => {
-        const st = t.tipo === "duvida" ? "aguardando_dra" : (t.tipo === "acompanhamento" && t.data_consulta ? "agendada" : "aberta");
+        const st = t.tipo === "duvida" ? "aguardando_dra" : (t.tipo === "acompanhamento" && agendadaEm(t) ? "agendada" : "aberta");
         await DB.alterar("tarefas", id, { status: st, concluida_em: null }); if (fichaId) modalFicha(fichaId);
       }, "Reaberto"); break;
       case "pago": await acao(async () => { S.aberto = null; await DB.alterar("tarefas", id, { pagamento: "pago", forma_pagamento: el.dataset.forma || null, pago_em: nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }); }, `✓ Pago no ${FORMA[el.dataset.forma] || "pagamento"} · já pode agendar`); break;

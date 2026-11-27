@@ -684,3 +684,9 @@ button.row.espera .st { display: flex; }
 .senha .btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
 .login-pe { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); text-align: center; }
 .login .erro { text-align: center; margin: 4px 0 0; }
+
+/* ---------- Última importação (Pacientes) ---------- */
+.ult-imp { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; padding: 6px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.ult-imp:hover { background: rgba(255,255,255,.24); }
+.row.imp { align-items: start; }
+.row.imp .st + .st { margin-top: 6px; }

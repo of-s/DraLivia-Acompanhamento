@@ -105,3 +105,25 @@ end $$;
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.pacientes, public.pacotes, public.laminas, public.tarefas to authenticated;
 revoke all on public.pacientes, public.pacotes, public.laminas, public.tarefas from anon;
+
+-- HISTÓRICO DE IMPORTAÇÕES DO DS (para ver a última e poder desfazer uma importação)
+create table if not exists public.importacoes (
+  id          uuid primary key default gen_random_uuid(),
+  arquivo     text,
+  em          timestamptz not null default now(),
+  por         text,
+  novas       int not null default 0,
+  atualizadas int not null default 0,
+  total       int not null default 0,
+  criado_em   timestamptz not null default now(),
+  criado_por  text default (auth.jwt() ->> 'email')
+);
+alter table public.pacientes add column if not exists importacao_id uuid references public.importacoes(id) on delete set null;
+create index if not exists pacientes_importacao_idx on public.pacientes (importacao_id);
+-- consulta: aqui só se informa que foi agendada (o horário fica no sistema de agendamento)
+alter table public.tarefas add column if not exists agendada_em timestamptz;
+alter table public.importacoes enable row level security;
+drop policy if exists equipe_importacoes on public.importacoes;
+create policy equipe_importacoes on public.importacoes for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on public.importacoes to authenticated;
+revoke all on public.importacoes from anon;
