@@ -724,3 +724,60 @@ button.row.espera .st { display: flex; }
 /* Início sem coluna lateral */
 .hoje.solo { grid-template-columns: minmax(0, 1fr); max-width: 920px; }
 .sec-tog + .sec-tog { margin-top: 10px; }
+
+/* ---------- Deslizar a paciente ---------- */
+.row[data-card] { touch-action: pan-y; }
+.row.sw { background: var(--ok); }
+.row.sw.sw-esq { background: var(--brand); }
+.row.sw > * { transform: translateX(var(--sx, 0px)); transition: none; }
+.row:not(.sw) > * { transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+.row.sw::after { content: attr(data-sw); position: absolute; top: 50%; transform: translateY(-50%); font-size: 13.5px; font-weight: 800; color: #fff; opacity: .55; pointer-events: none; }
+.row.sw.sw-dir::after { left: 16px; content: "✓ " attr(data-sw); }
+.row.sw.sw-esq::after { right: 16px; content: "✏️ " attr(data-sw); }
+.row.sw.sw-pronto::after { opacity: 1; }
+.row.sw > .ava, .row.sw > .mid, .row.sw > .acts { background: var(--surface); }
+.row.sw > .mid { border-radius: 0; }
+/* dica de deslizar */
+.dica-sw { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); margin: -4px 4px 10px; }
+
+/* ---------- Puxar para atualizar ---------- */
+.ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 70px); z-index: 30; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--muted); box-shadow: var(--shadow); opacity: 0; transform: translate(-50%, 0); pointer-events: none; transition: opacity .2s; }
+.ptr.pronto { color: var(--brand); }
+.ptr.girando .ic { animation: gira .7s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+
+/* ---------- Jornada da consulta (ficha) ---------- */
+.jornada { display: flex; align-items: flex-start; gap: 0; padding: 14px 12px; border-radius: 16px; background: var(--surface2); margin-bottom: 8px; }
+.pj { flex: 1; display: grid; justify-items: center; text-align: center; gap: 4px; min-width: 0; }
+.pj .pt { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 2px var(--line); }
+.pj b { font-size: 12.5px; color: var(--ink2); }
+.pj small { font-size: 11px; color: var(--muted); }
+.pj.feito .pt { background: var(--ok); color: #fff; box-shadow: none; }
+.pj.atual .pt { background: var(--brand); color: var(--brand-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 25%, transparent); animation: pulso 2s infinite; }
+.pj.atual b { color: var(--ink); }
+.pj.alerta .pt { background: var(--soon); color: #fff; box-shadow: none; }
+.jornada .lig { flex: 0 0 18px; height: 2px; background: var(--line); margin-top: 14px; border-radius: 2px; }
+.pj.feito + .lig { background: var(--ok); }
+
+/* ---------- Últimos 7 dias ---------- */
+.semana { margin-top: 26px; }
+.graf { width: 100%; height: auto; max-height: 170px; display: block; margin: 4px 0 8px; overflow: visible; }
+.graf .base { stroke: var(--line); stroke-width: 1; }
+.graf .b { fill: color-mix(in srgb, var(--brand) 55%, var(--surface)); transition: fill .15s; }
+.graf .hoje .b { fill: var(--brand); }
+.graf .zero { fill: var(--line); }
+.graf .bar:hover .b, .graf .bar:focus .b { fill: var(--brand2); }
+.graf .bar:focus { outline: none; }
+.graf .val { font-size: 11px; font-weight: 800; fill: var(--ink); }
+.graf .dia { font-size: 10.5px; font-weight: 600; fill: var(--muted); text-transform: capitalize; }
+.graf .hoje .dia { fill: var(--brand); font-weight: 800; }
+.sem-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sem-nums div { background: var(--surface2); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.sem-nums b { display: block; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.sem-nums span { font-size: 11px; color: var(--muted); line-height: 1.25; display: block; }
+@media (max-width: 640px) { .sem-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Tema (3 opções) ---------- */
+.pills.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pills.tres .pill span { height: 46px; font-size: 14px; }

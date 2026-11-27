@@ -127,3 +127,15 @@ drop policy if exists equipe_importacoes on public.importacoes;
 create policy equipe_importacoes on public.importacoes for all to authenticated using (true) with check (true);
 grant select, insert, update, delete on public.importacoes to authenticated;
 revoke all on public.importacoes from anon;
+
+-- ATUALIZAÇÃO AO VIVO: quando alguém marca algo, as outras telas abertas atualizam sozinhas
+do $$
+declare t text;
+begin
+  foreach t in array array['tarefas','pacotes','laminas','importacoes'] loop
+    if not exists (select 1 from pg_publication_tables
+                   where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;

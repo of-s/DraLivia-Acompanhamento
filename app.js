@@ -95,6 +95,13 @@
           ck(await sb.from("pacientes").delete().in("id", ids.slice(i, i + 200)));
           if (progresso) progresso(Math.min(ids.length, i + 200), ids.length);
         }
+      },
+      // Ao vivo: quando alguém da equipe muda algo, avisa este aparelho (o cadastro de pacientes não entra, por ser grande)
+      aoVivo(cb) {
+        let t; const avisa = () => { clearTimeout(t); t = setTimeout(cb, 500); };
+        const ch = sb.channel("consultorio-ao-vivo");
+        ["tarefas", "pacotes", "laminas", "importacoes"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
+        ch.subscribe();
       }
     };
   }
@@ -580,7 +587,8 @@
     v.classList.toggle("entrar", S.entrar);
     if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
     S.entrar = false;
-    if (S.tab === "pacientes" && S.focoBusca) { const i = $("#busca"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    // em Pacientes: no computador a busca já abre pronta para digitar
+    if (S.tab === "pacientes" && (S.focoBusca || (v.classList.contains("entrar") && matchMedia("(min-width: 960px)").matches))) { const i = $("#busca"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     const alvo = S.aberto && S.aberto.foco && $(`#view [data-exp="${S.aberto.id}"] input:not([type=hidden]):not([type=checkbox]), #view [data-exp="${S.aberto.id}"] textarea`);
     if (alvo) { alvo.focus(); S.aberto.foco = false; }
   }
@@ -639,7 +647,9 @@
       const et = etapa(t), lam = laminaEm(t);
       if (et === "aguardando") {
         const dias = t.pago_em ? Math.floor((Date.now() - new Date(t.pago_em)) / D) : null;
-        st = `<span class="k">Aguardando lâmina</span><span>pagou ${dias == null ? "" : dias <= 0 ? "hoje" : `há ${dias} ${plural(dias, "dia", "dias")}`}</span>`;
+        // espera longa pela lâmina: amarelo a partir de 30 dias, vermelho a partir de 60
+        const txtDias = dias == null ? "" : dias <= 0 ? "pagou hoje" : `pagou há ${dias} ${plural(dias, "dia", "dias")}`;
+        st = `<span class="k">Aguardando lâmina</span>${dias >= 60 ? `<span class="tag late"><span class="p"></span>${txtDias}</span>` : dias >= 30 ? `<span class="tag soon">${txtDias}</span>` : `<span>${txtDias}</span>`}`;
         // só a Dra. informa que a lâmina chegou; a equipe só acompanha
         acts = aberto ? "" : souDra() ? acao("Chegou", "inline", "lam", true) : `<span class="tag">aguardando a Dra.</span>`;
         if (aberto) { const k = pacoteLivre(t.paciente_id);
@@ -728,9 +738,14 @@
       : [["tudo", "Tudo", todos.length], ["agendar", "Agendar", cx.agendar.length], ["pagamentos", "Pagamentos", cx.pagamentos.length]];
     if (!ops.some(o => o[0] === S.f.inbox)) S.f.inbox = "tudo";
     const lista = S.f.inbox === "tudo" ? (dra ? [...fazer, ...cx.laminas] : todos) : cx[S.f.inbox] || [];
-    const caixaHtml = chips("inbox", ops) + porUrgencia(lista, `<div class="group">${vazio("Tudo em dia ✨", `<span>Nada pendente aqui. Bom trabalho!</span>`)}</div>`);
+    let dicaVista = true; try { dicaVista = !!localStorage.getItem("livia_dica_sw"); } catch (e) { }
+    const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && lista.length ? `<div class="dica-sw">👉 Dica: deslize a paciente para a direita para resolver, ou para a esquerda para editar</div>` : "";
+    const caixaHtml = chips("inbox", ops) + dica + porUrgencia(lista, `<div class="group">${vazio("Tudo em dia ✨", `<span>Nada pendente aqui. Bom trabalho!</span>`)}</div>`);
     // depois de agendada, a consulta segue no sistema de agendamento: aqui não há cartão de "aguardando consulta"
-    return `<div class="hoje solo"><div>${hero}${atalhos}${caixaHtml}</div></div>`;
+    // fila zerou agora? comemora
+    if (S.fazerAnt > 0 && fazer.length === 0) setTimeout(comemorar, 350);
+    S.fazerAnt = fazer.length;
+    return `<div class="hoje solo"><div>${hero}${atalhos}${caixaHtml}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Retornos ---------- */
@@ -1003,6 +1018,8 @@
       <div class="ficha-top">${av(p.nome, "xl")}<h2>${esc(p.nome)}</h2><p>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</p>${p.email ? `<p>${esc(p.email)}</p>` : ""}
         <div class="ficha-bt">${p.telefone ? `<a class="btn wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}<button class="btn" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div></div>
       ${p.obs ? `<div class="info" style="margin-top:8px">${ic("edit", "sm")}<span style="white-space:pre-wrap">${esc(p.obs)}</span></div>` : ""}
+      ${(() => { const cs = ts.filter(t => t.tipo === "acompanhamento").sort((a, b) => (a.status === "concluida") - (b.status === "concluida") || new Date(b.data_ref) - new Date(a.data_ref)).slice(0, 2);
+        return cs.length ? secT("Jornada da consulta") + cs.map(jornada).join("") : ""; })()}
       ${secT("Agora", agora.length || null)}${agora.length ? `<div class="agora">${agora.map(([ty, icon, t, s]) => `<div class="it ty-${ty}"><span class="bol">${ic(icon, "sm")}</span><div><b>${t}</b><span>${s || ""}</span></div></div>`).join("")}</div>` : `<div class="info ok">${ic("check", "sm")}<span>Nada pendente com esta paciente.</span></div>`}
       ${secT("Registrar")}<div class="add-grid">${add6("feedback", "ret", "Retorno", "ret")}${add6("duvida", "duv", "Dúvida", "duv")}${add6("pagou", "pag", "Pagou", "pag")}${souDra() ? add6("chegou", "lam", "Lâmina", "lam") : ""}${add6("pacote", "box", "Pacote", "pac")}</div>
       ${ks.length ? secT("Lâminas do pacote", `${comp - usadas}/${comp}`) + `<div class="card"><div class="dots" style="margin-bottom:10px">${ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => `<i class="${i < enviadas(k.id) ? "" : "livre"}"></i>`)).join("")}</div>
@@ -1016,7 +1033,11 @@
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
     abrirModal(`<div class="sh-b"><div class="group">${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
-      ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div></div>`, "sheet", "Mais");
+      ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
+      ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
+      ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
+        `<div class="row"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("upload")}</span></div><div class="mid"><span class="nm">No iPhone (Safari)</span><div class="st"><span>toque em Compartilhar ⬆️ → "Adicionar à Tela de Início"</span></div></div></div>
+         <div class="row"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("menu")}</span></div><div class="mid"><span class="nm">No Android (Chrome)</span><div class="st"><span>menu ⋮ → "Adicionar à tela inicial"</span></div></div></div>`}</div>`}</div>`, "sheet", "Mais");
   }
   // Histórico de importações do DS, com opção de desfazer uma importação inteira
   function abrirImportacoes() {
@@ -1119,6 +1140,8 @@
       case "avisos": abrirAvisos(); break;
       case "mais": abrirMais(); break;
       case "verImps": abrirImportacoes(); break;
+      case "tema": S.tema = el.dataset.v; try { localStorage.setItem("livia_tema", S.tema); } catch (er) { } aplicarTema(S.tema); break;
+      case "instalar": if (S.instalar) { S.instalar.prompt(); S.instalar = null; fecharModal(); } break;
       case "toggleSec": S.secAberta = S.secAberta || {}; S.secAberta[el.dataset.k] = !S.secAberta[el.dataset.k]; render(true); break;
       case "ficha": modalFicha(id); break;
       case "editarPac": abrirModal(formPaciente(pac(id)), "sheet", "Editar paciente"); break;
@@ -1231,6 +1254,119 @@
     if (b && b.isConnected) b.disabled = false;
   });
 
+  /* ================= interações de app ================= */
+  const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Tema: automático (segue o celular), claro ou escuro
+  function aplicarTema(t) {
+    const r = document.documentElement;
+    if (t === "claro") r.dataset.theme = "light"; else if (t === "escuro") r.dataset.theme = "dark"; else delete r.dataset.theme;
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = getComputedStyle(document.body).backgroundColor || "#5E2F5A";
+  }
+  try { S.tema = localStorage.getItem("livia_tema") || "auto"; } catch (e) { S.tema = "auto"; }
+  aplicarTema(S.tema);
+
+  // Deslizar a paciente: para a direita resolve (o botão principal), para a esquerda edita
+  (() => {
+    let row = null, x0 = 0, y0 = 0, dx = 0, modo = "", acaoBtn = null;
+    const LIM = 90, MAX = 130;
+    document.addEventListener("touchstart", e => {
+      const r = e.target.closest(".row[data-card]"); if (!r || e.target.closest("input,textarea,select,.exp") || $("#modalCard")) return;
+      row = r; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; modo = "";
+      acaoBtn = r.querySelector(".acts .acao.cheia");
+    }, { passive: true });
+    document.addEventListener("touchmove", e => {
+      if (!row) return;
+      const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (!modo) { if (Math.abs(mx) < 10 && Math.abs(my) < 10) return; modo = Math.abs(mx) > Math.abs(my) * 1.3 ? "h" : "v"; }
+      if (modo !== "h") return;
+      dx = Math.max(-MAX, Math.min(MAX, mx));
+      if (dx > 0 && !acaoBtn) dx = Math.min(dx, 24); // sem ação principal: só um "elástico"
+      row.classList.add("sw"); row.classList.toggle("sw-dir", dx > 0); row.classList.toggle("sw-esq", dx < 0);
+      row.classList.toggle("sw-pronto", Math.abs(dx) >= LIM && (dx < 0 || acaoBtn));
+      row.dataset.sw = dx > 0 ? (acaoBtn ? acaoBtn.textContent.trim() : "") : "Editar";
+      row.style.setProperty("--sx", dx + "px");
+    }, { passive: true });
+    document.addEventListener("touchend", () => {
+      if (!row) return;
+      const r = row, d = dx, btn = acaoBtn; row = null;
+      r.style.setProperty("--sx", "0px"); r.classList.remove("sw-pronto");
+      setTimeout(() => r.classList.remove("sw", "sw-dir", "sw-esq"), 220);
+      if (modo !== "h") return;
+      try { if (Math.abs(d) >= LIM) { localStorage.setItem("livia_dica_sw", "1"); if (navigator.vibrate) navigator.vibrate(12); } } catch (e) { }
+      if (d >= LIM && btn) btn.click();
+      else if (d <= -LIM) { const id = r.dataset.card; if (S.tarefas.some(t => t.id === id)) modalEditar(id); }
+    });
+  })();
+
+  // Puxar a tela para baixo para atualizar
+  (() => {
+    let y0 = null, dy = 0; const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = ic("reabrir"); document.body.appendChild(ind);
+    document.addEventListener("touchstart", e => { y0 = window.scrollY <= 0 && !$("#modalCard") && !$("#app").classList.contains("hidden") ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    document.addEventListener("touchmove", e => {
+      if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0);
+      if (dy < 8) return; const k = Math.min(1, dy / 90);
+      ind.style.opacity = k; ind.style.transform = `translate(-50%, ${Math.min(dy, 110) * .6}px) rotate(${dy * 2.4}deg)`; ind.classList.toggle("pronto", dy >= 90);
+    }, { passive: true });
+    document.addEventListener("touchend", async () => {
+      if (y0 == null) return; const ok = dy >= 90; y0 = null;
+      if (!ok) { ind.style.opacity = 0; ind.style.transform = "translate(-50%, 0)"; return; }
+      ind.classList.add("girando");
+      try { if (MODO !== "artefato") await carregar(); render(); toast("Atualizado ✓"); } catch (e) { toast("⚠️ Sem conexão"); }
+      setTimeout(() => { ind.classList.remove("girando", "pronto"); ind.style.opacity = 0; ind.style.transform = "translate(-50%, 0)"; }, 350);
+    });
+  })();
+
+  // Jornada da consulta paga: Pagou → Lâmina chegou → Agendada
+  function jornada(t) {
+    const e = etapa(t), pg = pendente(t);
+    const passos = [
+      { n: "Pagou", feito: !!t.pago_em || (!pg && !!laminaEm(t)), atual: pg && !!laminaEm(t), alerta: pg, sub: pg ? PAG[t.pagamento] : t.pago_em ? dm(t.pago_em) : "" },
+      { n: "Lâmina chegou", feito: !!laminaEm(t), atual: e === "aguardando", sub: laminaEm(t) ? dm(laminaEm(t)) : "aguardando" },
+      { n: "Agendada", feito: e === "feita", atual: e === "agendar", sub: e === "feita" ? dm(agendadaEm(t) || t.concluida_em) : e === "agendar" ? "falta agendar" : "" }
+    ];
+    return `<div class="jornada">${passos.map((p, i) => `<div class="pj ${p.feito ? "feito" : ""} ${p.atual ? "atual" : ""} ${p.alerta ? "alerta" : ""}">
+      <span class="pt">${p.feito ? ic("check", "xs") : i + 1}</span><b>${p.n}</b><small>${esc(p.sub)}</small></div>`).join(`<span class="lig"></span>`)}</div>`;
+  }
+
+  // Resumo dos últimos 7 dias (gráfico de barras + números)
+  function resumoSemana() {
+    const dias = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (6 - i)); return d; });
+    const noDia = (iso, d) => { if (!iso) return false; const x = new Date(String(iso).length === 10 ? iso + "T12:00" : iso); return x >= d && x < new Date(d.getTime() + D); };
+    const semana = iso => iso && new Date(String(iso).length === 10 ? iso + "T12:00" : iso) >= dias[0];
+    const resolvidos = dias.map(d => S.tarefas.filter(t => noDia(t.concluida_em, d)).length + S.tarefas.filter(t => noDia(t.lamina_info_em, d)).length);
+    const retornos = S.tarefas.filter(t => t.tipo === "feedback" && t.status === "concluida" && semana(t.concluida_em));
+    const laminas = S.tarefas.filter(t => semana(t.lamina_info_em || null)).length;
+    const agendadas = S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida" && semana(agendadaEm(t) || t.concluida_em)).length;
+    const medio = retornos.length ? Math.round(retornos.reduce((s, t) => s + (new Date(t.concluida_em) - new Date(t.data_ref)), 0) / retornos.length / H) : null;
+    const max = Math.max(1, ...resolvidos), W = 300, Hh = 110, bw = 26, gap = (W - bw * 7) / 6, base = 92;
+    const barras = resolvidos.map((v, i) => { const h = v ? Math.max(6, (v / max) * 76) : 0, x = i * (bw + gap), hoje = i === 6;
+      const nome = dias[i].toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+      return `<g class="bar ${hoje ? "hoje" : ""}" tabindex="0"><title>${nome} ${dias[i].getDate()}/${dias[i].getMonth() + 1}: ${v} ${v === 1 ? "resolvido" : "resolvidos"}</title>
+        <rect class="hit" x="${x - gap / 2}" y="0" width="${bw + gap}" height="${Hh}" fill="transparent"/>
+        ${h ? `<path class="b" d="M${x},${base} v-${h - 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z"/>` : `<rect class="zero" x="${x}" y="${base - 2}" width="${bw}" height="2" rx="1"/>`}
+        ${v && (v === max || hoje) ? `<text class="val" x="${x + bw / 2}" y="${base - h - 6}" text-anchor="middle">${v}</text>` : ""}
+        <text class="dia" x="${x + bw / 2}" y="${Hh - 2}" text-anchor="middle">${hoje ? "hoje" : nome}</text></g>`; }).join("");
+    return `<section class="card semana"><h3>${ic("spark", "sm")}Últimos 7 dias<span class="sp"></span><span class="muted" style="font-weight:600;font-size:12.5px">resolvidos por dia</span></h3>
+      <svg viewBox="-4 0 ${W + 8} ${Hh}" class="graf" role="img" aria-label="Itens resolvidos por dia nos últimos 7 dias: ${resolvidos.join(", ")}"><line class="base" x1="-4" x2="${W + 4}" y1="${base}" y2="${base}"/>${barras}</svg>
+      <div class="sem-nums"><div><b class="num">${retornos.length}</b><span>${plural(retornos.length, "retorno feito", "retornos feitos")}</span></div>
+        <div><b class="num">${laminas}</b><span>${plural(laminas, "lâmina chegou", "lâminas chegaram")}</span></div>
+        <div><b class="num">${agendadas}</b><span>${plural(agendadas, "consulta agendada", "consultas agendadas")}</span></div>
+        <div><b class="num">${medio == null ? "–" : medio + "h"}</b><span>tempo médio de retorno</span></div></div></section>`;
+  }
+
+  // Comemoração quando a fila zera
+  function comemorar() {
+    if (semMovimento()) return toast("Tudo em dia! 🎉");
+    const h = $(".hero"); const r = h ? h.getBoundingClientRect() : { left: innerWidth / 2, top: 120, width: 0, height: 0 };
+    const alvo = { getBoundingClientRect: () => r };
+    confete(alvo); setTimeout(() => confete(alvo), 180);
+    toast("Tudo em dia! 🎉");
+  }
+
+  // Android/Chrome: guarda o convite de instalação para o botão em "Mais"
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.instalar = e; });
+
   /* ================= tela de entrada ================= */
   function prepararLogin() {
     let ult = ""; try { ult = localStorage.getItem("livia_perfil") || ""; } catch (e) { }
@@ -1264,6 +1400,13 @@
       }, e => { clearTimeout(lento); $("#view").innerHTML = `<div class="group">${vazio("Sem acesso aos dados", `<span>Peça a quem compartilhou esta página acesso de Colaborador. (${esc(e && e.code || "erro")})</span>`, "user", false)}</div>`; });
     } else {
       try { await carregar(); S.entrar = true; render(true); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
+      if (MODO === "supabase") {
+        // ao vivo: o que a Dra. ou a equipe marcar aparece aqui sozinho
+        const recarregar = async () => { if (S.tab === "importar" && S.imp) return; try { await carregar(); render(); } catch (e) { } };
+        try { DB.aoVivo(recarregar); } catch (e) { console.warn(e); }
+        // ao voltar para o app (celular), atualiza
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) recarregar(); });
+      }
     }
     // atualiza relógios (anéis e prazos) a cada minuto
     setInterval(() => { if (!modalAberto() && !S.aberto && S.tab !== "importar") render(); }, 60e3);
