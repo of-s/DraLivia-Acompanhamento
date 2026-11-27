@@ -761,10 +761,10 @@
     const F = { todas: () => true, pend: temPend, pacote: p => saldoPaciente(p.id) > 0 || S.pacotes.some(k => k.paciente_id === p.id), semcpf: p => !p.cpf };
     const cont = k => S.pacientes.filter(F[k]).length;
     if (!F[S.f.pac]) S.f.pac = "todas";
-    const n = S.pacientes.length, comCpf = S.pacientes.filter(p => p.cpf).length, comTel = S.pacientes.filter(p => p.telefone).length;
+    const n = S.pacientes.length;
     const topo = `<section class="pac-hero"><span class="orb o1"></span>
       <div class="ph-txt"><div class="lbl">Pacientes cadastradas</div><div class="big"><b class="num" data-count="${n}">${n.toLocaleString("pt-BR")}</b></div>
-        <div class="chips"><span class="hc"><i class="verde"></i>${comCpf.toLocaleString("pt-BR")} com CPF</span><span class="hc"><i class="amar"></i>${comTel.toLocaleString("pt-BR")} com WhatsApp</span></div></div>
+</div>
       <div class="ph-bts"><button class="btn branco" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button><button class="btn vidro" data-action="novo" data-tipo="paciente">${ic("plus", "sm")}Nova paciente</button></div></section>`;
     if (!n) return `<div class="narrow">${topo}<div class="group" style="margin-top:16px">${vazio("Nenhuma paciente ainda", `<p>Importe a planilha do sistema DS para começar. Leva poucos segundos.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users", false)}</div></div>`;
     const q = S.busca, nq = norm(q), d = so(q);

@@ -661,3 +661,5 @@ button.row.espera .st { display: flex; }
 .btn.vidro { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.25); height: 44px; padding: 0 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .btn.vidro:hover, .btn.branco:hover { border-color: #fff; }
 @media (max-width: 640px) { .pac-hero .ph-bts { width: 100%; } .pac-hero .ph-bts .btn { flex: 1; } .pac-hero .big b { font-size: 40px; } }
+/* ＋ sem halo pulsando */
+.tabbar .mais::after { display: none !important; animation: none !important; }
