@@ -380,12 +380,24 @@
         const pacPid = t0 ? t0.paciente_id : pid;
         const k = v.usar_pacote ? pacoteLivre(pacPid) : null;
         const nome = primeiroNome(pac(pacPid).nome);
-        const info = { lamina_info_em: agora.toISOString(), lamina_info_por: ehDra() ? "dra" : "equipe" };
-        if (t0) return acao(async () => { await DB.alterar("tarefas", tId, { lamina_em: lam, prazo: prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...info }); fim(); },
-          `✓ Lâmina de ${nome} ligada à consulta paga${t0.pago_em ? " em " + fmtData(t0.pago_em).slice(0, 5) : ""} · foi para Agendar`);
+        const quem = MODO === "supabase" ? (/l[ií]via/i.test(S.eu || "") ? "dra" : "equipe") : (ehDra() ? "dra" : "equipe");
+        const info = { lamina_info_em: agora.toISOString(), lamina_info_por: quem };
+        // depois de registrar, o aviso oferece "Desfazer" (volta para Aguardando lâmina)
+        const comDesfazer = async (fazer, texto, desfazer) => {
+          try { await fazer(); fim(); await carregar(); render(); } catch (e) { console.error(e); toast("⚠️ " + e.message); return; }
+          toast(texto, () => acao(desfazer, `↩ Desfeito · ${nome} voltou para Aguardando lâmina`));
+        };
+        if (t0) {
+          const antes = { lamina_em: t0.lamina_em ?? null, prazo: t0.prazo ?? null, pacote_id: t0.pacote_id ?? null, lamina_info_em: t0.lamina_info_em ?? null, lamina_info_por: t0.lamina_info_por ?? null };
+          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...info }),
+            `✓ Lâmina de ${nome} ligada à consulta paga${t0.pago_em ? " em " + fmtData(t0.pago_em).slice(0, 5) : ""} · foi para Agendar`,
+            () => DB.alterar("tarefas", tId, antes));
+        }
         const pg = v.pagamento || "pago";
-        return ins("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", pagamento: pg, forma_pagamento: pg === "pago" ? (v.forma || null) : null, pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: pg === "pago" ? prazoAg : null, descricao: v.descricao || "" }],
-          pg === "pago" ? `✓ Lâmina de ${nome} registrada · a equipe já pode agendar` : `✓ Lâmina de ${nome} registrada · pagamento pendente`);
+        let novoId = null;
+        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", pagamento: pg, pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: pg === "pago" ? prazoAg : null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
+          pg === "pago" ? `✓ Lâmina de ${nome} registrada · a equipe já pode agendar` : `✓ Lâmina de ${nome} registrada · pagamento pendente`,
+          () => novoId ? DB.excluir("tarefas", novoId) : null);
       }
       case "pacote": {
         if (!v.forma) { toast("Toque em Pix ou Cartão."); return; }
@@ -914,10 +926,12 @@
     } else {
       titulo = "Editar consulta paga";
       if (t.pago_em) corpo += `<label>Data do pagamento<input type="date" name="pago_em" value="${toDateInput(t.pago_em)}" required/></label>`;
-      if (laminaEm(t)) corpo += `<label>A lâmina chegou em<input type="date" name="lamina_em" value="${laminaEm(t)}" required/></label>`;
+      if (laminaEm(t)) corpo += `<label>A lâmina chegou em<input type="date" name="lamina_em" value="${laminaEm(t)}" required/></label>
+        ${t.status !== "concluida" ? `<button type="button" class="btn voltar-lam" data-action="voltarLamina" data-id="${t.id}">${ic("reabrir", "sm")}A lâmina não chegou · voltar para Aguardando lâmina</button>
+        <p class="hint">Use se marcou "Lâmina chegou" por engano. A consulta paga continua guardada.</p>` : ""}`;
     }
     corpo += `<label>Observação (opcional)<input name="descricao" value="${esc(t.descricao || "")}"/></label>
-      <div style="text-align:center"><button type="button" class="btn sm ghost danger" data-action="excluir" data-tab="tarefas" data-id="${t.id}">${ic("trash", "sm")}Excluir este registro</button></div>`;
+      <div style="text-align:center"><button type="button" class="btn sm ghost danger" data-action="excluir" data-tab="tarefas" data-id="${t.id}">${ic("trash", "sm")}${t.tipo === "acompanhamento" ? "Excluir a consulta paga (apaga o registro)" : "Excluir este registro"}</button></div>`;
     abrirModal(form("editar", corpo, "Salvar alterações"), "sheet", titulo);
   }
   function textoPrazo(ms) {
@@ -1113,6 +1127,11 @@
       case "ficha": modalFicha(id); break;
       case "editarPac": abrirModal(formPaciente(pac(id)), "sheet", "Editar paciente"); break;
       case "editarTarefa": modalEditar(id); break;
+      case "voltarLamina": await acao(async () => {
+        // desfaz "lâmina chegou": volta para Aguardando lâmina sem apagar a consulta paga
+        await DB.alterar("tarefas", id, { lamina_em: null, lamina_info_em: null, lamina_info_por: null, prazo: null, pacote_id: null, status: "aberta", agendada_em: null, data_consulta: null });
+        fecharModal();
+      }, `↩ ${primeiroNome(pac(t.paciente_id).nome)} voltou para Aguardando lâmina`); break;
       case "novo": modalNovo(tipo, pid || ""); if (pid && $("#modalCard form")) $("#modalCard form").dataset.voltar = pid; break;
       case "inline": if (modalAberto()) fecharModal(); S.aberto = { id, foco: true }; render(true); break;
       case "fecharInline": S.aberto = null; render(true); break;

@@ -698,3 +698,4 @@ button.row.espera .st { display: flex; }
 .sec-tog .ic { color: var(--brand); transition: transform .25s; transform: rotate(90deg); }
 .sec-tog.aberto { margin-bottom: 8px; }
 .sec-tog.aberto .ic { transform: rotate(-90deg); }
+.btn.voltar-lam { width: 100%; height: auto; min-height: 48px; white-space: normal; text-align: center; color: var(--t-lam); border-color: color-mix(in srgb, var(--t-lam) 40%, var(--line)); background: var(--t-lam-bg); }
