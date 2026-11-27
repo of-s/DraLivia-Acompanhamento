@@ -858,7 +858,7 @@
       ${p ? `<div class="esc">${av(p.nome, "s")}<b>${esc(p.nome)}<small>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</small></b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
         `<input type="text" class="pick-q" placeholder="Nome ou CPF da paciente" autocomplete="off"/>`}
       <input type="hidden" name="paciente_id" value="${pid || ""}"/><div class="opts hidden"></div>
-      ${!p && rec.length ? `<div class="recentes">${rec.map(r => `<button type="button" data-action="pickRecente" data-id="${r.id}">${av(r.nome)}${esc(r.nome.split(" ").slice(0, 2).join(" "))}</button>`).join("")}</div>` : ""}</div>`;
+</div>`;
   };
   const form = (tipo, corpo, botao = "Salvar") => `<form class="sh-form" data-form="${tipo}"><div class="sh-b"><div class="form">${corpo}</div></div>
     <div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}${botao}</button></div></form>`;
