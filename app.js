@@ -696,56 +696,80 @@
   }
 
   /* ---------- Hoje ---------- */
+  // Uma fila só para todo mundo: o que precisa de ação, do mais urgente para o menos urgente
+  function filaHoje() {
+    const urg = t => atrasada(t) ? 0 : t.prazo && new Date(t.prazo) - Date.now() < D ? 1 : t.prazo ? 2 : 3;
+    return [...fb(), ...dvDra(), ...acAg(), ...acPagar()].sort((a, b) => urg(a) - urg(b) || porPrazo(a, b));
+  }
+  // O que fazer com cada item, em palavras simples
+  function passo(t) {
+    const p = pac(t.paciente_id), et = t.tipo === "acompanhamento" ? etapa(t) : null;
+    if (t.tipo === "feedback") return { ty: "ret", k: "Dar retorno", sub: `pediu ${quandoCurto(t.data_ref)}`, rot: "Retorno feito", act: "concluir", wa: "" };
+    if (t.tipo === "duvida") return { ty: "duv", k: "Responder dúvida", sub: `avisada ${quandoCurto(t.data_ref)}`, rot: "Respondida", act: "concluir", wa: "" };
+    if (et === "pagar") return { ty: "pag", k: PAG[t.pagamento] || "Pagamento pendente", sub: txtLamina(t), rot: "Pagou", act: "pago", wa: msg(t.pagamento, p) };
+    return { ty: "con", k: "Marcar consulta", sub: `${txtLamina(t)}${t.pago_em ? " · paga " + dm(t.pago_em) : ""}`, rot: "Agendada", act: "agendada", wa: msg("consulta", p) };
+  }
+  const ICO_TY = { ret: "ret", duv: "duv", pag: "pag", con: "cal", lam: "hour" };
   function vHoje() {
-    const dra = ehDra(), cx = caixa();
-    const todos = Object.values(cx).flat();
-    const fazer = dra ? [...cx.retornos, ...cx.duvidas] : todos;
-    const late = fazer.filter(atrasada).length, hoje = fazer.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).length;
-    const novos = dra ? dvDra().filter(t => Date.now() - new Date(t.data_ref) < D).length : acAg().filter(recente).length;
-    const visao = `<div class="visao">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<button class="${(dra ? "dra" : "equipe") === v ? "on" : ""}" data-action="visao" data-v="${v}">${l}</button>`).join("")}</div>`;
+    const fila = filaHoje(), esp = acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref));
+    const late = fila.filter(atrasada).length;
     const hj = new Date().toDateString();
     const feitosHoje = S.tarefas.filter(t => t.concluida_em && new Date(t.concluida_em).toDateString() === hj).length + S.tarefas.filter(t => t.lamina_info_em && new Date(t.lamina_info_em).toDateString() === hj).length;
-    const pct = fazer.length + feitosHoje ? Math.round(100 * feitosHoje / (fazer.length + feitosHoje)) : 100;
-    const R = 31, C = 2 * Math.PI * R;
-    const anelDia = `<div class="dia-anel" title="Do dia concluído"><svg viewBox="0 0 72 72"><circle class="tr" cx="36" cy="36" r="${R}"/><circle class="ar" cx="36" cy="36" r="${R}" style="--c:${C.toFixed(1)};stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - pct / 100)).toFixed(1)}"/></svg><span><b class="num" data-count="${pct}">${pct}</b><small>%</small></span><em>${feitosHoje} ${plural(feitosHoje, "feita", "feitas")} hoje</em></div>`;
-    const hero = `<section class="hero"><span class="orb o1"></span><span class="orb o2"></span>${visao}${anelDia}<div class="lbl">${dra ? "Para você retornar" : "Para fazer"}</div>
-      <div class="big"><b class="num" data-count="${fazer.length}">${fazer.length}</b><span>${plural(fazer.length, "pendência", "pendências")}</span></div>
-      <div class="chips">${late ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="tudo"><i></i>${late} ${plural(late, "atrasada", "atrasadas")}</button>` : ""}
-        ${hoje ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="tudo"><i class="amar"></i>${hoje} para hoje</button>` : ""}
-        ${novos ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="${dra ? "duvidas" : "agendar"}"><i class="verde"></i>${novos} ${dra ? plural(novos, "dúvida nova", "dúvidas novas") : plural(novos, "lâmina chegou", "lâminas chegaram")}</button>` : ""}
-        ${!late && !hoje && !novos ? `<span class="hc"><i class="verde"></i>tudo em dia</span>` : ""}</div></section>`;
-    // Quadrados grandes: um toque abre a lista certa
-    const nLate = arr => arr.filter(atrasada).length;
-    const sq = (ty, icon, n, label, sub, acao, alerta) => `<button class="sq ty-${ty} ${alerta ? "alerta" : ""}" ${acao}>
-      <span class="sq-top"><span class="bol">${ic(icon)}</span>${alerta ? `<span class="tag late"><span class="p"></span>${alerta} ${plural(alerta, "atrasado", "atrasados")}</span>` : ""}</span>
-      <b class="num" data-count="${n}">${n}</b><span class="l">${label}</span><span class="s">${sub}</span></button>`;
-    const vai = (tab, k, v) => `data-action="tile" data-tab="${tab}" data-k="${k || ""}" data-v="${v || ""}"`;
-    const lamDisp = comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0);
-    const atalhos = `<div class="sqs">${dra
-      ? sq("ret", "ret", fb().length, "Retornos 72h", "para dar retorno", vai("retornos", "retornos", "pend"), nLate(fb())) +
-        sq("duv", "duv", dvDra().length, "Dúvidas", "para responder", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
-        sq("lam", "hour", acEspera().length, "Consultas pagas", "aguardando lâmina", vai("consultas", "consultas", "aguardando")) +
-        sq("con", "cal", acAg().length, "Consultas a marcar", "lâmina já chegou", vai("consultas", "consultas", "agendar"), nLate(acAg())) +
-        sq("pag", "pag", acPagar().length, "Pagamentos", "lâmina chegou sem pagamento", vai("consultas", "consultas", "pagar")) +
-        `<button class="sq sq-acao" data-action="novo" data-tipo="chegou"><span class="sq-top"><span class="bol">${ic("lam")}</span></span><b>＋</b><span class="l">Lâmina chegou</span><span class="s">registrar agora</span></button>`
-      : sq("con", "cal", acAg().length, "Agendar consultas", acAg().filter(recente).length ? `${acAg().filter(recente).length} ${plural(acAg().filter(recente).length, "lâmina nova", "lâminas novas")}` : "lâmina já chegou", vai("consultas", "consultas", "agendar"), nLate(acAg())) +
-        sq("pag", "pag", acPagar().length, "Pagamentos", "pendentes", vai("consultas", "consultas", "pagar")) +
-        sq("duv", "duv", dvDra().length, "Dúvidas", "com a Dra.", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
-        sq("ret", "ret", fb().length, "Retornos 72h", "com a Dra.", vai("retornos", "retornos", "pend"), nLate(fb())) +
-        sq("lam", "hour", acEspera().length, "Consultas pagas", "aguardando lâmina", vai("consultas", "consultas", "aguardando")) +
-        sq("pac", "box", lamDisp, "Lâminas em pacote", `${comSaldo().length} ${plural(comSaldo().length, "paciente", "pacientes")}`, vai("pacotes"))}</div>`;
-    const ops = dra ? [["tudo", "Tudo", fazer.length + cx.laminas.length], ["retornos", "Retornos", cx.retornos.length], ["duvidas", "Dúvidas", cx.duvidas.length], ["laminas", "Aguardando lâmina", cx.laminas.length]]
-      : [["tudo", "Tudo", todos.length], ["agendar", "Agendar", cx.agendar.length], ["pagamentos", "Pagamentos", cx.pagamentos.length]];
-    if (!ops.some(o => o[0] === S.f.inbox)) S.f.inbox = "tudo";
-    const lista = S.f.inbox === "tudo" ? (dra ? [...fazer, ...cx.laminas] : todos) : cx[S.f.inbox] || [];
+    const pct = fila.length + feitosHoje ? Math.round(100 * feitosHoje / (fila.length + feitosHoje)) : 100;
+    const R = 26, C = 2 * Math.PI * R;
+    const anel = `<div class="h2-anel"><svg viewBox="0 0 60 60"><circle class="tr" cx="30" cy="30" r="${R}"/><circle class="ar" cx="30" cy="30" r="${R}" style="--c:${C.toFixed(1)};stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - pct / 100)).toFixed(1)}"/></svg><span>${pct}<small>%</small></span></div>`;
+    const frase = !fila.length ? `<b>Tudo em dia ✨</b><span>Nenhuma pendência agora.${feitosHoje ? ` ${feitosHoje} ${plural(feitosHoje, "resolvida", "resolvidas")} hoje.` : ""}</span>`
+      : `<b><span class="num" data-count="${fila.length}">${fila.length}</span> ${plural(fila.length, "coisa", "coisas")} para resolver</b><span>${late ? `<i class="pt late"></i>${late} ${plural(late, "atrasada", "atrasadas")} · ` : ""}${feitosHoje} ${plural(feitosHoje, "feita", "feitas")} hoje</span>`;
+    const resumo = `<section class="h2-res">${anel}<div class="h2-fr">${frase}</div></section>`;
+
+    // 1) Cartão "Próxima": a paciente mais urgente, com um botão grande para resolver
+    S.pulados = S.pulados || [];
+    const naFila = fila.filter(t => !S.pulados.includes(t.id));
+    if (!naFila.length && fila.length) S.pulados = [];
+    const atual = naFila[0] || fila[0];
+    let foco = "";
+    if (atual) {
+      const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
+      const wa = p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
+      const novoFoco = S.focoAnt !== atual.id; S.focoAnt = atual.id;
+      foco = `<section class="foco ty-${ps.ty} ${atrasada(atual) ? "late" : ""} ${novoFoco ? "chega" : ""} ${fila.length > 1 ? "pilha" : ""}" data-foco="${atual.id}">
+        <div class="foco-top"><span class="foco-k">${ic(ICO_TY[ps.ty], "sm")}${ps.k}</span><span class="foco-n">${i + 1} de ${fila.length}</span></div>
+        <button class="foco-pac" data-action="ficha" data-id="${atual.paciente_id}">${avaDe(atual, p)}<span><b>${esc(p.nome)}</b><small>${ps.sub}</small></span>${ic("seta", "sm")}</button>
+        ${tagPrazo(atual) ? `<div class="foco-tag">${tagPrazo(atual)}</div>` : ""}${atual.descricao ? `<p class="foco-txt">${esc(atual.descricao)}</p>` : ""}
+        <div class="foco-acts"><button class="acao cheia foco-ok" data-action="${ps.act}" data-id="${atual.id}">${ic("check", "sm")}${ps.rot}</button>${wa}${fila.length > 1 ? `<button class="btn ghost foco-pula" data-action="pular" data-id="${atual.id}">Depois${ic("seta", "sm")}</button>` : ""}</div>
+        ${fila.length > 1 ? `<div class="foco-dica">deslize → resolver · ← deixar para depois</div>` : ""}</section>`;
+    } else {
+      foco = `<section class="foco vazio-f"><div class="ilu">${ic("check", "lg")}</div><b>Nada esperando você</b><span>Quando algo chegar, aparece aqui.</span></section>`;
+    }
+
+    // 2) Registrar em um toque
+    const rp = (tipo, ty, icone, l) => `<button class="rp ty-${ty}" data-action="novo" data-tipo="${tipo}"><span class="bol">${ic(icone)}</span><span>${l}</span></button>`;
+    const rapido = `<div class="sec-t">Registrar</div><div class="rapido">${rp("feedback", "ret", "ret", "Pediu retorno")}${rp("duvida", "duv", "duv", "Tem dúvida")}${rp("pagou", "pag", "pag", "Pagou consulta")}${souDra() ? rp("chegou", "lam", "lam", "Lâmina chegou") : ""}</div>`;
+
+    // 3) Categorias: só as que têm algo; o toque filtra a lista aqui mesmo
+    const cats = [["retornos", "ret", "ret", "Retornos", fb()], ["duvidas", "duv", "duv", "Dúvidas", dvDra()], ["agendar", "con", "cal", "Marcar consulta", acAg()], ["pagar", "pag", "pag", "Pagamentos", acPagar()], ["esperando", "lam", "hour", "Aguardando lâmina", esp]];
+    if (!cats.some(c => c[0] === S.f.inbox && c[4].length)) S.f.inbox = "tudo";
+    const comItens = cats.filter(c => c[4].length), semItens = cats.filter(c => !c[4].length);
+    const cat = ([k, ty, icone, l, arr]) => { const n = arr.filter(atrasada).length;
+      return `<button class="cat ty-${ty} ${S.f.inbox === k ? "on" : ""}" data-action="cat" data-v="${k}" aria-pressed="${S.f.inbox === k}"><span class="bol">${ic(icone, "sm")}</span><b>${arr.length}</b><span class="l">${l}</span>${n ? `<i class="pt late" title="${n} atrasado"></i>` : ""}</button>`; };
+    const categorias = `<div class="sec-t">Tudo em aberto${S.f.inbox !== "tudo" ? `<span class="sp"></span><button class="lnk" data-action="cat" data-v="tudo">ver tudo</button>` : ""}</div>
+      <div class="cats">${comItens.map(cat).join("")}</div>${semItens.length && comItens.length ? `<p class="cats-ok">${ic("check", "xs")}Em dia: ${semItens.map(c => c[3].toLowerCase()).join(", ")}</p>` : ""}`;
+
+    // 4) A lista
+    let lista;
+    if (S.f.inbox === "tudo") {
+      S.secAberta = S.secAberta || {};
+      const ab = !!S.secAberta.esp;
+      lista = porUrgencia(fila, "") + (esp.length ? `<button class="sec-t sec-tog ${ab ? "aberto" : ""}" data-action="toggleSec" data-k="esp" aria-expanded="${ab}">Aguardando lâmina<span class="q">${esp.length}</span><span class="sp"></span><span class="tog-txt">${ab ? "Esconder" : "Ver"}</span>${ic("seta", "sm")}</button>${ab ? grupo(esp) : ""}` : "");
+    } else {
+      const c = cats.find(x => x[0] === S.f.inbox);
+      lista = S.f.inbox === "esperando" ? grupo(c[4]) : porUrgencia(c[4], "", t => linha(t, { limpo: true }));
+    }
     let dicaVista = true; try { dicaVista = !!localStorage.getItem("livia_dica_sw"); } catch (e) { }
-    const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && lista.length ? `<div class="dica-sw">👉 Dica: deslize a paciente para a direita para resolver, ou para a esquerda para editar</div>` : "";
-    const caixaHtml = chips("inbox", ops) + dica + porUrgencia(lista, `<div class="group">${vazio("Tudo em dia ✨", `<span>Nada pendente aqui. Bom trabalho!</span>`)}</div>`);
-    // depois de agendada, a consulta segue no sistema de agendamento: aqui não há cartão de "aguardando consulta"
-    // fila zerou agora? comemora
-    if (S.fazerAnt > 0 && fazer.length === 0) setTimeout(comemorar, 350);
-    S.fazerAnt = fazer.length;
-    return `<div class="hoje solo"><div>${hero}${atalhos}${caixaHtml}${resumoSemana()}</div></div>`;
+    const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
+    if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
+    S.fazerAnt = fila.length;
+    return `<div class="hoje solo h2"><div>${resumo}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Retornos ---------- */
@@ -1068,6 +1092,14 @@
       : `<div class="expl" style="padding:8px 10px">${q.trim() ? "Ninguém encontrado." : "Digite para buscar entre " + S.pacientes.length.toLocaleString("pt-BR") + " pacientes."}</div>`;
   }
 
+  // "Depois": a paciente vai para o fim da fila do cartão (a lista não muda)
+  function pularFoco() {
+    const f = $(".foco[data-foco]"); if (!f) return;
+    S.pulados = [...(S.pulados || []), f.dataset.foco];
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return render(true);
+    f.classList.add("pulando"); setTimeout(() => render(true), 260);
+  }
+
   /* ---------- Toast com desfazer ---------- */
   let toastT;
   function toast(texto, desfazer) {
@@ -1086,7 +1118,7 @@
   function marcar(id, btn, patch, texto) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return;
     const antes = Object.fromEntries(Object.keys(patch).map(k => [k, t[k] ?? null]));
-    const row = btn && btn.closest(".row");
+    const row = btn && btn.closest(".row, .foco");
     const go = async () => {
       try { await DB.alterar("tarefas", id, patch); await carregar(); render(true); if (modalAberto() && $("#modalCard").dataset.ficha) modalFicha($("#modalCard").dataset.ficha); }
       catch (e) { toast("⚠️ " + e.message); return; }
@@ -1131,6 +1163,8 @@
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
       case "nav": ir(el.dataset.tab); break;
+      case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
+      case "pular": pularFoco(); break;
       case "tile": if (el.dataset.k) S.f[el.dataset.k] = el.dataset.v; ir(el.dataset.tab); break;
       case "filtro": S.f[el.dataset.k] = el.dataset.v; S.entrar = true; render(true); break;
       case "visao": S.visao = el.dataset.v; try { localStorage.setItem("livia_visao", S.visao); } catch (er) { } S.f.inbox = "tudo"; S.entrar = true; fecharModal(); render(true); break;
@@ -1296,6 +1330,33 @@
       try { if (Math.abs(d) >= LIM) { localStorage.setItem("livia_dica_sw", "1"); if (navigator.vibrate) navigator.vibrate(12); } } catch (e) { }
       if (d >= LIM && btn) btn.click();
       else if (d <= -LIM) { const id = r.dataset.card; if (S.tarefas.some(t => t.id === id)) modalEditar(id); }
+    });
+  })();
+
+  // Cartão "Próxima": arrasta como uma carta. Direita resolve, esquerda deixa para depois
+  (() => {
+    let c = null, x0 = 0, y0 = 0, dx = 0, modo = "";
+    const LIM = 100;
+    document.addEventListener("touchstart", e => {
+      const f = e.target.closest(".foco[data-foco]"); if (!f || e.target.closest("a") || $("#modalCard")) return;
+      c = f; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; modo = "";
+    }, { passive: true });
+    document.addEventListener("touchmove", e => {
+      if (!c) return;
+      const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (!modo) { if (Math.abs(mx) < 10 && Math.abs(my) < 10) return; modo = Math.abs(mx) > Math.abs(my) * 1.2 ? "h" : "v"; }
+      if (modo !== "h") return;
+      dx = mx; c.classList.add("arrasta");
+      c.style.setProperty("--fx", dx + "px"); c.style.setProperty("--fr", (dx / 22) + "deg");
+      c.classList.toggle("vai-ok", dx >= LIM); c.classList.toggle("vai-dep", dx <= -LIM && !!c.querySelector(".foco-pula"));
+    }, { passive: true });
+    document.addEventListener("touchend", () => {
+      if (!c) return;
+      const f = c, d = dx; c = null;
+      f.classList.remove("arrasta", "vai-ok", "vai-dep"); f.style.setProperty("--fx", "0px"); f.style.setProperty("--fr", "0deg");
+      if (modo !== "h") return;
+      if (d >= LIM) { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { } f.querySelector(".foco-ok").click(); }
+      else if (d <= -LIM && f.querySelector(".foco-pula")) pularFoco();
     });
   })();
 
