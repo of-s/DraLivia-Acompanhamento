@@ -40,10 +40,12 @@ Para trocar depois pelo Supabase, siga a instalação abaixo: com `config.js` pr
 | Projeto `consultorio-livia` (São Paulo) | ✅ criado |
 | Tabelas e regras de segurança | ✅ aplicadas (sem alertas de segurança) |
 | `config.js` com endereço e chave pública | ✅ preenchido |
-| Desligar cadastro público | ⏳ você faz no painel |
-| Criar o login de cada pessoa | ⏳ você faz no painel |
+| Desligar cadastro público (*Authentication → Sign In / Providers → Allow new users to sign up*) | ⏳ **obrigatório**, você faz no painel |
+| Acessos **Dra. Lívia** e **Equipe** (senha combinada com a equipe) | ✅ criados |
 | Publicar o site (Netlify) | ⏳ |
 | Levar os dados do link do Claude para o Supabase | ⏳ na hora da troca |
+
+**Entrada no site próprio:** toca em *Dra. Lívia* ou *Equipe*, digita a senha e fica conectado por 10 dias naquele aparelho. Quem entra como Dra. Lívia já vê a visão dela.
 
 Dentro do Claude (link do artefato) o app continua usando o banco da própria página. Fora do Claude (site próprio) ele usa o Supabase.
 

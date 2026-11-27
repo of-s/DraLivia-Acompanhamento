@@ -50,13 +50,28 @@
   /* ================= camada de dados ================= */
   let DB;
 
+  const PERFIS = { livia: "livia@consultorio-livia.app", equipe: "equipe@consultorio-livia.app" };
+  const LOGIN_DIAS = 10;
+  const nomeDe = u => (u.user_metadata && u.user_metadata.nome) || (String(u.email).startsWith("livia") ? "Dra. Lívia" : "Equipe");
   function supaDB() {
     const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
     const ck = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
     return {
-      async sessao() { const { data } = await sb.auth.getSession(); return data.session ? data.session.user.email : null; },
-      async entrar(email, senha) { const { data, error } = await sb.auth.signInWithPassword({ email, password: senha }); if (error) throw new Error("E-mail ou senha incorretos."); return data.user.email; },
-      async sair() { await sb.auth.signOut(); },
+      // Login por perfil (Dra. Lívia ou Equipe) com senha; a sessão vale 10 dias neste aparelho
+      async sessao() {
+        const { data } = await sb.auth.getSession(); if (!data.session) return null;
+        let t = 0; try { t = +localStorage.getItem("livia_login_em") || 0; } catch (e) { }
+        if (!t || Date.now() - t > LOGIN_DIAS * D) { await this.sair(); return null; }
+        return nomeDe(data.session.user);
+      },
+      async entrar(perfil, senha) {
+        const email = PERFIS[perfil]; if (!email) throw new Error("Toque em Dra. Lívia ou Equipe.");
+        const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+        if (error) throw new Error(/invalid/i.test(error.message) ? "Senha incorreta. Tente de novo." : "Não foi possível entrar. Confira a internet.");
+        try { localStorage.setItem("livia_login_em", String(Date.now())); localStorage.setItem("livia_perfil", perfil); localStorage.setItem("livia_visao", perfil === "livia" ? "dra" : "equipe"); } catch (e) { }
+        return nomeDe(data.user);
+      },
+      async sair() { try { localStorage.removeItem("livia_login_em"); } catch (e) { } await sb.auth.signOut(); },
       async todos(tab) {
         const out = []; const step = 1000;
         for (let i = 0; ; i += step) {
@@ -507,7 +522,7 @@
     const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
     const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
     $("#sidenav").innerHTML = item("hoje", "home") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
-    $("#sideEu").innerHTML = `${av(S.eu || "Equipe", "s")}<div><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>`;
+    $("#sideEu").innerHTML = `${av(S.eu || "Equipe", "s")}<div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
     const maisN = c.duvidas.n + c.retornos.n;
     $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
@@ -943,7 +958,7 @@
   /* ---------- Mais, Avisos e Busca ---------- */
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
-    abrirModal(`<div class="sh-b"><div class="group">${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}</div>
+    abrirModal(`<div class="sh-b"><div class="group">${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div></div>`, "sheet", "Mais");
   }
   function abrirAvisos() {
@@ -1105,7 +1120,10 @@
     e.preventDefault();
     if (e.target.id === "loginForm") {
       const fd = new FormData(e.target); $("#loginErro").textContent = "";
-      try { const u = await DB.entrar(fd.get("email"), fd.get("senha")); await iniciar(MODO === "demo" ? "Equipe" : u); } catch (err) { $("#loginErro").textContent = err.message; }
+      const b = e.target.querySelector("[type=submit]"); if (b) { b.disabled = true; b.textContent = "Entrando..."; }
+      try { const u = await DB.entrar(fd.get("perfil"), fd.get("senha")); await iniciar(MODO === "demo" ? (fd.get("perfil") === "livia" ? "Dra. Lívia" : "Equipe") : u); }
+      catch (err) { $("#loginErro").textContent = err.message; const s = $("#loginSenha"); if (s) { s.select(); } }
+      if (b) { b.disabled = false; b.textContent = "Entrar"; }
       return;
     }
     const f = e.target.closest("form[data-form]");
@@ -1120,9 +1138,25 @@
     if (b && b.isConnected) b.disabled = false;
   });
 
+  /* ================= tela de entrada ================= */
+  function prepararLogin() {
+    let ult = ""; try { ult = localStorage.getItem("livia_perfil") || ""; } catch (e) { }
+    const r = ult && $(`#loginForm [name=perfil][value=${ult}]`); if (r) { r.checked = true; $("#senhaBox").classList.remove("hidden"); }
+    if (MODO === "demo") $("#loginSenha").value = "demo";
+  }
+  document.addEventListener("change", e => {
+    if (e.target.name === "perfil") { $("#senhaBox").classList.remove("hidden"); $("#loginErro").textContent = ""; setTimeout(() => $("#loginSenha").focus(), 50); }
+  });
+  document.addEventListener("click", e => {
+    const v = e.target.closest("[data-ver-senha]"); if (!v) return;
+    const i = $("#loginSenha"); i.type = i.type === "password" ? "text" : "password"; v.setAttribute("aria-pressed", i.type === "text");
+  });
+
   /* ================= início ================= */
   async function iniciar(user) {
     S.eu = user || "";
+    try { S.visao = localStorage.getItem("livia_visao") || S.visao; } catch (e) { }
+    if (MODO === "supabase") setInterval(async () => { if (!(await DB.sessao())) location.reload(); }, 60 * 60e3); // derruba após 10 dias
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
     renderCasca();
     $("#view").innerHTML = `<div class="sk"><div class="sk-hero"></div><div class="sqs">${'<div class="sk-sq"></div>'.repeat(4)}</div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div>`;
@@ -1154,7 +1188,8 @@
       $("#view").innerHTML = `<div class="group" style="margin-top:20px">${vazio("Sem acesso aos dados", "<span>Entre na sua conta Claude e peça a quem compartilhou esta página acesso de Colaborador.</span>", "user", false)}</div>`;
       return;
     } else if (CFG.supabaseUrl && CFG.supabaseAnonKey) { MODO = "supabase"; DB = supaDB(); }
-    else { MODO = "demo"; DB = demoDB(); $("#loginForm [name=email]").value = "demo@consultorio"; $("#loginForm [name=senha]").value = "demo"; }
+    else { MODO = "demo"; DB = demoDB(); }
+    prepararLogin();
     const u = await DB.sessao();
     if (u) iniciar(MODO === "demo" ? "Equipe" : u); else $("#login").classList.remove("hidden");
   })();

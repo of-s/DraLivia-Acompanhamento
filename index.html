@@ -15,12 +15,20 @@
 <section id="login" class="login hidden">
   <div class="login-box">
     <div class="logo">L</div>
-    <h1>Acompanhamento<br/>Dra. Lívia</h1>
+    <h1>Acompanhamento</h1>
+    <p class="login-sub">Quem está entrando?</p>
     <form id="loginForm">
-      <label>E-mail<input type="email" name="email" id="loginEmail" required autocomplete="username"/></label>
-      <label>Senha<input type="password" name="senha" id="loginSenha" required autocomplete="current-password"/></label>
-      <button class="btn pri big" type="submit">Entrar</button>
-      <p id="loginErro" class="erro"></p>
+      <div class="quem">
+        <label class="quem-i"><input type="radio" name="perfil" value="livia"/><span><span class="av" style="background:#5E2F5A">DL</span><b>Dra. Lívia</b></span></label>
+        <label class="quem-i"><input type="radio" name="perfil" value="equipe"/><span><span class="av" style="background:#2F5FA8">EQ</span><b>Equipe</b></span></label>
+      </div>
+      <div id="senhaBox" class="senha-box hidden">
+        <label for="loginSenha">Senha</label>
+        <div class="senha"><input type="password" name="senha" id="loginSenha" autocomplete="current-password" required/><button type="button" class="btn ghost ic-only" data-ver-senha aria-label="Mostrar senha" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
+        <button class="btn pri big" type="submit">Entrar</button>
+      </div>
+      <p id="loginErro" class="erro" role="alert"></p>
+      <p class="login-pe">Fica conectado por 10 dias neste aparelho.</p>
     </form>
   </div>
 </section>

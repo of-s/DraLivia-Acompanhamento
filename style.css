@@ -663,3 +663,24 @@ button.row.espera .st { display: flex; }
 @media (max-width: 640px) { .pac-hero .ph-bts { width: 100%; } .pac-hero .ph-bts .btn { flex: 1; } .pac-hero .big b { font-size: 40px; } }
 /* ＋ sem halo pulsando */
 .tabbar .mais::after { display: none !important; animation: none !important; }
+
+/* ---------- Tela de entrada: Dra. Lívia ou Equipe ---------- */
+.login { background: radial-gradient(700px 360px at 50% -80px, color-mix(in srgb, var(--brand) 18%, transparent), transparent 70%), var(--bg); }
+.login-box { max-width: 400px; gap: 12px; }
+.login-box .logo { background: linear-gradient(150deg, color-mix(in srgb, var(--brand) 80%, #fff 20%), var(--brand) 50%, var(--brand-deep)); box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--brand) 80%, transparent); }
+.login-sub { margin: 6px 0 4px; color: var(--muted); font-weight: 600; }
+.quem { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.quem-i { cursor: pointer; display: block; }
+.quem-i input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.quem-i > span { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 10px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line), 0 10px 24px -18px rgba(0,0,0,.3); transition: transform .18s cubic-bezier(.3,1.5,.5,1), box-shadow .18s; }
+.quem-i .av { width: 64px; height: 64px; font-size: 21px; }
+.quem-i b { font-size: 16px; color: var(--ink); }
+.quem-i:hover > span { transform: translateY(-2px); }
+.quem-i input:checked + span { box-shadow: inset 0 0 0 2.5px var(--brand), 0 16px 30px -16px color-mix(in srgb, var(--brand) 70%, transparent); background: var(--brand-tint); transform: scale(1.02); }
+.quem-i input:focus-visible + span { outline: 2px solid var(--brand2); outline-offset: 3px; }
+.senha-box { display: grid; gap: 10px; margin-top: 6px; animation: subir .3s both; }
+.senha { position: relative; }
+.senha input { padding-right: 52px; font-size: 18px; height: 54px; }
+.senha .btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.login-pe { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+.login .erro { text-align: center; margin: 4px 0 0; }
