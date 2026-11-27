@@ -925,3 +925,4 @@ img.av-logo { object-fit: cover; border-radius: 50%; padding: 0; background: non
 .rt-add input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--muted) 50%, transparent); background: var(--surface); padding: 0 14px; font: inherit; color: var(--ink); }
 .rt-add input:focus { outline: none; border-style: solid; border-color: var(--brand); }
 .rt-add .btn { height: 48px; }
+.toast { width: max-content; } .toast span { flex: 1; } .toast button { flex: none; white-space: nowrap; }

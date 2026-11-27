@@ -1203,7 +1203,7 @@
     const el = $("#toast"); el.innerHTML = ""; const s = document.createElement("span"); s.textContent = texto; el.appendChild(s);
     el.classList.toggle("temacao", !!desfazer);
     if (desfazer) { const b = document.createElement("button"); b.textContent = "Desfazer"; b.onclick = () => { el.classList.remove("show"); desfazer(); }; el.appendChild(b); }
-    el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), desfazer ? 6000 : 2800);
+    el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2000);
   }
   function concluir(id, btn) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return;
