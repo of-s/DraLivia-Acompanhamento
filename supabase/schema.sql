@@ -127,20 +127,3 @@ drop policy if exists equipe_importacoes on public.importacoes;
 create policy equipe_importacoes on public.importacoes for all to authenticated using (true) with check (true);
 grant select, insert, update, delete on public.importacoes to authenticated;
 revoke all on public.importacoes from anon;
-
--- SÓ A DRA. LÍVIA INFORMA QUE A LÂMINA CHEGOU (o banco recusa se vier da equipe)
-create or replace function public.so_dra_informa_lamina() returns trigger
-language plpgsql set search_path = '' as $$
-declare quem text := auth.jwt() ->> 'email';
-begin
-  if quem is not null and quem <> 'livia@consultorio-livia.app' then
-    if (tg_op = 'INSERT' and new.lamina_em is not null)
-       or (tg_op = 'UPDATE' and new.lamina_em is distinct from old.lamina_em) then
-      raise exception 'Só a Dra. Lívia pode informar que a lâmina chegou.';
-    end if;
-  end if;
-  return new;
-end $$;
-drop trigger if exists tarefas_so_dra_lamina on public.tarefas;
-create trigger tarefas_so_dra_lamina before insert or update on public.tarefas
-  for each row execute function public.so_dra_informa_lamina();

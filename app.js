@@ -368,9 +368,8 @@
         return ins("tarefas", [{ paciente_id: pid, tipo, status: "aguardando_dra", descricao: v.descricao, data_ref: agora.toISOString(), prazo: new Date(agora.getTime() + CFG.prazoDuvidaHoras * H).toISOString() }], "✓ Dra. avisada · a dúvida está na lista dela");
       case "pagou": {
         if (abertas("acompanhamento").some(t => t.paciente_id === pid && etapa(t) === "aguardando")) { toast("Essa paciente já está aguardando a lâmina."); return; }
-        if (!v.forma) { toast("Toque em Pix ou Cartão."); return; }
         const d = new Date(v.pago_em + "T12:00").toISOString();
-        return ins("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", pagamento: "pago", forma_pagamento: v.forma, pago_em: d, lamina_em: null, data_ref: d, prazo: null, descricao: v.descricao || "" }], `✓ Consulta paga no ${FORMA[v.forma]} · aguardando a lâmina`);
+        return ins("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", pagamento: "pago", pago_em: d, lamina_em: null, data_ref: d, prazo: null, descricao: v.descricao || "" }], `✓ Consulta paga · aguardando a lâmina`);
       }
       case "chegou": {
         if (!souDra()) { toast("Só a Dra. Lívia pode informar que a lâmina chegou."); return; }
@@ -496,7 +495,7 @@
   try { S.visao = localStorage.getItem("livia_visao") || ""; } catch (e) { S.visao = ""; }
   const ehDra = () => S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
   // quem pode informar que a lâmina chegou: no site, só quem entrou como Dra. Lívia (o banco também confere)
-  const souDra = () => MODO === "supabase" ? /l[ií]via/i.test(S.eu || "") : ehDra();
+  const souDra = () => true; // a Dra. e a equipe podem informar (deixado como função caso a regra mude)
   const usarRecente = pid => { S.recentes = [pid, ...S.recentes.filter(x => x !== pid)].slice(0, 5); };
 
   // O que cada visão precisa fazer
@@ -622,10 +621,8 @@
             ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(t.paciente_id)})</label>` : ""}</form></div>`; }
       } else if (et === "pagar") {
         st = `<span class="k">${PAG[t.pagamento]}</span><span>${txtLamina(t)}</span>`;
-        acts = aberto ? "" : wa(msg(t.pagamento, p)) + acao("Pagou", "inline", "check", true);
-        if (aberto) extra = `<div class="exp" data-exp="${t.id}"><div class="rot" style="margin-bottom:8px">Como pagou?</div><div class="formas">
-          <button class="btn pri" data-action="pago" data-id="${t.id}" data-forma="pix">${ic("send", "sm")}Pix</button><button class="btn pri" data-action="pago" data-id="${t.id}" data-forma="cartao">${ic("pag", "sm")}Cartão</button>${cancelar}</div></div>`;
-        if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>` + extra;
+        acts = wa(msg(t.pagamento, p)) + acao("Pagou", "pago", "check", true);
+        if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "agendar") {
         st = `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
         // o horário fica no sistema de agendamento do consultório; aqui só se informa que foi agendada
@@ -868,7 +865,7 @@
         <label>Observação (opcional)<input name="descricao" placeholder="Ex.: retorno com exames"/></label>`, "Cadastrar retorno")],
       duvida: ["Paciente com dúvida", () => form("duvida", `${picker(pid)}<label>Sobre o quê (opcional)<input name="descricao" placeholder="Ex.: dúvida sobre o manipulado"/></label>
         <div class="info">${ic("duv", "sm")}<span>A Dra. vê na lista dela, responde pelo WhatsApp e toca em <b>Respondida</b>.</span></div>`, "Avisar a Dra.")],
-      pagou: ["Pagou consulta", () => form("pagou", `${picker(pid)}<div class="campo"><span class="rot">Como pagou</span>${pillsForma()}</div>
+      pagou: ["Pagou consulta", () => form("pagou", `${picker(pid)}
         <label>Data do pagamento<input type="date" name="pago_em" value="${hoje}" required/></label>
         <div class="info">${ic("hour", "sm")}<span>Ela fica em <b>Aguardando lâmina</b>. Quando a lâmina chegar, a Dra. registra e a equipe agenda.</span></div>
         <label>Observação (opcional)<input name="descricao" placeholder="Ex.: valor, parcelas"/></label>`, "Salvar pagamento")],
@@ -900,7 +897,7 @@
     const pacote = k ? `<label class="check"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(pid)})</label>` : "";
     if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="info ok">${ic("check", "sm")}<span>Consulta já paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. Ao registrar, a lâmina fica <b>ligada a essa consulta</b>, ela vai para <b>Agendar</b> e a equipe é avisada com o dia e a hora.</span></div>${pacote}`;
     const op = (v, t, sub, on) => `<label class="opcao"><input type="radio" name="pagamento" value="${v}" ${on ? "checked" : ""}/><span><b>${t}</b><small>${sub}</small></span></label>`;
-    return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Já pagou a consulta", "Vai direto para Agendar", true)}<div class="forma-pago">${pillsForma()}</div>
+    return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Já pagou a consulta", "Vai direto para Agendar", true)}
       ${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não pagou nem a lâmina nem a consulta")}
       ${op("pendente_complemento", "Falta complementar", "Pagou a lâmina, mas o prazo venceu")}</div></div>${pacote}`;
   }
@@ -1092,7 +1089,7 @@
         const st = t.tipo === "duvida" ? "aguardando_dra" : (t.tipo === "acompanhamento" && agendadaEm(t) ? "agendada" : "aberta");
         await DB.alterar("tarefas", id, { status: st, concluida_em: null }); if (fichaId) modalFicha(fichaId);
       }, "Reaberto"); break;
-      case "pago": await acao(async () => { S.aberto = null; await DB.alterar("tarefas", id, { pagamento: "pago", forma_pagamento: el.dataset.forma || null, pago_em: nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }); }, `✓ Pago no ${FORMA[el.dataset.forma] || "pagamento"} · já pode agendar`); break;
+      case "pago": marcar(id, el, { pagamento: "pago", pago_em: nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }, `Pagamento de ${primeiroNome(pac(t.paciente_id).nome)} confirmado ✓ · já pode agendar`); break;
       case "usarLamina": { const k = pacoteLivre(id); if (!k) break; await acao(async () => { await DB.inserir("laminas", [{ paciente_id: id, pacote_id: k.id, enviada_em: toDateInput(new Date()), recebida_em: toDateInput(new Date()), rastreio: null, obs: "uso manual" }]); }, `✓ 1 lâmina usada · restam ${saldoPaciente(id) - 1}`); break; }
       case "passo": { const f = el.closest("form"), i = f.querySelector("[name=n]"), n = Math.max(1, (+i.value || 1) + (+el.dataset.d)); i.value = n;
         f.querySelector("[data-lam]").textContent = `${n * CFG.laminasPorPacote} lâminas`; f.querySelector("[data-pac]").textContent = `${n} ${plural(n, "pacote", "pacotes")}`; break; }
