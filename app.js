@@ -443,6 +443,7 @@
 
   /* ================= interface ================= */
   const ICONS = {
+    baixar: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15"/>',
     send: '<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/>',
     lista: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.3 1.3L7.3 4.8M3.5 12l1.3 1.3 2.5-2.5M3.5 18l1.3 1.3 2.5-2.5"/>',
     home: '<path d="M3.5 10.2 12 3.5l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1Z"/>',
@@ -813,6 +814,7 @@
     });
     // o que tem hora certa vem primeiro
     out.sort((a, b) => (b.urgente ? 1 : 0) - (a.urgente ? 1 : 0));
+    if (ymd(d) === diaDoMes(d, 1)) t("Financeiro", "backup", "Baixar a cópia de segurança do app", "Mais → Cópia de segurança · guarde a planilha num lugar seguro");
     t("Financeiro", "notas", "Lançar as notas fiscais na planilha do contador", "quem pagou para o CNPJ, por link ou no cartão", { forte: true });
     t("Financeiro", "cobrar", "Cobrar pagamentos pendentes", "", { n: () => acPagar().length, vai: ["consultas", "consultas", "pagar"] });
     t("Acompanhamento", "agendar", "Agendar quem já recebeu a lâmina", "consulta paga e lâmina chegou", { n: () => acAg().length, vai: ["consultas", "consultas", "agendar"] });
@@ -1225,7 +1227,7 @@
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
     abrirModal(`<div class="sh-b">${!ehDraDeVerdade() ? (S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${CFG.fotoEquipe || "icones/foto-equipe.jpg"}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização da Dra.</small></span>${ic("seta", "sm")}</button>`
-      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}<div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1267,6 +1269,23 @@
     S.pulados = [...(S.pulados || []), f.dataset.foco];
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return render(true);
     f.classList.add("pulando"); setTimeout(() => render(true), 260);
+  }
+
+  // Cópia de segurança: uma planilha com todas as abas (pacientes, consultas, pacotes, rotina, pedidos)
+  async function exportarTudo(btn) {
+    try {
+      toast("Preparando a cópia…");
+      if (!window.XLSX) await carregarScript("vendor/xlsx-0.18.5.full.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"));
+      await carregar();
+      const nome = id => (S.pacientes.find(p => p.id === id) || {}).nome || "";
+      const comNome = arr => arr.map(r => { const o = { paciente: r.paciente_id ? nome(r.paciente_id) : undefined, ...r }; if (o.paciente === undefined) delete o.paciente; return o; });
+      const wb = XLSX.utils.book_new();
+      const aba = (titulo, arr) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(arr.length ? arr.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : v]))) : [{ vazio: "" }]), titulo);
+      aba("Pacientes", S.pacientes); aba("Retornos e consultas", comNome(S.tarefas)); aba("Pacotes", comNome(S.pacotes)); aba("Lâminas", comNome(S.laminas));
+      aba("Rotina", S.rotina); aba("Pedidos da Dra", S.demandas); aba("Importações", S.importacoes);
+      XLSX.writeFile(wb, `copia-consultorio-${ymd(new Date())}.xlsx`);
+      toast("Cópia baixada ✓ · guarde num lugar seguro");
+    } catch (e) { toast("⚠️ Não foi possível gerar a cópia: " + e.message); }
   }
 
   /* ---------- Toast com desfazer ---------- */
@@ -1328,7 +1347,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1336,6 +1355,7 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "backup": exportarTudo(el); break;
       case "espiar": S.espiar = true; S.f.inbox = "tudo"; fecharModal(); ir("hoje"); toast("👀 Vendo o perfil da Dra. · só visualizar"); break;
       case "sairEspiar": S.espiar = false; S.f.inbox = "tudo"; fecharModal(); ir("hoje"); break;
       case "demanda": modalDemanda(id); break;

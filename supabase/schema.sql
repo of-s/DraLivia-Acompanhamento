@@ -186,3 +186,16 @@ do $$ begin
     alter publication supabase_realtime add table public.demandas;
   end if;
 end $$;
+
+-- TRANCA: só as duas contas do consultório leem e gravam (mesmo que alguém crie outra conta, não vê nada)
+do $$
+declare t text;
+begin
+  foreach t in array array['pacientes','pacotes','laminas','tarefas','importacoes','rotina','demandas'] loop
+    execute format('drop policy if exists equipe_%1$s on public.%1$s', t);
+    execute format(
+      'create policy equipe_%1$s on public.%1$s for all to authenticated
+         using ((select auth.jwt() ->> ''email'') in (''livia@consultorio-livia.app'',''equipe@consultorio-livia.app''))
+         with check ((select auth.jwt() ->> ''email'') in (''livia@consultorio-livia.app'',''equipe@consultorio-livia.app''))', t);
+  end loop;
+end $$;
