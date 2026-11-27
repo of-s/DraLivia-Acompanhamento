@@ -612,7 +612,9 @@
   }
 
   // Uma linha = uma paciente + o que fazer + um botão
-  function linha(t) {
+  // opt.limpo: dentro de uma aba que já diz a etapa (ex.: "Aguardando lâmina"), não repete o rótulo
+  function linha(t, opt = {}) {
+    if (typeof opt !== "object") opt = {};
     const p = pac(t.paciente_id), ty = tipoDe(t), aberto = S.aberto && S.aberto.id === t.id;
     const wa = txt => p.telefone ? `<a class="btn wa ic-only" href="${waTexto(p.telefone, txt)}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp">${ic("wa")}</a>` : "";
     const acao = (rot, action, icone = "check", cheia = false) => `<button class="acao ${cheia ? "cheia" : ""}" data-action="${action}" data-id="${t.id}">${ic(icone, "sm")}${rot}</button>`;
@@ -636,7 +638,7 @@
       const et = etapa(t), lam = laminaEm(t);
       if (et === "aguardando") {
         const dias = t.pago_em ? Math.floor((Date.now() - new Date(t.pago_em)) / D) : null;
-        st = `<span class="k">Aguardando lâmina</span><span>pagou ${dias == null ? "" : dias <= 0 ? "hoje" : `há ${dias} ${plural(dias, "dia", "dias")}`}</span>${formaTag(t.forma_pagamento)}`;
+        st = `<span class="k">Aguardando lâmina</span><span>pagou ${dias == null ? "" : dias <= 0 ? "hoje" : `há ${dias} ${plural(dias, "dia", "dias")}`}</span>`;
         // só a Dra. informa que a lâmina chegou; a equipe só acompanha
         acts = aberto ? "" : souDra() ? acao("Chegou", "inline", "lam", true) : `<span class="tag">aguardando a Dra.</span>`;
         if (aberto) { const k = pacoteLivre(t.paciente_id);
@@ -653,15 +655,17 @@
         // o horário fica no sistema de agendamento do consultório; aqui só se informa que foi agendada
         acts = wa(msg("consulta", p)) + acao("Agendada", "agendada", "check", true);
       } else if (et === "agendada") {
-        st = `<span class="k">Agendada</span><span>informado ${quandoCurto(agendadaEm(t))}</span><span>· aguardando a consulta</span>`;
-        acts = `<button class="btn sm ghost" data-action="desagendar" data-id="${t.id}" title="Voltar para Agendar">Desfazer</button>` + acao("Consulta feita", "concluir", "check", true);
+        st = `<span class="k">Agendada</span><span>informado ${quandoCurto(agendadaEm(t))}</span><button class="lnk" data-action="desagendar" data-id="${t.id}">desfazer</button>`;
+        acts = acao("Consulta feita", "concluir", "check", true);
       } else {
         st = `<span class="k">Consulta realizada</span><span>${fmtData(t.concluida_em)}</span>`;
         acts = acao("Reabrir", "reabrir", "reabrir");
       }
     }
-    // lápis para corrigir o que foi lançado (paciente, data, observação) ou excluir
-    if (!aberto) acts = `<button class="btn ghost ic-only editar" data-action="editarTarefa" data-id="${t.id}" title="Editar" aria-label="Editar">${ic("edit", "sm")}</button>` + acts;
+    // dentro de uma aba que já diz a etapa, o rótulo repetido sai
+    if (opt.limpo) st = st.replace(/<span class="k">[^<]*<\/span>/, "");
+    // "editar" discreto na linha de baixo (corrige paciente, data, observação ou exclui)
+    if (!aberto) st += `<button class="lnk" data-action="editarTarefa" data-id="${t.id}" aria-label="Editar">${ic("edit", "xs")}editar</button>`;
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
     return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
       <div class="mid"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="st">${st}</div></div>
@@ -669,8 +673,9 @@
   }
 
   // Agrupa por urgência: atrasados, hoje, próximos, sem prazo
-  function porUrgencia(arr, vz) {
+  function porUrgencia(arr, vz, fn = linha) {
     if (!arr.length) return vz;
+    const grupo = a => `<div class="group">${a.map(t => fn(t)).join("")}</div>`;
     const L = arr.filter(atrasada).sort(porPrazo), H24 = arr.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).sort(porPrazo);
     const P = arr.filter(t => t.prazo && new Date(t.prazo) - Date.now() >= D).sort(porPrazo), N = arr.filter(t => !t.prazo);
     const comPrazo = [[L, "Atrasados", "late"], [H24, "Para hoje"], [P, "Próximos dias"]].filter(g => g[0].length).map(([a, tt, c]) => secT(tt, a.length, "", c) + grupo(a)).join("");
@@ -743,7 +748,7 @@
       <div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="feedback">${ic("plus", "sm")}Pediu retorno</button></div>
       ${chips("retornos", [["pend", "Pendentes", f.length], ["feitos", "Feitos", null]])}
       ${S.f.retornos === "feitos" ? (feitos.length ? grupo(feitos) : `<div class="group">${vazio("Nenhum retorno feito ainda", "", "ret", false)}</div>`)
-        : porUrgencia(f, `<div class="group">${vazio("Nenhum retorno pendente", "<span>Quando uma paciente pedir feedback, toque em ＋.</span>")}</div>`)}</div>`;
+        : porUrgencia(f, `<div class="group">${vazio("Nenhum retorno pendente", "<span>Quando uma paciente pedir feedback, toque em ＋.</span>")}</div>`, t => linha(t, { limpo: true }))}</div>`;
   }
 
   /* ---------- Consultas ---------- */
@@ -758,7 +763,7 @@
     return `<div class="narrow"><div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="pagou">${ic("pag", "sm")}Pagou consulta</button>${souDra() ? `<button class="btn" data-action="novo" data-tipo="chegou">${ic("lam", "sm")}Lâmina chegou</button>` : ""}</div>
       ${chips("consultas", [["agendar", "Agendar", E.agendar.length], ["pagar", "Pagamento", E.pagar.length], ["aguardando", "Aguardando lâmina", E.aguardando.length], ["agendada", "Agendadas", E.agendada.length], ["feita", "Feitas", null]])}
       <p class="expl">${TXT[k]}</p>
-      ${E[k].length ? (k === "agendar" ? porUrgencia(E[k]) : grupo(E[k])) : `<div class="group">${vazio(VZ[k], "", "cal", k !== "feita")}</div>`}</div>`;
+      ${E[k].length ? (k === "agendar" ? porUrgencia(E[k], "", t => linha(t, { limpo: true })) : grupo(E[k], t => linha(t, { limpo: true }))) : `<div class="group">${vazio(VZ[k], "", "cal", k !== "feita")}</div>`}</div>`;
   }
 
   /* ---------- Dúvidas ---------- */
@@ -769,7 +774,7 @@
     return `<div class="narrow"><p class="expl">Pacientes com dúvida esperando a Dra. Ela responde pelo WhatsApp ou na consulta e depois toca em <b>Respondida</b>.</p>
       <div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="duvida">${ic("plus", "sm")}Paciente com dúvida</button></div>
       ${chips("duvidas", [["dra", "Com a Dra.", a.length], ["ok", "Respondidas", null]])}
-      ${arr.length ? grupo(arr) : `<div class="group">${vazio(S.f.duvidas === "ok" ? "Nenhuma dúvida respondida ainda" : "Nenhuma dúvida esperando a Dra.", "", "duv", S.f.duvidas !== "ok")}</div>`}</div>`;
+      ${arr.length ? grupo(arr, t => linha(t, { limpo: true })) : `<div class="group">${vazio(S.f.duvidas === "ok" ? "Nenhuma dúvida respondida ainda" : "Nenhuma dúvida esperando a Dra.", "", "duv", S.f.duvidas !== "ok")}</div>`}</div>`;
   }
 
   /* ---------- Pacotes ---------- */
