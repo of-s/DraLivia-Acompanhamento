@@ -677,10 +677,12 @@
     const grupo = a => `<div class="group">${a.map(t => fn(t)).join("")}</div>`;
     const L = arr.filter(atrasada).sort(porPrazo), H24 = arr.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).sort(porPrazo);
     const P = arr.filter(t => t.prazo && new Date(t.prazo) - Date.now() >= D).sort(porPrazo), N = arr.filter(t => !t.prazo);
-    const comPrazo = [[L, "Atrasados", "late"], [H24, "Para hoje"], [P, "Próximos dias"]].filter(g => g[0].length).map(([a, tt, c]) => secT(tt, a.length, "", c) + grupo(a)).join("");
-    // "Sem prazo" fica recolhido; um toque no título abre a lista
-    const semPrazo = N.length ? `<button class="sec-t sec-tog ${S.semPrazoAberto ? "aberto" : ""}" data-action="toggleSemPrazo" aria-expanded="${!!S.semPrazoAberto}">Sem prazo<span class="q">${N.length}</span><span class="sp"></span><span class="tog-txt">${S.semPrazoAberto ? "Esconder" : "Ver"}</span>${ic("seta", "sm")}</button>` + (S.semPrazoAberto ? grupo(N) : "") : "";
-    return comPrazo + semPrazo;
+    const comPrazo = [[L, "Atrasados", "late"], [H24, "Para hoje"]].filter(g => g[0].length).map(([a, tt, c]) => secT(tt, a.length, "", c) + grupo(a)).join("");
+    // "Próximos dias" e "Sem prazo" ficam recolhidos; um toque no título abre a lista
+    S.secAberta = S.secAberta || {};
+    const recolhido = (chave, titulo, a) => { if (!a.length) return ""; const ab = !!S.secAberta[chave];
+      return `<button class="sec-t sec-tog ${ab ? "aberto" : ""}" data-action="toggleSec" data-k="${chave}" aria-expanded="${ab}">${titulo}<span class="q">${a.length}</span><span class="sp"></span><span class="tog-txt">${ab ? "Esconder" : "Ver"}</span>${ic("seta", "sm")}</button>` + (ab ? grupo(a) : ""); };
+    return comPrazo + recolhido("prox", "Próximos dias", P) + recolhido("sem", "Sem prazo", N);
   }
 
   /* ---------- Hoje ---------- */
@@ -1117,7 +1119,7 @@
       case "avisos": abrirAvisos(); break;
       case "mais": abrirMais(); break;
       case "verImps": abrirImportacoes(); break;
-      case "toggleSemPrazo": S.semPrazoAberto = !S.semPrazoAberto; render(true); break;
+      case "toggleSec": S.secAberta = S.secAberta || {}; S.secAberta[el.dataset.k] = !S.secAberta[el.dataset.k]; render(true); break;
       case "ficha": modalFicha(id); break;
       case "editarPac": abrirModal(formPaciente(pac(id)), "sheet", "Editar paciente"); break;
       case "editarTarefa": modalEditar(id); break;

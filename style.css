@@ -723,3 +723,4 @@ button.row.espera .st { display: flex; }
 }
 /* Início sem coluna lateral */
 .hoje.solo { grid-template-columns: minmax(0, 1fr); max-width: 920px; }
+.sec-tog + .sec-tog { margin-top: 10px; }
