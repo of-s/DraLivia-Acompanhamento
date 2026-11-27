@@ -639,7 +639,12 @@
     const late = fazer.filter(atrasada).length, hoje = fazer.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).length;
     const novos = dra ? dvDra().filter(t => Date.now() - new Date(t.data_ref) < D).length : acAg().filter(recente).length;
     const visao = `<div class="visao">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<button class="${(dra ? "dra" : "equipe") === v ? "on" : ""}" data-action="visao" data-v="${v}">${l}</button>`).join("")}</div>`;
-    const hero = `<section class="hero">${visao}<div class="lbl">${dra ? "Para você responder" : "Para fazer"}</div>
+    const hj = new Date().toDateString();
+    const feitosHoje = S.tarefas.filter(t => t.concluida_em && new Date(t.concluida_em).toDateString() === hj).length + S.tarefas.filter(t => t.lamina_info_em && new Date(t.lamina_info_em).toDateString() === hj).length;
+    const pct = fazer.length + feitosHoje ? Math.round(100 * feitosHoje / (fazer.length + feitosHoje)) : 100;
+    const R = 31, C = 2 * Math.PI * R;
+    const anelDia = `<div class="dia-anel" title="Do dia concluído"><svg viewBox="0 0 72 72"><circle class="tr" cx="36" cy="36" r="${R}"/><circle class="ar" cx="36" cy="36" r="${R}" style="--c:${C.toFixed(1)};stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - pct / 100)).toFixed(1)}"/></svg><span><b class="num" data-count="${pct}">${pct}</b><small>%</small></span><em>${feitosHoje} ${plural(feitosHoje, "feita", "feitas")} hoje</em></div>`;
+    const hero = `<section class="hero"><span class="orb o1"></span><span class="orb o2"></span>${visao}${anelDia}<div class="lbl">${dra ? "Para você responder" : "Para fazer"}</div>
       <div class="big"><b class="num" data-count="${fazer.length}">${fazer.length}</b><span>${plural(fazer.length, "pendência", "pendências")}</span></div>
       <div class="chips">${late ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="tudo"><i></i>${late} ${plural(late, "atrasada", "atrasadas")}</button>` : ""}
         ${hoje ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="tudo"><i class="amar"></i>${hoje} para hoje</button>` : ""}
@@ -962,8 +967,32 @@
       const nome = primeiroNome(pac(t.paciente_id).nome);
       toast({ feedback: `Retorno de ${nome} feito ✓`, duvida: `Resposta repassada a ${nome} ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo], () => acao(() => DB.alterar("tarefas", id, antes), "Desfeito"));
     };
-    if (row && !matchMedia("(prefers-reduced-motion: reduce)").matches) { row.style.maxHeight = row.offsetHeight + "px"; requestAnimationFrame(() => row.classList.add("saindo")); setTimeout(go, 700); } else go();
+    try { navigator.vibrate && navigator.vibrate(18); } catch (e) { }
+    if (btn && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      btn.classList.add("ok-anim"); btn.innerHTML = `<svg class="ic chk" viewBox="0 0 24 24"><path d="m5 12.5 4.4 4.4L19 7.4"/></svg>Feito`;
+      confete(btn);
+    }
+    if (row && !matchMedia("(prefers-reduced-motion: reduce)").matches) { row.style.maxHeight = row.offsetHeight + "px"; setTimeout(() => row.classList.add("saindo"), 250); setTimeout(go, 950); } else go();
   }
+
+  // Confete discreto saindo do botão
+  function confete(el) {
+    const r = el.getBoundingClientRect(), cores = ["#7448A6", "#2F5FA8", "#1E7F78", "#B2466B", "#E0A23A", "#5E2F5A"];
+    for (let i = 0; i < 16; i++) {
+      const c = document.createElement("i"); c.className = "confete";
+      const ang = (Math.PI * 2 * i) / 16 + Math.random() * .4, dist = 40 + Math.random() * 50;
+      c.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;background:${cores[i % cores.length]};--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 20}px;--rot:${Math.random() * 360}deg`;
+      document.body.appendChild(c); setTimeout(() => c.remove(), 900);
+    }
+  }
+  // Efeito de onda ao tocar nos botões
+  document.addEventListener("pointerdown", e => {
+    const b = e.target.closest(".btn, .acao, .sq, .cf, .novo-i, .add-i, .side-new, .hc, .row.clk");
+    if (!b || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, o = document.createElement("span");
+    o.className = "onda"; o.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    b.appendChild(o); setTimeout(() => o.remove(), 650);
+  });
 
   /* ================= eventos ================= */
   document.addEventListener("click", async e => {
@@ -1082,7 +1111,7 @@
     S.eu = user || "";
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
     renderCasca();
-    $("#view").innerHTML = `<p class="expl" style="padding:40px 4px">Carregando...</p>`;
+    $("#view").innerHTML = `<div class="sk"><div class="sk-hero"></div><div class="sqs">${'<div class="sk-sq"></div>'.repeat(4)}</div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div>`;
     if (MODO === "artefato") {
       // os dados chegam ao vivo: quando alguém da equipe lança algo, a tela atualiza sozinha
       let pronto = false, t;
