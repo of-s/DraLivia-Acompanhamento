@@ -1142,8 +1142,8 @@
     setInterval(() => { if (!modalAberto() && !S.aberto && S.tab !== "importar") render(); }, 60e3);
   }
   (async () => {
-    if (CFG.supabaseUrl && CFG.supabaseAnonKey) { MODO = "supabase"; DB = supaDB(); }
-    else if (window.claude && typeof window.claude.use === "function") {
+    // Dentro do Claude (link do artefato) usa o banco da página; fora dele (site próprio) usa o Supabase
+    if (window.claude && typeof window.claude.use === "function") {
       $("#app").classList.remove("hidden"); $("#view").innerHTML = `<p class="expl" style="padding:40px 4px">Conectando...</p>`;
       const [db, userNs] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
       if (db) {
@@ -1153,7 +1153,8 @@
       }
       $("#view").innerHTML = `<div class="group" style="margin-top:20px">${vazio("Sem acesso aos dados", "<span>Entre na sua conta Claude e peça a quem compartilhou esta página acesso de Colaborador.</span>", "user", false)}</div>`;
       return;
-    } else { MODO = "demo"; DB = demoDB(); $("#loginForm [name=email]").value = "demo@consultorio"; $("#loginForm [name=senha]").value = "demo"; }
+    } else if (CFG.supabaseUrl && CFG.supabaseAnonKey) { MODO = "supabase"; DB = supaDB(); }
+    else { MODO = "demo"; DB = demoDB(); $("#loginForm [name=email]").value = "demo@consultorio"; $("#loginForm [name=senha]").value = "demo"; }
     const u = await DB.sessao();
     if (u) iniciar(MODO === "demo" ? "Equipe" : u); else $("#login").classList.remove("hidden");
   })();

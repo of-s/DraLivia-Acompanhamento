@@ -75,7 +75,7 @@ create index if not exists tarefas_aberto_idx on public.tarefas (tipo, status, p
 
 -- Quem mexeu por último fica registrado automaticamente
 create or replace function public.marca_atualizacao() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   new.atualizado_em  := now();
   new.atualizado_por := auth.jwt() ->> 'email';
@@ -101,5 +101,7 @@ begin
   end loop;
 end $$;
 
--- Ninguém sem login (anon) enxerga nada
+-- Equipe logada lê e grava; ninguém sem login (anon) enxerga nada
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.pacientes, public.pacotes, public.laminas, public.tarefas to authenticated;
 revoke all on public.pacientes, public.pacotes, public.laminas, public.tarefas from anon;

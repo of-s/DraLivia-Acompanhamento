@@ -34,6 +34,19 @@ Link: https://claude.ai/artifact/8vympFBKKhf1vvzcb1qvDa
 
 Para trocar depois pelo Supabase, siga a instalação abaixo: com `config.js` preenchido, o sistema passa a usar o Supabase.
 
+## Supabase (site próprio) · status
+| Passo | Situação |
+|---|---|
+| Projeto `consultorio-livia` (São Paulo) | ✅ criado |
+| Tabelas e regras de segurança | ✅ aplicadas (sem alertas de segurança) |
+| `config.js` com endereço e chave pública | ✅ preenchido |
+| Desligar cadastro público | ⏳ você faz no painel |
+| Criar o login de cada pessoa | ⏳ você faz no painel |
+| Publicar o site (Netlify) | ⏳ |
+| Levar os dados do link do Claude para o Supabase | ⏳ na hora da troca |
+
+Dentro do Claude (link do artefato) o app continua usando o banco da própria página. Fora do Claude (site próprio) ele usa o Supabase.
+
 ## Instalação (uma vez só, ~15 min)
 
 ### 1. Criar o banco no Supabase
