@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Acompanhamento · Dra. Lívia</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- LOGIN -->
+  <section id="login" class="login hidden">
+    <div class="login-box">
+      <div class="mono">L</div>
+      <p class="eyebrow">Consultório Dra. Lívia</p>
+      <h1>Acompanhamento de pacientes</h1>
+      <form id="loginForm">
+        <label>E-mail<input type="email" name="email" required autocomplete="username" /></label>
+        <label>Senha<input type="password" name="senha" required autocomplete="current-password" /></label>
+        <button class="btn primary" type="submit">Entrar</button>
+        <p id="loginErro" class="erro"></p>
+      </form>
+      <p class="muted small">Acesso restrito à equipe. Dados protegidos conforme a LGPD.</p>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mono sm">L</div>
+        <div>
+          <strong>Acompanhamento</strong>
+          <span class="muted small" id="marca">Dra. Lívia</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="usuario" class="muted small"></span>
+        <button class="btn ghost sm" data-action="recarregar" title="Atualizar dados">↻</button>
+        <button class="btn ghost sm" data-action="sair">Sair</button>
+      </div>
+    </header>
+    <div id="demoBanner" class="demo hidden">Modo demonstração · dados de exemplo salvos só neste navegador. Configure o Supabase em <code>config.js</code> para usar com a equipe.</div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="hoje" class="active">🗓️ Hoje</button>
+      <button data-tab="feedback">💬 Feedback 72h</button>
+      <button data-tab="duvidas">❓ Dúvidas</button>
+      <button data-tab="acomp">📅 Acompanhamento</button>
+      <button data-tab="pacotes">🔬 Pacotes</button>
+      <button data-tab="pacientes">👤 Pacientes</button>
+      <button data-tab="importar">⬆️ Importar</button>
+    </nav>
+    <main id="view"></main>
+  </div>
+
+  <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="vendor/supabase-2.45.4.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

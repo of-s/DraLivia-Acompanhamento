@@ -1,0 +1,4 @@
+# Nunca subir exportações com dados reais de pacientes (LGPD)
+*.xls
+*.xlsx
+*.csv

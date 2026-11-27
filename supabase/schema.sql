@@ -1,0 +1,94 @@
+-- =====================================================================
+-- Acompanhamento de Pacientes · Dra. Lívia
+-- Cole TUDO no Supabase > SQL Editor > New query > Run (uma vez só).
+-- =====================================================================
+
+-- PACIENTES (importadas do DS ou cadastradas à mão)
+create table if not exists public.pacientes (
+  id          uuid primary key default gen_random_uuid(),
+  nome        text not null,
+  cpf         text unique,                 -- só números, 11 dígitos
+  telefone    text,
+  email       text,
+  obs         text,
+  criado_em   timestamptz not null default now(),
+  criado_por  text default (auth.jwt() ->> 'email')
+);
+create index if not exists pacientes_nome_idx on public.pacientes (lower(nome));
+
+-- PACOTES DE LÂMINAS (cada compra é uma linha; 3 pacotes = 3 linhas)
+create table if not exists public.pacotes (
+  id           uuid primary key default gen_random_uuid(),
+  paciente_id  uuid not null references public.pacientes(id) on delete cascade,
+  data_compra  date not null default current_date,
+  qtd_laminas  int  not null check (qtd_laminas > 0),
+  descricao    text,
+  obs          text,
+  criado_em    timestamptz not null default now(),
+  criado_por   text default (auth.jwt() ->> 'email')
+);
+
+-- LÂMINAS (cada envio; desconta do pacote quando pacote_id estiver preenchido)
+create table if not exists public.laminas (
+  id           uuid primary key default gen_random_uuid(),
+  paciente_id  uuid not null references public.pacientes(id) on delete cascade,
+  pacote_id    uuid references public.pacotes(id) on delete set null,
+  enviada_em   date not null default current_date,
+  recebida_em  date,                       -- quando a paciente recebeu
+  rastreio     text,
+  obs          text,
+  criado_em    timestamptz not null default now(),
+  criado_por   text default (auth.jwt() ->> 'email')
+);
+
+-- TAREFAS: feedback 72h, dúvidas para a Dra., acompanhamento (agendar consulta)
+create table if not exists public.tarefas (
+  id             uuid primary key default gen_random_uuid(),
+  paciente_id    uuid not null references public.pacientes(id) on delete cascade,
+  tipo           text not null check (tipo in ('feedback','duvida','acompanhamento')),
+  descricao      text,
+  data_ref       timestamptz not null default now(),  -- consulta, pergunta ou recebimento da lâmina
+  prazo          timestamptz,
+  status         text not null default 'aberta'
+                 check (status in ('aberta','aguardando_dra','respondida','agendada','concluida')),
+  resposta       text,                       -- resposta da Dra. (dúvidas)
+  data_consulta  timestamptz,                -- acompanhamento agendado
+  lamina_id      uuid references public.laminas(id) on delete set null,
+  concluida_em   timestamptz,
+  criado_em      timestamptz not null default now(),
+  criado_por     text default (auth.jwt() ->> 'email'),
+  atualizado_em  timestamptz,
+  atualizado_por text
+);
+create index if not exists tarefas_aberto_idx on public.tarefas (tipo, status, prazo);
+
+-- Quem mexeu por último fica registrado automaticamente
+create or replace function public.marca_atualizacao() returns trigger
+language plpgsql as $$
+begin
+  new.atualizado_em  := now();
+  new.atualizado_por := auth.jwt() ->> 'email';
+  return new;
+end $$;
+drop trigger if exists tarefas_atualizacao on public.tarefas;
+create trigger tarefas_atualizacao before update on public.tarefas
+  for each row execute function public.marca_atualizacao();
+
+-- SEGURANÇA (LGPD): só quem tem login criado por você acessa os dados
+alter table public.pacientes enable row level security;
+alter table public.pacotes   enable row level security;
+alter table public.laminas   enable row level security;
+alter table public.tarefas   enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['pacientes','pacotes','laminas','tarefas'] loop
+    execute format('drop policy if exists equipe_%1$s on public.%1$s', t);
+    execute format(
+      'create policy equipe_%1$s on public.%1$s for all to authenticated using (true) with check (true)', t);
+  end loop;
+end $$;
+
+-- Ninguém sem login (anon) enxerga nada
+revoke all on public.pacientes, public.pacotes, public.laminas, public.tarefas from anon;
