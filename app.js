@@ -702,7 +702,8 @@
   // Uma fila só para todo mundo: o que precisa de ação, do mais urgente para o menos urgente
   function filaHoje() {
     const urg = t => atrasada(t) ? 0 : t.prazo && new Date(t.prazo) - Date.now() < D ? 1 : t.prazo ? 2 : 3;
-    return [...fb(), ...dvDra(), ...acAg(), ...acPagar()].sort((a, b) => urg(a) - urg(b) || porPrazo(a, b));
+    // cada um vê o que é seu: a Dra. os retornos e dúvidas; a equipe agendar e cobrar
+    return (ehDra() ? [...fb(), ...dvDra()] : [...acAg(), ...acPagar()]).sort((a, b) => urg(a) - urg(b) || porPrazo(a, b));
   }
   // O que fazer com cada item, em palavras simples
   function passo(t) {
@@ -750,7 +751,8 @@
     const rapido = `<div class="sec-t">Registrar</div><div class="rapido">${rp("feedback", "ret", "ret", "Pediu retorno")}${rp("duvida", "duv", "duv", "Tem dúvida")}${rp("pagou", "pag", "pag", "Pagou consulta")}${souDra() ? rp("chegou", "lam", "lam", "Lâmina chegou") : ""}</div>`;
 
     // 3) Categorias: só as que têm algo; o toque filtra a lista aqui mesmo
-    const cats = [["retornos", "ret", "ret", "Retornos", fb()], ["duvidas", "duv", "duv", "Dúvidas", dvDra()], ["agendar", "con", "cal", "Marcar consulta", acAg()], ["pagar", "pag", "pag", "Pagamentos", acPagar()], ["esperando", "lam", "hour", "Aguardando lâmina", esp]];
+    const cats = (ehDra() ? [["retornos", "ret", "ret", "Retornos", fb()], ["duvidas", "duv", "duv", "Dúvidas", dvDra()]]
+      : [["agendar", "con", "cal", "Marcar consulta", acAg()], ["pagar", "pag", "pag", "Pagamentos", acPagar()]]).concat([["esperando", "lam", "hour", "Aguardando lâmina", esp]]);
     if (!cats.some(c => c[0] === S.f.inbox && c[4].length)) S.f.inbox = "tudo";
     const comItens = cats.filter(c => c[4].length), semItens = cats.filter(c => !c[4].length);
     const cat = ([k, ty, icone, l, arr]) => { const n = arr.filter(atrasada).length;
