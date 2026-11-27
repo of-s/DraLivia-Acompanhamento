@@ -529,7 +529,9 @@
 
   Object.assign(S, { tab: "hoje", f: { inbox: "tudo", retornos: "pend", consultas: "", duvidas: "dra", pac: "todas" }, aberto: null, rascunho: {}, recentes: [], eu: "", entrar: true, pendRender: false });
   try { S.visao = localStorage.getItem("livia_visao") || ""; } catch (e) { S.visao = ""; }
-  const ehDra = () => S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
+  // Quem entrou define o que aparece: Dra. Lívia vê retornos, dúvidas e lâminas; a Equipe vê agendar e cobrar.
+  // (no site o perfil vem do login; na página do Claude dá para escolher em Mais)
+  const ehDra = () => MODO === "supabase" ? /l[ií]via/i.test(S.eu || "") : S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
   // quem pode informar que a lâmina chegou: no site, só quem entrou como Dra. Lívia (o banco também confere)
   const souDra = () => true; // a Dra. e a equipe podem informar (deixado como função caso a regra mude)
   const usarRecente = pid => { S.recentes = [pid, ...S.recentes.filter(x => x !== pid)].slice(0, 5); };
@@ -1156,7 +1158,7 @@
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
     abrirModal(`<div class="sh-b"><div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
-      ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
+      ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
         `<div class="row"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("upload")}</span></div><div class="mid"><span class="nm">No iPhone (Safari)</span><div class="st"><span>toque em Compartilhar ⬆️ → "Adicionar à Tela de Início"</span></div></div></div>
