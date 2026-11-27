@@ -721,3 +721,5 @@ button.row.espera .st { display: flex; }
   .row .acao .ic { display: none; }
   .row .txt { grid-column: 2 / -1; }
 }
+/* Início sem coluna lateral */
+.hoje.solo { grid-template-columns: minmax(0, 1fr); max-width: 920px; }

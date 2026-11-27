@@ -502,7 +502,8 @@
   const pendente = t => !!t.pagamento && t.pagamento !== "pago";
   // quando a equipe informou que agendou (o horário fica no sistema de agendamento do consultório)
   const agendadaEm = t => t.agendada_em || t.data_consulta || (t.status === "agendada" ? t.atualizado_em : null);
-  const etapa = t => t.status === "concluida" ? "feita" : t.status === "agendada" ? "agendada" : pendente(t) ? "pagar" : !laminaEm(t) ? "aguardando" : "agendar";
+  // agendada = fim do acompanhamento aqui (registros antigos com status "agendada" contam como encerrados)
+  const etapa = t => t.status === "concluida" || t.status === "agendada" ? "feita" : pendente(t) ? "pagar" : !laminaEm(t) ? "aguardando" : "agendar";
   const naEtapa = e => abertas("acompanhamento").filter(t => etapa(t) === e);
   const acAg = () => naEtapa("agendar"), acMarc = () => naEtapa("agendada"), acPagar = () => naEtapa("pagar"), acEspera = () => naEtapa("aguardando");
   // quando a lâmina foi informada no app (hora exata) e por quem
@@ -654,11 +655,9 @@
         st = `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
         // o horário fica no sistema de agendamento do consultório; aqui só se informa que foi agendada
         acts = wa(msg("consulta", p)) + acao("Agendada", "agendada", "check", true);
-      } else if (et === "agendada") {
-        st = `<span class="k">Agendada</span><span>informado ${quandoCurto(agendadaEm(t))}</span><button class="lnk" data-action="desagendar" data-id="${t.id}">desfazer</button>`;
-        acts = acao("Consulta feita", "concluir", "check", true);
       } else {
-        st = `<span class="k">Consulta realizada</span><span>${fmtData(t.concluida_em)}</span>`;
+        // agendada: o acompanhamento segue no sistema de agendamento; "reabrir" volta para Agendar
+        st = `<span class="k">Agendada</span><span>${quandoCurto(agendadaEm(t) || t.concluida_em)}</span>`;
         acts = acao("Reabrir", "reabrir", "reabrir");
       }
     }
@@ -715,10 +714,8 @@
         sq("duv", "duv", dvDra().length, "Dúvidas", "para responder", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
         sq("lam", "hour", acEspera().length, "Consultas pagas", "aguardando lâmina", vai("consultas", "consultas", "aguardando")) +
         sq("con", "cal", acAg().length, "Consultas a marcar", "lâmina já chegou", vai("consultas", "consultas", "agendar"), nLate(acAg())) +
-        sq("con", "cal", acMarc().length, "Agendadas", "aguardando consulta", vai("consultas", "consultas", "agendada")) +
-        (souDra()
-          ? `<button class="sq sq-acao" data-action="novo" data-tipo="chegou"><span class="sq-top"><span class="bol">${ic("lam")}</span></span><b>＋</b><span class="l">Lâmina chegou</span><span class="s">registrar agora</span></button>`
-          : sq("con", "cal", acMarc().length, "Agendadas", "aguardando consulta", vai("consultas", "consultas", "agendada")))
+        sq("pag", "pag", acPagar().length, "Pagamentos", "lâmina chegou sem pagamento", vai("consultas", "consultas", "pagar")) +
+        `<button class="sq sq-acao" data-action="novo" data-tipo="chegou"><span class="sq-top"><span class="bol">${ic("lam")}</span></span><b>＋</b><span class="l">Lâmina chegou</span><span class="s">registrar agora</span></button>`
       : sq("con", "cal", acAg().length, "Agendar consultas", acAg().filter(recente).length ? `${acAg().filter(recente).length} ${plural(acAg().filter(recente).length, "lâmina nova", "lâminas novas")}` : "lâmina já chegou", vai("consultas", "consultas", "agendar"), nLate(acAg())) +
         sq("pag", "pag", acPagar().length, "Pagamentos", "pendentes", vai("consultas", "consultas", "pagar")) +
         sq("duv", "duv", dvDra().length, "Dúvidas", "com a Dra.", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
@@ -730,15 +727,8 @@
     if (!ops.some(o => o[0] === S.f.inbox)) S.f.inbox = "tudo";
     const lista = S.f.inbox === "tudo" ? (dra ? [...fazer, ...cx.laminas] : todos) : cx[S.f.inbox] || [];
     const caixaHtml = chips("inbox", ops) + porUrgencia(lista, `<div class="group">${vazio("Tudo em dia ✨", `<span>Nada pendente aqui. Bom trabalho!</span>`)}</div>`);
-    // coluna lateral
-    const prox = acMarc().sort((a, b) => new Date(agendadaEm(a)) - new Date(agendadaEm(b))).slice(0, 6);
-    const consultasCard = `<div class="card"><h3>${ic("cal", "sm")}Agendadas · aguardando consulta<span class="sp"></span><button class="btn ghost sm" data-action="tile" data-tab="consultas" data-k="consultas" data-v="agendada">Ver</button></h3>
-      ${prox.length ? prox.map(t => { const p = pac(t.paciente_id); return `<div class="mini">${av(p.nome, "s")}<div class="t"><b>${esc(p.nome)}</b><span>agendada ${quandoCurto(agendadaEm(t))}</span></div></div>`; }).join("") : `<p class="muted" style="margin:0;font-size:13.5px">Ninguém aguardando consulta.</p>`}</div>`;
-    const resumo = `<div class="stats">
-      <button class="stat" data-action="nav" data-tab="retornos" style="text-align:left;cursor:pointer"><b class="num">${fb().length}</b><span>${dra ? "retornos" : "retornos com a Dra."}</span></button>
-      <button class="stat" data-action="nav" data-tab="consultas" style="text-align:left;cursor:pointer"><b class="num">${acEspera().length}</b><span>aguardando lâmina</span></button>
-      <button class="stat" data-action="nav" data-tab="pacotes" style="text-align:left;cursor:pointer"><b class="num">${comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0)}</b><span>lâminas em pacotes</span></button></div>`;
-    return `<div class="hoje"><div>${hero}${atalhos}${caixaHtml}</div><div class="lado">${consultasCard}</div></div>`;
+    // depois de agendada, a consulta segue no sistema de agendamento: aqui não há cartão de "aguardando consulta"
+    return `<div class="hoje solo"><div>${hero}${atalhos}${caixaHtml}</div></div>`;
   }
 
   /* ---------- Retornos ---------- */
@@ -753,17 +743,18 @@
 
   /* ---------- Consultas ---------- */
   function vConsultas() {
-    const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: acMarc().sort((a, b) => new Date(agendadaEm(a)) - new Date(agendadaEm(b))),
-      feita: S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 40) };
-    if (!S.f.consultas) S.f.consultas = E.agendar.length ? "agendar" : E.pagar.length ? "pagar" : E.aguardando.length ? "aguardando" : "agendada";
+    // "Agendadas" é só histórico: depois de agendada, o acompanhamento segue no sistema de agendamento
+    const agendadas = S.tarefas.filter(t => t.tipo === "acompanhamento" && (t.status === "concluida" || t.status === "agendada")).sort((a, b) => new Date(agendadaEm(b) || b.concluida_em) - new Date(agendadaEm(a) || a.concluida_em)).slice(0, 40);
+    const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: agendadas };
+    if (!E[S.f.consultas]) S.f.consultas = E.agendar.length ? "agendar" : E.pagar.length ? "pagar" : "aguardando";
     const k = S.f.consultas;
-    const TXT = { agendar: "A lâmina chegou e o pagamento está ok. Agende no sistema de agendamento e toque em Agendada.", pagar: "A lâmina chegou, mas falta pagamento. Envie a mensagem e marque Pix ou Cartão quando ela pagar.",
-      aguardando: souDra() ? "Pagaram a consulta e estão esperando a lâmina. Quando chegar, toque em Chegou." : "Pagaram a consulta e estão esperando a lâmina. Quando chegar, a Dra. registra e a paciente vai para Agendar.", agendada: "Já agendadas, aguardando a consulta. Depois da consulta, toque em Consulta feita.", feita: "Últimas consultas realizadas." };
-    const VZ = { agendar: "Nada para agendar", pagar: "Nenhum pagamento pendente", aguardando: "Ninguém aguardando lâmina", agendada: "Ninguém aguardando consulta", feita: "Nenhuma consulta realizada ainda" };
+    const TXT = { agendar: "A lâmina chegou e o pagamento está ok. Agende no sistema de agendamento e toque em Agendada.", pagar: "A lâmina chegou, mas falta pagamento. Quando ela pagar, toque em Pagou.",
+      aguardando: "Pagaram a consulta e estão esperando a lâmina. Quando chegar, toque em Chegou.", agendada: "Últimas consultas agendadas. Daqui em diante o acompanhamento é no sistema de agendamento." };
+    const VZ = { agendar: "Nada para agendar", pagar: "Nenhum pagamento pendente", aguardando: "Ninguém aguardando lâmina", agendada: "Nenhuma consulta agendada ainda" };
     return `<div class="narrow"><div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="pagou">${ic("pag", "sm")}Pagou consulta</button>${souDra() ? `<button class="btn" data-action="novo" data-tipo="chegou">${ic("lam", "sm")}Lâmina chegou</button>` : ""}</div>
-      ${chips("consultas", [["agendar", "Agendar", E.agendar.length], ["pagar", "Pagamento", E.pagar.length], ["aguardando", "Aguardando lâmina", E.aguardando.length], ["agendada", "Agendadas", E.agendada.length], ["feita", "Feitas", null]])}
+      ${chips("consultas", [["agendar", "Agendar", E.agendar.length], ["pagar", "Pagamento", E.pagar.length], ["aguardando", "Aguardando lâmina", E.aguardando.length], ["agendada", "Agendadas", null]])}
       <p class="expl">${TXT[k]}</p>
-      ${E[k].length ? (k === "agendar" ? porUrgencia(E[k], "", t => linha(t, { limpo: true })) : grupo(E[k], t => linha(t, { limpo: true }))) : `<div class="group">${vazio(VZ[k], "", "cal", k !== "feita")}</div>`}</div>`;
+      ${E[k].length ? (k === "agendar" ? porUrgencia(E[k], "", t => linha(t, { limpo: true })) : grupo(E[k], t => linha(t, { limpo: true }))) : `<div class="group">${vazio(VZ[k], "", "cal", k !== "agendada")}</div>`}</div>`;
   }
 
   /* ---------- Dúvidas ---------- */
@@ -1001,9 +992,7 @@
         if (t.pago_em) add(t.pago_em, "pag", "pag", "Pagou a consulta", formaTag(t.forma_pagamento) + desc, lixo(t));
         if (laminaEm(t)) add(t.lamina_info_em || laminaEm(t), "lam", "lam", t.lamina_info_por === "dra" ? "Dra. informou: lâmina chegou" : "Lâmina chegou",
           `<span>chegou em ${fmtData(laminaEm(t))}</span>` + (t.pago_em && e !== "pagar" ? `<span class="tag ty ty-con">ligada à consulta paga em ${fmtData(t.pago_em)}</span>` : "") + (t.pacote_id ? `<span class="tag ty ty-pac">do pacote</span>` : "") + (e === "pagar" ? `<span class="tag soon">${PAG[t.pagamento]}</span>` : ""), t.pago_em ? "" : lixo(t));
-        if (agendadaEm(t)) add(agendadaEm(t), "con", "cal", "Consulta agendada", "",
-          e === "agendada" ? `<button class="acao cheia ty-con" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>` : "");
-        if (e === "feita") add(t.concluida_em, "con", "check", "Consulta realizada", "", `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`);
+        if (e === "feita") add(agendadaEm(t) || t.concluida_em, "con", "cal", "Consulta agendada", "", `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`);
       }
     });
     ev.sort((a, b) => b.q - a.q);
@@ -1141,7 +1130,8 @@
       case "inline": if (modalAberto()) fecharModal(); S.aberto = { id, foco: true }; render(true); break;
       case "fecharInline": S.aberto = null; render(true); break;
       case "concluir": concluir(id, el); break;
-      case "agendada": marcar(id, el, { status: "agendada", agendada_em: nowISO() }, `Consulta de ${primeiroNome(pac(t.paciente_id).nome)} agendada ✓`); break;
+      // agendar encerra o acompanhamento aqui (o resto é no sistema de agendamento)
+      case "agendada": marcar(id, el, { status: "concluida", agendada_em: nowISO(), concluida_em: nowISO() }, `Consulta de ${primeiroNome(pac(t.paciente_id).nome)} agendada ✓`); break;
       case "desagendar": await acao(() => DB.alterar("tarefas", id, { status: "aberta", agendada_em: null, data_consulta: null }), "Voltou para Agendar"); break;
       case "excluirImp": {
         const imp = S.importacoes.find(x => x.id === id), n = S.pacientes.filter(p => p.importacao_id === id).length;
@@ -1150,7 +1140,8 @@
         break;
       }
       case "reabrir": await acao(async () => {
-        const st = t.tipo === "duvida" ? "aguardando_dra" : (t.tipo === "acompanhamento" && agendadaEm(t) ? "agendada" : "aberta");
+        const st = t.tipo === "duvida" ? "aguardando_dra" : "aberta";
+        if (t.tipo === "acompanhamento") { await DB.alterar("tarefas", id, { agendada_em: null, data_consulta: null }); }
         await DB.alterar("tarefas", id, { status: st, concluida_em: null }); if (fichaId) modalFicha(fichaId);
       }, "Reaberto"); break;
       case "pago": marcar(id, el, { pagamento: "pago", pago_em: nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }, `Pagamento de ${primeiroNome(pac(t.paciente_id).nome)} confirmado ✓ · já pode agendar`); break;
