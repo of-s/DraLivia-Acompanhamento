@@ -46,8 +46,6 @@
   }
   const atrasada = t => t.prazo && new Date(t.prazo) < Date.now();
 
-  let toastT;
-  function toast(msg) { const el = $("#toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2600); }
 
   /* ================= camada de dados ================= */
   let DB;
@@ -234,173 +232,6 @@
     catch (e) { console.error(e); toast("⚠️ " + e.message); }
   }
 
-  /* ================= renderização ================= */
-  function render() {
-    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === S.tab));
-    const v = $("#view");
-    const f = { hoje: vHoje, feedback: vFeedback, duvidas: vDuvidas, acomp: vAcomp, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar }[S.tab];
-    v.innerHTML = f();
-    if (S.tab === "pacientes") { const i = $("#busca"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
-  }
-
-  const head = (titulo, sub, botoes = "") => `<div class="head"><div><h2>${titulo}</h2>${sub ? `<p>${sub}</p>` : ""}</div><div class="toolbar">${botoes}</div></div>`;
-
-  function itemTarefa(t, extraActs = "") {
-    const p = pac(t.paciente_id);
-    const wa = waLink(p.telefone);
-    const rotulo = { feedback: "💬 Feedback", duvida: "❓ Dúvida", acompanhamento: "📅 Acompanhamento" }[t.tipo];
-    const st = {
-      aguardando_dra: `<span class="badge marca">aguardando Dra.</span>`,
-      respondida: `<span class="badge ok">Dra. respondeu · repassar</span>`,
-      agendada: `<span class="badge ok">consulta ${fmtDH(t.data_consulta)}</span>`,
-      concluida: `<span class="badge ok">concluída ${fmtData(t.concluida_em)}</span>`
-    }[t.status] || "";
-    const refTxt = t.tipo === "acompanhamento" ? "lâmina recebida " + fmtData(t.data_ref) : (t.tipo === "duvida" ? "perguntou " : "atendida ") + fmtDH(t.data_ref);
-    return `<li class="item ${t.status !== "concluida" && t.status !== "agendada" && atrasada(t) ? "late" : ""}">
-      <div>
-        <div class="who" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</div>
-        <div class="meta"><span>${rotulo}</span><span>${refTxt}</span>${t.status !== "concluida" && t.status !== "agendada" ? prazoBadge(t) : ""}${st}</div>
-      </div>
-      <div class="acts">${wa ? `<a class="btn sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}${extraActs}</div>
-      ${t.descricao ? `<div class="desc">${esc(t.descricao)}</div>` : ""}
-      ${t.resposta ? `<div class="resp"><b>Resposta da Dra.:</b> ${esc(t.resposta)}</div>` : ""}
-    </li>`;
-  }
-  const lista = (arr, fnActs, vazio) => arr.length ? `<ul class="list">${arr.map(t => itemTarefa(t, fnActs(t))).join("")}</ul>` : `<p class="empty">${vazio}</p>`;
-  const reabrir = t => `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">Reabrir</button>`;
-  const concluidasDe = tipo => S.tarefas.filter(t => t.tipo === tipo && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 30);
-  const blocoConcluidas = (tipo) => `<section class="block"><h3>Concluídas <button class="btn sm ghost" data-action="toggleConcl">${S.verConcluidas ? "ocultar" : "mostrar últimas 30"}</button></h3>
-    ${S.verConcluidas ? lista(concluidasDe(tipo), reabrir, "Nada concluído ainda.") : ""}</section>`;
-
-  function acoesTarefa(t) {
-    if (t.tipo === "feedback") return `<button class="btn sm ok" data-action="concluir" data-id="${t.id}">✓ Feedback dado</button>`;
-    if (t.tipo === "duvida") return t.status === "aguardando_dra"
-      ? `<button class="btn sm primary" data-action="responder" data-id="${t.id}">Responder (Dra.)</button>`
-      : `<button class="btn sm ok" data-action="concluir" data-id="${t.id}">✓ Repassado à paciente</button>`;
-    if (t.tipo === "acompanhamento") return t.status === "agendada"
-      ? `<button class="btn sm" data-action="agendar" data-id="${t.id}">Remarcar</button><button class="btn sm ok" data-action="concluir" data-id="${t.id}">✓ Consulta realizada</button>`
-      : `<button class="btn sm primary" data-action="agendar" data-id="${t.id}">Agendar consulta</button>`;
-    return "";
-  }
-
-  function vHoje() {
-    const fb = abertas("feedback"), dv = abertas("duvida"), ac = abertas("acompanhamento");
-    const dvDra = dv.filter(t => t.status === "aguardando_dra"), dvRep = dv.filter(t => t.status === "respondida");
-    const acAg = ac.filter(t => t.status !== "agendada");
-    const comSaldo = S.pacientes.filter(p => saldoPaciente(p.id) > 0);
-    const totalSaldo = comSaldo.reduce((s, p) => s + saldoPaciente(p.id), 0);
-    const pend = [...fb, ...dvDra, ...dvRep, ...acAg];
-    const late = pend.filter(atrasada).sort(porPrazo);
-    const prox = pend.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).sort(porPrazo);
-    const semRec = S.laminas.filter(l => !l.recebida_em);
-    const hojeStr = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-    const kpi = (tab, n, l, s, cls = "") => `<div class="kpi" data-action="tab" data-tab="${tab}"><div class="n">${n}</div><div class="l">${l}</div><div class="s ${cls}">${s}</div></div>`;
-    const hr = new Date().getHours();
-    return head(`${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}, equipe ✨`, hojeStr.charAt(0).toUpperCase() + hojeStr.slice(1), `<button class="btn primary" data-action="novo" data-tipo="menu">+ Lançar</button>`) +
-      `<div class="kpis">
-        ${kpi("feedback", fb.length, "Feedbacks pendentes", fb.filter(atrasada).length ? fb.filter(atrasada).length + " atrasado(s)" : "nenhum atrasado", fb.filter(atrasada).length ? "atraso" : "muted")}
-        ${kpi("duvidas", dvDra.length, "Dúvidas aguardando a Dra.", dvRep.length ? dvRep.length + " respondida(s) para repassar" : "nada para repassar", "muted")}
-        ${kpi("acomp", acAg.length, "Consultas a agendar", acAg.filter(atrasada).length ? acAg.filter(atrasada).length + " fora do prazo" : "dentro do prazo", acAg.filter(atrasada).length ? "atraso" : "muted")}
-        ${kpi("pacotes", totalSaldo, "Lâminas a enviar (pacotes)", comSaldo.length + " paciente(s) com saldo", "muted")}
-      </div>
-      <section class="block"><h3>🔴 Atrasados <span class="muted small">${late.length}</span></h3>${lista(late, acoesTarefa, "Nada atrasado. 🎉")}</section>
-      <section class="block"><h3>🟡 Vencem nas próximas 24h <span class="muted small">${prox.length}</span></h3>${lista(prox, acoesTarefa, "Nada vencendo nas próximas 24h.")}</section>
-      ${semRec.length ? `<section class="block"><h3>📦 Lâminas enviadas, aguardando recebimento <span class="muted small">${semRec.length}</span></h3>${tabelaLaminas(semRec)}</section>` : ""}`;
-  }
-
-  function vFeedback() {
-    const fb = abertas("feedback").sort(porPrazo);
-    return head("💬 Feedback 72h", `Prazo de ${CFG.prazoFeedbackHoras}h a partir do atendimento. Atrasados primeiro.`, `<button class="btn primary" data-action="novo" data-tipo="feedback">+ Novo feedback</button>`) +
-      `<section class="block"><h3>Pendentes <span class="muted small">${fb.length}</span></h3>${lista(fb, acoesTarefa, "Nenhum feedback pendente.")}</section>` + blocoConcluidas("feedback");
-  }
-
-  function vDuvidas() {
-    const dv = abertas("duvida");
-    const a = dv.filter(t => t.status === "aguardando_dra").sort(porPrazo), r = dv.filter(t => t.status === "respondida").sort(porPrazo);
-    return head("❓ Dúvidas para a Dra.", "A equipe lança a dúvida, a Dra. responde aqui, a equipe repassa à paciente.", `<button class="btn primary" data-action="novo" data-tipo="duvida">+ Nova dúvida</button>`) +
-      `<section class="block"><h3>Aguardando a Dra. <span class="muted small">${a.length}</span></h3>${lista(a, acoesTarefa, "Nenhuma dúvida esperando a Dra.")}</section>
-       <section class="block"><h3>Respondidas, repassar à paciente <span class="muted small">${r.length}</span></h3>${lista(r, acoesTarefa, "Nada para repassar.")}</section>` + blocoConcluidas("duvida");
-  }
-
-  function vAcomp() {
-    const ac = abertas("acompanhamento");
-    const a = ac.filter(t => t.status !== "agendada").sort(porPrazo), g = ac.filter(t => t.status === "agendada").sort((x, y) => new Date(x.data_consulta) - new Date(y.data_consulta));
-    return head("📅 Acompanhamento", `Pacientes que receberam a lâmina e precisam agendar consulta (prazo ${CFG.prazoAgendarDias} dias).`, `<button class="btn primary" data-action="novo" data-tipo="acompanhamento">+ Novo acompanhamento</button>`) +
-      `<section class="block"><h3>A agendar <span class="muted small">${a.length}</span></h3>${lista(a, acoesTarefa, "Ninguém esperando agendamento.")}</section>
-       <section class="block"><h3>Agendadas <span class="muted small">${g.length}</span></h3>${lista(g, acoesTarefa, "Nenhuma consulta agendada.")}</section>` + blocoConcluidas("acompanhamento");
-  }
-
-  function tabelaLaminas(arr) {
-    return `<div class="tbl-wrap"><table><thead><tr><th>Paciente</th><th>Enviada</th><th class="hide-sm">Rastreio</th><th>Pacote</th><th></th></tr></thead><tbody>
-      ${arr.sort((a, b) => (a.enviada_em || "").localeCompare(b.enviada_em || "")).map(l => `<tr>
-        <td><span class="who" data-action="ficha" data-id="${l.paciente_id}" style="cursor:pointer">${esc(pac(l.paciente_id).nome)}</span></td>
-        <td>${fmtData(l.enviada_em)}</td><td class="hide-sm">${esc(l.rastreio || "")}</td>
-        <td>${l.pacote_id ? esc((S.pacotes.find(k => k.id === l.pacote_id) || {}).descricao || "pacote") : "avulsa"}</td>
-        <td class="num">${l.recebida_em ? `<span class="badge ok">recebida ${fmtData(l.recebida_em)}</span>` : `<button class="btn sm primary" data-action="receber" data-id="${l.id}">Recebida</button>`}</td>
-      </tr>`).join("")}</tbody></table></div>`;
-  }
-
-  function vPacotes() {
-    const ids = [...new Set(S.pacotes.map(k => k.paciente_id))];
-    const linhas = ids.map(id => {
-      const ks = pacotesDe(id), comp = ks.reduce((s, k) => s + k.qtd_laminas, 0), env = ks.reduce((s, k) => s + enviadas(k.id), 0);
-      return { id, nome: pac(id).nome, n: ks.length, comp, env, saldo: comp - env, ult: ks.at(-1)?.data_compra };
-    }).sort((a, b) => (b.saldo > 0) - (a.saldo > 0) || norm(a.nome).localeCompare(norm(b.nome)));
-    const semRec = S.laminas.filter(l => !l.recebida_em);
-    return head("🔬 Pacotes de lâminas", "Cada compra é um pacote. O saldo desconta a cada envio de lâmina.",
-      `<button class="btn" data-action="novo" data-tipo="lamina">+ Envio de lâmina</button><button class="btn primary" data-action="novo" data-tipo="pacote">+ Novo pacote</button>`) +
-      `<section class="block"><h3>Saldo por paciente</h3>${linhas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Paciente</th><th class="num">Pacotes</th><th class="num">Lâminas</th><th class="num">Enviadas</th><th class="num">Saldo</th><th class="hide-sm">Última compra</th></tr></thead><tbody>
-        ${linhas.map(r => `<tr class="click" data-action="ficha" data-id="${r.id}"><td>${esc(r.nome)}</td><td class="num">${r.n}</td><td class="num">${r.comp}</td><td class="num">${r.env}</td>
-          <td class="num">${r.saldo > 0 ? `<span class="badge marca">${r.saldo} a enviar</span>` : `<span class="badge ok">usado</span>`}</td><td class="hide-sm">${fmtData(r.ult)}</td></tr>`).join("")}
-      </tbody></table></div>` : `<p class="empty">Nenhum pacote lançado ainda.</p>`}</section>
-      <section class="block"><h3>📦 Aguardando recebimento <span class="muted small">${semRec.length}</span></h3>${semRec.length ? tabelaLaminas(semRec) : `<p class="empty">Nenhuma lâmina em trânsito.</p>`}</section>`;
-  }
-
-  function filtrarPacientes(q, lim = 200) {
-    const n = norm(q), d = so(q);
-    if (!n) return S.pacientes.slice(0, lim);
-    return S.pacientes.filter(p => norm(p.nome).includes(n) || (d.length >= 3 && so(p.cpf).includes(d)) || (d.length >= 4 && so(p.telefone).includes(d))).slice(0, lim);
-  }
-
-  function vPacientes() {
-    const arr = filtrarPacientes(S.busca);
-    return head("👤 Pacientes", `${S.pacientes.length} cadastrada(s). Busque por nome, CPF ou telefone.`, `<button class="btn primary" data-action="novo" data-tipo="paciente">+ Nova paciente</button>`) +
-      `<div class="toolbar"><input type="search" id="busca" placeholder="Buscar paciente..." value="${esc(S.busca)}" /></div>
-      ${arr.length ? `<div class="tbl-wrap"><table><thead><tr><th>Nome</th><th>CPF</th><th class="hide-sm">Telefone</th><th class="num">Pendências</th></tr></thead><tbody>
-      ${arr.map(p => { const pend = S.tarefas.filter(t => t.paciente_id === p.id && t.status !== "concluida").length, sl = saldoPaciente(p.id);
-        return `<tr class="click" data-action="ficha" data-id="${p.id}"><td>${esc(p.nome)}</td><td>${fmtCPF(p.cpf)}</td><td class="hide-sm">${fmtTel(p.telefone)}</td>
-        <td class="num">${pend ? `<span class="badge alerta">${pend}</span>` : ""} ${sl ? `<span class="badge marca">${sl} lâm.</span>` : ""}</td></tr>`; }).join("")}
-      </tbody></table></div>${arr.length === 200 ? `<p class="muted small">Mostrando as primeiras 200. Refine a busca.</p>` : ""}` : `<p class="empty">Nenhuma paciente encontrada.</p>`}`;
-  }
-
-  /* ================= importação (CSV / Excel do DS) ================= */
-  function vImportar() {
-    const I = S.imp;
-    let h = head("⬆️ Importar do sistema DS", "Exporte a lista de pacientes do DS em Excel ou CSV e envie aqui. Só nome, CPF e (se tiver) telefone e e-mail entram.") +
-      `<div class="drop"><div>📄 Arquivo .csv, .xlsx ou .xls</div><input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls" /><p class="muted small">Pacientes que já existem (mesmo CPF) são atualizadas, sem duplicar.</p></div>`;
-    if (!I) return h;
-    const opt = sel => `<option value="-1">(não importar)</option>` + I.headers.map((c, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${esc(c || "coluna " + (i + 1))}</option>`).join("");
-    const r = analisarImport();
-    h += `<section class="block"><h3>1. Confira as colunas <span class="muted small">${esc(I.arquivo)} · ${I.rows.length} linha(s)</span></h3>
-      <div class="map">
-        <label>Nome completo<select data-map="nome">${opt(I.map.nome)}</select></label>
-        <label>CPF<select data-map="cpf">${opt(I.map.cpf)}</select></label>
-        <label>Celular / WhatsApp<select data-map="telefone">${opt(I.map.telefone)}</select></label>
-        <label>Telefone (se não tiver celular)<select data-map="telefone2">${opt(I.map.telefone2)}</select></label>
-        <label>E-mail<select data-map="email">${opt(I.map.email)}</select></label>
-      </div></section>
-      <section class="block"><h3>2. Resultado</h3>
-      <div class="stats"><span class="badge ok">${r.novas.length} nova(s)</span><span class="badge marca">${r.atualizar.length} já cadastrada(s), atualizar</span>
-        ${r.semCpf ? `<span class="badge">${r.semCpf} sem CPF (entram, reconhecidas por nome + celular)</span>` : ""}
-        ${r.cpfInv.length ? `<span class="badge alerta">${r.cpfInv.length} com CPF de dígito inválido (entram, confira)</span>` : ""}
-        ${r.dup ? `<span class="badge">${r.dup} repetida(s) no arquivo (juntadas)</span>` : ""}</div>
-      <div class="tbl-wrap"><table><thead><tr><th>Nome</th><th>CPF</th><th class="hide-sm">Telefone</th><th>Situação</th></tr></thead><tbody>
-        ${r.preview.map(x => `<tr><td>${esc(x.nome)}</td><td>${fmtCPF(x.cpf)}</td><td class="hide-sm">${fmtTel(x.telefone)}</td><td>${x.sit}</td></tr>`).join("")}
-      </tbody></table></div>${r.total > r.preview.length ? `<p class="muted small">Prévia das primeiras ${r.preview.length} de ${r.total}.</p>` : ""}
-      <div class="form-acts"><button class="btn" data-action="impCancelar">Cancelar</button>
-      <button class="btn primary" data-action="impConfirmar" ${r.novas.length + r.atualizar.length ? "" : "disabled"}>Importar ${r.novas.length + r.atualizar.length} paciente(s)</button></div></section>`;
-    return h;
-  }
 
   // Chave de reconhecimento: CPF quando houver; sem CPF, nome + celular.
   const fimTel = t => so(t).slice(-8);
@@ -493,93 +324,6 @@
     }, `✓ ${r.novas.length} nova(s) e ${r.atualizar.length} atualizada(s)`);
   }
 
-  /* ================= modais e formulários ================= */
-  function abrirModal(html, wide) { const c = $("#modalCard"); c.className = "modal-card" + (wide ? " wide" : ""); c.innerHTML = html; $("#modal").classList.remove("hidden"); const f = c.querySelector("input:not([type=hidden]):not([type=checkbox]),textarea,select"); if (f && !wide) f.focus(); }
-  function fecharModal() { $("#modal").classList.add("hidden"); $("#modalCard").innerHTML = ""; }
-
-  const picker = (pid) => {
-    const p = pid ? pac(pid) : null;
-    return `<div class="picker"><label>Paciente<input type="text" class="pick-q" placeholder="Digite nome ou CPF" value="${p ? esc(p.nome) : ""}" autocomplete="off" ${p ? "readonly" : ""}/></label>
-      <input type="hidden" name="paciente_id" value="${pid || ""}" /><div class="opts hidden"></div>
-      <div class="sel">${p ? "CPF " + fmtCPF(p.cpf) : ""}</div></div>`;
-  };
-  const form = (titulo, tipo, corpo, extra = "") => `<h2>${titulo}</h2><form class="form" data-form="${tipo}" ${extra}>${corpo}
-    <div class="form-acts"><button type="button" class="btn" data-action="fechar">Cancelar</button><button class="btn primary" type="submit">Salvar</button></div></form>`;
-
-  function modalNovo(tipo, pid, extraId) {
-    const agora = toLocalInput(new Date()), hoje = toDateInput(new Date());
-    if (tipo === "menu") return abrirModal(`<h2>O que vamos lançar?</h2><div class="quick">
-      <button class="btn" data-action="novo" data-tipo="feedback">💬 Feedback 72h</button>
-      <button class="btn" data-action="novo" data-tipo="duvida">❓ Dúvida para a Dra.</button>
-      <button class="btn" data-action="novo" data-tipo="acompanhamento">📅 Acompanhamento</button>
-      <button class="btn" data-action="novo" data-tipo="pacote">🔬 Pacote de lâminas</button>
-      <button class="btn" data-action="novo" data-tipo="lamina">📦 Envio de lâmina</button>
-      <button class="btn" data-action="novo" data-tipo="paciente">👤 Nova paciente</button></div>
-      <div class="form-acts"><button class="btn" data-action="fechar">Fechar</button></div>`);
-    const M = {
-      feedback: () => form("💬 Novo feedback (72h)", "feedback", `${picker(pid)}
-        <label>Data e hora do atendimento<input type="datetime-local" name="data_ref" value="${agora}" required /></label>
-        <p class="hint">O prazo de ${CFG.prazoFeedbackHoras}h é calculado a partir daqui.</p>
-        <label>O que foi feito<input name="descricao" placeholder="Ex.: consulta online, retorno, resultado de exame" /></label>`),
-      duvida: () => form("❓ Dúvida para a Dra.", "duvida", `${picker(pid)}
-        <label>Dúvida da paciente<textarea name="descricao" required placeholder="Escreva a dúvida como a paciente perguntou"></textarea></label>
-        <label>Quando perguntou<input type="datetime-local" name="data_ref" value="${agora}" required /></label>`),
-      acompanhamento: () => form("📅 Novo acompanhamento", "acompanhamento", `${picker(pid)}
-        <label>Lâmina recebida em<input type="date" name="data_ref" value="${hoje}" required /></label>
-        <p class="hint">Prazo para agendar: ${CFG.prazoAgendarDias} dias depois do recebimento.</p>
-        <label>Observação<input name="descricao" value="Agendar consulta após recebimento da lâmina" /></label>`),
-      pacote: () => form("🔬 Novo pacote de lâminas", "pacote", `${picker(pid)}
-        <div class="row2"><label>Quantos pacotes comprou<input type="number" name="n" min="1" value="1" required /></label>
-        <label>Lâminas em cada pacote<input type="number" name="qtd_laminas" min="1" value="${CFG.laminasPorPacote}" required /></label></div>
-        <label>Data da compra<input type="date" name="data_compra" value="${hoje}" required /></label>
-        <label>Observação<input name="obs" placeholder="Ex.: pago via Pix, NF emitida" /></label>`),
-      lamina: () => form("📦 Envio de lâmina", "lamina", `${picker(pid)}
-        <label>Descontar de<select name="pacote_id">${opcoesPacote(pid)}</select></label>
-        <div class="row2"><label>Enviada em<input type="date" name="enviada_em" value="${hoje}" required /></label>
-        <label>Código de rastreio<input name="rastreio" placeholder="Opcional" /></label></div>
-        <label>Observação<input name="obs" /></label>`),
-      paciente: () => formPaciente()
-    };
-    abrirModal(M[tipo]());
-  }
-
-  function opcoesPacote(pid) {
-    if (!pid) return `<option value="">Escolha a paciente primeiro</option>`;
-    const ks = pacotesDe(pid).filter(k => saldoPacote(k) > 0);
-    return ks.map((k, i) => `<option value="${k.id}" ${i === 0 ? "selected" : ""}>${esc(k.descricao || "Pacote")} · compra ${fmtData(k.data_compra)} · saldo ${saldoPacote(k)}</option>`).join("") + `<option value="">Avulsa (sem pacote)</option>`;
-  }
-
-  function formPaciente(p = {}) {
-    return form(p.id ? "Editar paciente" : "👤 Nova paciente", "paciente", `<input type="hidden" name="id" value="${p.id || ""}" />
-      <label>Nome completo<input name="nome" required value="${esc(p.nome || "")}" /></label>
-      <div class="row2"><label>CPF<input name="cpf" inputmode="numeric" value="${fmtCPF(p.cpf)}" placeholder="000.000.000-00" /></label>
-      <label>Telefone / WhatsApp<input name="telefone" inputmode="tel" value="${esc(fmtTel(p.telefone))}" /></label></div>
-      <label>E-mail<input type="email" name="email" value="${esc(p.email || "")}" /></label>
-      <label>Observações<textarea name="obs">${esc(p.obs || "")}</textarea></label>`);
-  }
-
-  function modalFicha(id) {
-    const p = pac(id); const wa = waLink(p.telefone);
-    const ks = pacotesDe(id), ls = S.laminas.filter(l => l.paciente_id === id), ts = S.tarefas.filter(t => t.paciente_id === id).sort((a, b) => new Date(b.data_ref) - new Date(a.data_ref));
-    const comp = ks.reduce((s, k) => s + k.qtd_laminas, 0), env = ks.reduce((s, k) => s + enviadas(k.id), 0);
-    abrirModal(`<div class="ficha-top"><div><h2>${esc(p.nome)}</h2>
-        <div class="meta muted small">CPF ${fmtCPF(p.cpf) || "não informado"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}${p.email ? " · " + esc(p.email) : ""}</div>
-        ${p.obs ? `<p class="small">${esc(p.obs)}</p>` : ""}</div>
-        <div class="acts">${wa ? `<a class="btn sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ""}<button class="btn sm" data-action="editarPac" data-id="${id}">Editar</button><button class="btn sm ghost" data-action="fechar">✕</button></div></div>
-      <div class="quick">
-        <button class="btn sm" data-action="novo" data-tipo="feedback" data-pid="${id}">+ Feedback</button>
-        <button class="btn sm" data-action="novo" data-tipo="duvida" data-pid="${id}">+ Dúvida</button>
-        <button class="btn sm" data-action="novo" data-tipo="acompanhamento" data-pid="${id}">+ Acompanhamento</button>
-        <button class="btn sm" data-action="novo" data-tipo="pacote" data-pid="${id}">+ Pacote</button>
-        <button class="btn sm" data-action="novo" data-tipo="lamina" data-pid="${id}">+ Envio de lâmina</button></div>
-      <section class="block"><h3>🔬 Pacotes <span class="saldo muted">${ks.length ? `${comp} lâmina(s) · ${env} enviada(s) · saldo <b>${comp - env}</b>` : ""}</span></h3>
-        ${ks.length ? `<div class="tbl-wrap"><table><thead><tr><th>Pacote</th><th>Compra</th><th class="num">Lâminas</th><th class="num">Saldo</th><th></th></tr></thead><tbody>
-          ${ks.map(k => `<tr><td>${esc(k.descricao || "Pacote")}${k.obs ? `<div class="muted small">${esc(k.obs)}</div>` : ""}</td><td>${fmtData(k.data_compra)}</td><td class="num">${k.qtd_laminas}</td><td class="num">${saldoPacote(k)}</td>
-          <td class="num"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacotes" data-id="${k.id}" data-pid="${id}" title="Excluir pacote">✕</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Sem pacotes.</p>`}
-        ${ls.length ? `<h3 style="margin-top:14px">Lâminas enviadas</h3>${tabelaLaminas(ls)}` : ""}</section>
-      <section class="block"><h3>Histórico</h3>${ts.length ? `<ul class="list">${ts.map(t => itemTarefa(t, (t.status === "concluida" ? reabrir(t) : acoesTarefa(t)) + `<button class="btn sm ghost danger" data-action="excluir" data-tab="tarefas" data-id="${t.id}" data-pid="${id}" title="Excluir">✕</button>`)).join("")}</ul>` : `<p class="empty">Nada lançado ainda.</p>`}</section>
-      <div class="form-acts"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacientes" data-id="${id}">Excluir paciente</button></div>`, true);
-  }
 
   /* ================= salvar ================= */
   async function salvar(tipo, fd, formEl) {
@@ -633,132 +377,607 @@
     }
   }
 
+
+  /* ================= interface ================= */
+  const ICONS = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+    feedback: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    lamina: '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><circle cx="13" cy="12" r="2"/><path d="M6.5 8v8"/>',
+    duvida: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5h.01"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6 6 0 0 1 3.5 5.8"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8Z"/><path d="M9.2 8.8c.2 3 3 5.8 6 6l1-1.6-1.9-1-1 .9c-1-.4-1.9-1.3-2.3-2.3l.9-1-1-1.9Z"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v5h16v-5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+    send: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4Z"/>',
+    seta: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    spark: '<path d="M12 3c.4 4.4 2.6 6.6 7 7-4.4.4-6.6 2.6-7 7-.4-4.4-2.6-6.6-7-7 4.4-.4 6.6-2.6 7-7Z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    reabrir: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
+  };
+  const ic = (n, c = "") => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
+  const PAGINAS = {
+    inicio: { t: "Início", i: "home" }, feedback: { t: "Feedback 72h", i: "feedback", curto: "Feedback" },
+    consultas: { t: "Consultas", i: "cal" }, laminas: { t: "Lâminas", i: "lamina" },
+    duvidas: { t: "Dúvidas", i: "duvida" }, pacientes: { t: "Pacientes", i: "users" }, importar: { t: "Importar do DS", i: "upload" }
+  };
+  const CORES = ["#643660", "#8C4479", "#9A6B8F", "#5B4A8B", "#3F6E73", "#A0524F", "#6E5A3A", "#4E6A8C"];
+  const iniciais = n => { const p = String(n || "?").trim().split(/\s+/).filter(w => /^\p{L}/u.test(w)); if (!p.length) p.push("?"); return ((p[0] || "")[0] || "?").toUpperCase() + (p.length > 1 ? (p[p.length - 1][0] || "").toUpperCase() : ""); };
+  const corDe = n => { let h = 0; for (const c of String(n)) h = (h * 33 + c.charCodeAt(0)) | 0; return CORES[Math.abs(h) % CORES.length]; };
+  const av = (nome, cls = "") => `<span class="av ${cls}" style="background:${corDe(nome)}">${esc(iniciais(nome))}</span>`;
+  const relTempo = ms => { const a = Math.abs(ms); return a < H ? Math.max(1, Math.round(a / 60e3)) + " min" : a < D ? Math.round(a / H) + "h" : Math.round(a / D) + (Math.round(a / D) === 1 ? " dia" : " dias"); };
+  const estado = t => { if (!t.prazo) return "ok"; const d = new Date(t.prazo) - Date.now(); return d < 0 ? "late" : d < D ? "soon" : "ok"; };
+  const chipPrazo = t => {
+    if (!t.prazo) return "";
+    const d = new Date(t.prazo) - Date.now(), e = estado(t);
+    return e === "late" ? `<span class="chip late"><span class="pt"></span>atrasado há ${relTempo(d)}</span>` : e === "soon" ? `<span class="chip soon">${ic("clock", "sm")}vence em ${relTempo(d)}</span>` : `<span class="chip">faltam ${relTempo(d)}</span>`;
+  };
+  const diaHora = v => { const d = new Date(v); return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "") + " · " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+  const waTexto = (tel, txt) => { const l = waLink(tel); return l ? l + (txt ? "?text=" + encodeURIComponent(txt) : "") : ""; };
+  const MSG = Object.assign({
+    feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Passando para saber como você está depois do atendimento. 💜",
+    consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Vimos que sua lâmina chegou. Vamos agendar sua consulta de acompanhamento? Qual dia e horário ficam melhores para você?",
+    resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}"
+  }, CFG.mensagens || {});
+  const msg = (k, p, extra = {}) => MSG[k].replace("{nome}", primeiroNome(p.nome)).replace("{resposta}", extra.resposta || "");
+
+  function anel(t) {
+    const r = 19, c = 2 * Math.PI * r;
+    const total = Math.max(1, new Date(t.prazo) - new Date(t.data_ref)), rest = new Date(t.prazo) - Date.now();
+    const f = Math.min(1, Math.max(0, rest / total)), e = estado(t);
+    const txt = rest < 0 ? "!" : rest < D ? Math.max(1, Math.round(rest / H)) + "h" : Math.round(rest / D) + "d";
+    return `<div class="anel ${e}" title="Prazo de ${CFG.prazoFeedbackHoras}h"><svg viewBox="0 0 46 46"><circle class="trilho" cx="23" cy="23" r="${r}"/>
+      <circle class="arco" cx="23" cy="23" r="${r}" style="--c:${c.toFixed(1)};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${(c * (1 - (e === "late" ? 1 : f))).toFixed(1)}"/></svg><b>${txt}</b></div>`;
+  }
+
+  /* ---------- estado da interface ---------- */
+  Object.assign(S, { tab: "inicio", f: { feedback: "pend", duvidas: "dra", consultas: "abertas" }, aberto: null, rascunho: {}, recentes: [], eu: "", entrar: true, pendRender: false });
+  const usarRecente = pid => { S.recentes = [pid, ...S.recentes.filter(x => x !== pid)].slice(0, 5); };
+
+  const fb = () => abertas("feedback");
+  const dvDra = () => abertas("duvida").filter(t => t.status === "aguardando_dra");
+  const dvRep = () => abertas("duvida").filter(t => t.status === "respondida");
+  const acAg = () => abertas("acompanhamento").filter(t => t.status !== "agendada");
+  const acMarc = () => abertas("acompanhamento").filter(t => t.status === "agendada");
+  const transito = () => S.laminas.filter(l => !l.recebida_em);
+  const comSaldo = () => S.pacientes.filter(p => saldoPaciente(p.id) > 0);
+
+  function contagens() {
+    const f = fb(), a = acAg();
+    return {
+      feedback: { n: f.length, late: f.filter(atrasada).length },
+      consultas: { n: a.length, late: a.filter(atrasada).length },
+      laminas: { n: comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0) + transito().length, late: 0 },
+      duvidas: { n: dvDra().length + dvRep().length, late: [...dvDra(), ...dvRep()].filter(atrasada).length }
+    };
+  }
+
+  function renderNav() {
+    const c = contagens();
+    const item = k => { const n = c[k]; return n ? `<span class="cnt ${n.late ? "late" : ""}">${n.late || n.n}</span>` : ""; };
+    $("#sidenav").innerHTML = Object.entries(PAGINAS).filter(([k]) => k !== "importar").map(([k, p]) =>
+      `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(p.i)}${p.t}${c[k] ? item(k) : ""}</button>`).join("");
+    $("#bottomnav").innerHTML = ["inicio", "feedback", "consultas", "laminas", "duvidas"].map(k => {
+      const p = PAGINAS[k], n = c[k];
+      return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(p.i)}<span>${p.curto || p.t}</span>${n && n.n ? `<span class="dot ${n.late ? "" : "calm"}">${n.late || n.n}</span>` : ""}</button>`;
+    }).join("");
+    $("#titulo").textContent = PAGINAS[S.tab].t;
+  }
+
+  // Não redesenha enquanto alguém digita (os dados chegam ao vivo de outras pessoas)
+  const digitando = () => { const a = document.activeElement; return a && a.closest && a.closest("#view") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== "busca"; };
+  function render(force) {
+    if (!force && digitando()) { S.pendRender = true; return; }
+    S.pendRender = false;
+    renderNav();
+    const v = $("#view"), y = window.scrollY;
+    const f = { inicio: vInicio, feedback: vFeedback, consultas: vConsultas, laminas: vLaminas, duvidas: vDuvidas, pacientes: vPacientes, importar: vImportar }[S.tab];
+    v.innerHTML = (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
+    v.classList.toggle("entrar", S.entrar);
+    if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
+    S.entrar = false;
+    if (S.tab === "pacientes") { const i = $("#busca"); if (i && S.focoBusca) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    const ta = S.aberto && $(`#view [data-inline="${S.aberto.id}"] input, #view [data-inline="${S.aberto.id}"] textarea`);
+    if (ta && S.aberto.foco) { ta.focus(); S.aberto.foco = false; }
+  }
+  function contarAnimado(root) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    root.querySelectorAll("[data-count]").forEach(el => {
+      const alvo = +el.dataset.count; if (!alvo) return; const t0 = performance.now(), dur = 700;
+      const passo = t => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(passo); };
+      el.textContent = "0"; requestAnimationFrame(passo);
+    });
+  }
+  function ir(tab) { S.tab = tab; S.entrar = true; S.aberto = null; fecharModal(); render(true); }
+
+  const vazio = (titulo, sub, iconName = "check") => `<div class="vazio"><div class="bolha">${ic(iconName, "lg")}</div><b>${titulo}</b>${sub || ""}</div>`;
+  const ph = (titulo, sub, acts = "") => `<div class="ph"><div><h2>${titulo}</h2>${sub ? `<p>${sub}</p>` : ""}</div><span class="sp"></span><div class="acts">${acts}</div></div>`;
+  const seg = (k, ops) => `<div class="seg" role="tablist">${ops.map(([v, l, n]) => `<button class="${S.f[k] === v ? "on" : ""}" data-action="filtro" data-k="${k}" data-v="${v}">${l}${n != null ? `<span class="k">${n}</span>` : ""}</button>`).join("")}</div>`;
+
+  /* ---------- cartão de tarefa ---------- */
+  function cartao(t, opt = {}) {
+    const p = pac(t.paciente_id), e = t.status === "concluida" || t.status === "agendada" ? "ok" : estado(t);
+    let lead, meta, acts = "", inline = "";
+    const wa = (txt) => p.telefone ? `<a class="btn wa icon" href="${waTexto(p.telefone, txt)}" target="_blank" rel="noopener" title="Abrir WhatsApp">${ic("wa")}</a>` : "";
+    const aberto = S.aberto && S.aberto.id === t.id;
+    if (t.tipo === "feedback") {
+      lead = t.status === "concluida" ? `<div class="leadic">${ic("check")}</div>` : anel(t);
+      meta = `<span>${ic("feedback", "sm")} Feedback</span><span>atendida ${fmtDH(t.data_ref)}</span>`;
+      acts = t.status === "concluida" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`
+        : wa(msg("feedback", p)) + `<button class="btn done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Feedback dado</button>`;
+    } else if (t.tipo === "acompanhamento") {
+      lead = `<div class="leadic ${e === "late" ? "late" : ""}">${ic("cal")}</div>`;
+      meta = t.status === "agendada" ? `<span class="chip ok">${ic("cal", "sm")}${diaHora(t.data_consulta)}</span>` : `<span>lâmina recebida ${fmtData(t.data_ref)}</span>`;
+      if (t.status === "concluida") acts = `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`;
+      else if (t.status === "agendada") acts = `<button class="btn sm" data-action="inline" data-id="${t.id}">Remarcar</button><button class="btn done sm" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>`;
+      else acts = wa(msg("consulta", p)) + `<button class="btn pri" data-action="inline" data-id="${t.id}">${ic("cal", "sm")}Agendar</button>`;
+      if (aberto) inline = `<form class="inline" data-form="agendar" data-inline="${t.id}"><input type="hidden" name="id" value="${t.id}"/>
+        <label>Dia e hora da consulta<input type="datetime-local" name="data_consulta" required value="${t.data_consulta ? toLocalInput(t.data_consulta) : ""}"/></label>
+        <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button><button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button></form>`;
+    } else {
+      lead = `<div class="leadic ${e === "late" ? "late" : ""}">${ic("duvida")}</div>`;
+      meta = `<span>dúvida ${t.status === "respondida" ? "respondida" : "para a Dra."}</span>`;
+      acts = t.status === "aguardando_dra" ? `<button class="btn pri" data-action="nav" data-tab="duvidas">Responder</button>`
+        : t.status === "respondida" ? `<button class="btn done" data-action="nav" data-tab="duvidas">Repassar</button>` : "";
+    }
+    const prazo = t.status === "concluida" || t.status === "agendada" ? "" : chipPrazo(t);
+    return `<article class="card ${e === "late" && t.status !== "concluida" ? "late" : ""}" data-card="${t.id}">
+      <div class="lead">${lead}</div>
+      <div class="body"><button class="nome" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="meta">${meta}${prazo}</div></div>
+      <div class="acts">${acts}</div>
+      ${t.descricao && !opt.semDesc ? `<div class="desc">${esc(t.descricao)}</div>` : ""}${inline}</article>`;
+  }
+  const lista = (arr, vz) => arr.length ? `<div class="stack stag">${arr.map(t => cartao(t)).join("")}</div>` : vz;
+
+  /* ---------- Início ---------- */
+  function vInicio() {
+    const c = contagens(), hr = new Date().getHours();
+    const pend = [...fb(), ...dvDra(), ...dvRep(), ...acAg()];
+    const late = pend.filter(atrasada).sort(porPrazo);
+    const hoje = pend.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).sort(porPrazo);
+    const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+    const frase = late.length ? `<span class="chip late"><span class="pt"></span>${late.length} atrasada${late.length > 1 ? "s" : ""}</span> Comece por elas, estão logo abaixo.`
+      : hoje.length ? `<span class="chip soon">${hoje.length} vence${hoje.length > 1 ? "m" : ""} hoje</span> Nada atrasado até agora.`
+      : `<span class="chip ok">${ic("check", "sm")}tudo em dia</span> Nenhuma pendência urgente. Bom trabalho!`;
+    const faces = arr => `<span class="faces">${arr.slice(0, 3).map(t => av(pac(t.paciente_id || t.id).nome)).join("")}</span>`;
+    const tile = (k, icon, n, label, sub, rostos, alerta) => `<button class="tile ${alerta ? "alerta" : ""}" data-action="nav" data-tab="${k}">
+      <span class="top"><span class="bolota">${ic(icon)}</span><span class="seta">${ic("seta", "sm")}</span></span>
+      <span class="n num" data-count="${n}">${n}</span><span class="l">${label}</span><span class="s">${rostos || ""}${sub}</span></button>`;
+    const tr = transito();
+    return `<section class="hero"><p class="eyebrow">${data}</p><h2>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? `, <em>${esc(primeiroNome(S.eu))}</em>` : ""}</h2><p class="resumo">${frase}</p></section>
+      <div class="tiles">
+        ${tile("feedback", "feedback", c.feedback.n, "Feedbacks pendentes", c.feedback.late ? `<span class="chip late">${c.feedback.late} atrasado${c.feedback.late > 1 ? "s" : ""}</span>` : "prazo de 72h", faces(fb().sort(porPrazo)), c.feedback.late)}
+        ${tile("consultas", "cal", c.consultas.n, "Consultas a agendar", c.consultas.late ? `<span class="chip late">${c.consultas.late} fora do prazo</span>` : `${acMarc().length} já agendada${acMarc().length === 1 ? "" : "s"}`, faces(acAg().sort(porPrazo)), c.consultas.late)}
+        ${tile("laminas", "lamina", comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0), "Lâminas a enviar", `${tr.length} em trânsito`, "", false)}
+        ${tile("duvidas", "duvida", dvDra().length, "Dúvidas para a Dra.", dvRep().length ? `<span class="chip marca">${dvRep().length} para repassar</span>` : "nenhuma para repassar", faces(dvDra()), c.duvidas.late)}
+      </div>
+      <section class="sec"><div class="sec-h"><h3>Fila de hoje</h3><span class="c">${late.length + hoje.length}</span><span class="sp"></span><span class="muted small">atrasados primeiro</span></div>
+        ${lista([...late, ...hoje], vazio("Tudo em dia ✨", `<span class="small">Nada atrasado e nada vencendo nas próximas 24h.</span>`))}</section>
+      ${tr.length ? `<section class="sec"><div class="sec-h"><h3>Lâminas em trânsito</h3><span class="c">${tr.length}</span><span class="sp"></span><button class="btn sm ghost" data-action="nav" data-tab="laminas">Ver todas ${ic("seta", "sm")}</button></div>
+        <div class="stack stag">${tr.sort((a, b) => (a.enviada_em || "").localeCompare(b.enviada_em || "")).slice(0, 4).map(cartaoLamina).join("")}</div></section>` : ""}`;
+  }
+
+  /* ---------- Feedback ---------- */
+  function vFeedback() {
+    const f = fb().sort(porPrazo), concl = S.tarefas.filter(t => t.tipo === "feedback" && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 40);
+    let corpo;
+    if (S.f.feedback === "done") corpo = lista(concl, vazio("Nenhum feedback concluído ainda", "", "feedback"));
+    else {
+      const g = (t, arr) => arr.length ? `<section class="sec" style="margin-top:22px"><div class="sec-h"><h3>${t}</h3><span class="c">${arr.length}</span></div>${lista(arr)}</section>` : "";
+      corpo = f.length ? g("Atrasados", f.filter(t => estado(t) === "late")) + g("Vencem em 24h", f.filter(t => estado(t) === "soon")) + g("No prazo", f.filter(t => estado(t) === "ok"))
+        : vazio("Nenhum feedback pendente", `<span class="small">Lance um novo pelo botão + quando atender alguém.</span>`);
+    }
+    return ph("Feedback 72h", `Cada paciente atendida recebe um retorno em até ${CFG.prazoFeedbackHoras}h. O anel mostra quanto tempo ainda resta.`,
+      `<button class="btn pri" data-action="novo" data-tipo="feedback">${ic("plus", "sm")}Novo feedback</button>`) +
+      seg("feedback", [["pend", "Pendentes", f.length], ["done", "Concluídos", null]]) + corpo;
+  }
+
+  /* ---------- Consultas (acompanhamento) ---------- */
+  function vConsultas() {
+    const a = acAg().sort(porPrazo), g = acMarc().sort((x, y) => new Date(x.data_consulta) - new Date(y.data_consulta));
+    const feitas = S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").sort((x, y) => new Date(y.concluida_em) - new Date(x.concluida_em)).slice(0, 30);
+    const col = (titulo, n, step, arr, vz) => `<div class="col"><div class="col-h"><span class="step">${step}</span>${titulo}<span class="c">${n}</span></div>${arr.length ? `<div class="stack stag">${arr.map(t => cartao(t)).join("")}</div>` : `<div class="vazio">${vz}</div>`}</div>`;
+    return ph("Consultas", `Depois que a paciente recebe a lâmina, ela tem ${CFG.prazoAgendarDias} dias para agendar a consulta de acompanhamento.`,
+      `<button class="btn pri" data-action="novo" data-tipo="acompanhamento">${ic("plus", "sm")}Novo acompanhamento</button>`) +
+      seg("consultas", [["abertas", "Em andamento", a.length + g.length], ["feitas", "Realizadas", null]]) +
+      (S.f.consultas === "feitas" ? lista(feitas, vazio("Nenhuma consulta realizada ainda", "", "cal"))
+        : `<div class="board two">${col("A agendar", a.length, 1, a, "Ninguém esperando agendamento.")}${col("Agendadas", g.length, 2, g, "Nenhuma consulta marcada.")}</div>`);
+  }
+
+  /* ---------- Lâminas ---------- */
+  function cartaoLamina(l) {
+    const p = pac(l.paciente_id), dias = Math.floor((Date.now() - new Date(l.enviada_em + "T12:00")) / D), aberto = S.aberto && S.aberto.id === l.id;
+    return `<article class="card" data-card="${l.id}"><div class="body"><button class="nome" data-action="ficha" data-id="${l.paciente_id}">${esc(p.nome)}</button>
+      <div class="meta"><span>${ic("box", "sm")} enviada ${dias <= 0 ? "hoje" : `há ${dias} dia${dias > 1 ? "s" : ""}`}</span>${l.rastreio ? `<span class="chip">${esc(l.rastreio)}</span>` : ""}${l.pacote_id ? "" : `<span class="chip">avulsa</span>`}</div></div>
+      <div class="acts">${aberto ? "" : `<button class="btn pri sm" data-action="inline" data-id="${l.id}">${ic("check", "sm")}Recebida</button>`}</div>
+      ${aberto ? `<form class="inline" data-form="receber" data-inline="${l.id}"><input type="hidden" name="id" value="${l.id}"/>
+        <label>Recebida em<input type="date" name="recebida_em" value="${toDateInput(new Date())}" required/></label>
+        <label class="check" style="flex-basis:100%"><input type="checkbox" name="criar" checked/> Criar consulta a agendar (prazo ${CFG.prazoAgendarDias} dias)</label>
+        <button class="btn pri" type="submit">Confirmar</button><button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button></form>` : ""}</article>`;
+  }
+  function cartaoSaldo(p) {
+    const ks = pacotesDe(p.id), aberto = S.aberto && S.aberto.id === "envio-" + p.id;
+    const dots = ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => i < enviadas(k.id)));
+    const prox = ks.find(k => saldoPacote(k) > 0);
+    return `<article class="card" data-card="envio-${p.id}"><div class="body"><button class="nome" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
+      <div class="meta"><span>${ks.length} pacote${ks.length > 1 ? "s" : ""} · <b>${saldoPaciente(p.id)}</b> a enviar</span></div>
+      <div class="dots" title="Cheio = já enviada">${dots.map(x => `<i class="${x ? "" : "livre"}"></i>`).join("")}</div></div>
+      <div class="acts">${aberto ? "" : `<button class="btn pri sm" data-action="inline" data-id="envio-${p.id}">${ic("send", "sm")}Enviar lâmina</button>`}</div>
+      ${aberto ? `<form class="inline" data-form="lamina" data-inline="envio-${p.id}"><input type="hidden" name="paciente_id" value="${p.id}"/><input type="hidden" name="pacote_id" value="${prox ? prox.id : ""}"/>
+        <label>Enviada em<input type="date" name="enviada_em" value="${toDateInput(new Date())}" required/></label>
+        <label>Rastreio (opcional)<input name="rastreio" placeholder="BR123..."/></label>
+        <button class="btn pri" type="submit">Registrar envio</button><button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button></form>` : ""}</article>`;
+  }
+  function vLaminas() {
+    const saldo = comSaldo().sort((a, b) => norm(a.nome).localeCompare(norm(b.nome))), tr = transito().sort((a, b) => (a.enviada_em || "").localeCompare(b.enviada_em || ""));
+    const rec = S.laminas.filter(l => l.recebida_em && Date.now() - new Date(l.recebida_em + "T12:00") < 30 * D).sort((a, b) => b.recebida_em.localeCompare(a.recebida_em));
+    const recCard = l => { const t = S.tarefas.find(x => x.lamina_id === l.id), p = pac(l.paciente_id);
+      const st = !t ? `<span class="chip">sem consulta</span>` : t.status === "agendada" ? `<span class="chip ok">consulta ${diaHora(t.data_consulta)}</span>` : t.status === "concluida" ? `<span class="chip ok">consulta feita</span>` : `<span class="chip ${estado(t) === "late" ? "late" : "soon"}">agendar consulta</span>`;
+      return `<article class="card"><div class="body"><button class="nome" data-action="ficha" data-id="${l.paciente_id}">${esc(p.nome)}</button><div class="meta"><span>recebida ${fmtData(l.recebida_em)}</span>${st}</div></div></article>`; };
+    const col = (step, titulo, n, corpo, vz) => `<div class="col"><div class="col-h"><span class="step">${step}</span>${titulo}<span class="c">${n}</span></div>${n ? `<div class="stack stag">${corpo}</div>` : `<div class="vazio">${vz}</div>`}</div>`;
+    return ph("Lâminas", "A jornada de cada lâmina, do pacote comprado até a consulta.", `<button class="btn" data-action="novo" data-tipo="lamina">${ic("send", "sm")}Envio avulso</button><button class="btn pri" data-action="novo" data-tipo="pacote">${ic("plus", "sm")}Novo pacote</button>`) +
+      `<div class="fluxo"><span>${ic("box", "sm")}Pacote comprado</span>${ic("seta", "sm")}<span>${ic("send", "sm")}Lâmina enviada</span>${ic("seta", "sm")}<span>${ic("check", "sm")}Recebida</span>${ic("seta", "sm")}<span>${ic("cal", "sm")}Consulta</span></div>
+      <div class="board">${col(1, "Para enviar", saldo.length, saldo.map(cartaoSaldo).join(""), "Nenhum pacote com saldo.")}
+        ${col(2, "Em trânsito", tr.length, tr.map(cartaoLamina).join(""), "Nenhuma lâmina a caminho.")}
+        ${col(3, "Recebidas (30 dias)", rec.length, rec.map(recCard).join(""), "Nenhuma recebida nos últimos 30 dias.")}</div>`;
+  }
+
+  /* ---------- Dúvidas ---------- */
+  function cartaoDuvida(t) {
+    const p = pac(t.paciente_id), r = S.rascunho[t.id] || "";
+    let base = `<article class="card conversa ${t.status === "aguardando_dra" && estado(t) === "late" ? "late" : ""}" data-card="${t.id}">
+      <div class="topo">${av(p.nome)}<div><button class="nome" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="meta"><span>perguntou ${fmtDH(t.data_ref)}</span>${t.status === "aguardando_dra" ? chipPrazo(t) : ""}</div></div></div>
+      <div class="bolha pac">${esc(t.descricao)}</div>`;
+    if (t.status === "aguardando_dra") base += `<form class="responder" data-form="responder" data-inline="${t.id}"><input type="hidden" name="id" value="${t.id}"/>
+      <textarea name="resposta" data-rascunho="${t.id}" placeholder="Resposta da Dra. Lívia..." required>${esc(r)}</textarea><button class="btn pri" type="submit" title="Salvar resposta">${ic("send", "sm")}Responder</button></form>`;
+    else {
+      base += `<div class="bolha dra"><small>Dra. Lívia</small>${esc(t.resposta)}</div>`;
+      base += `<div class="acts">${t.status === "respondida" ? (p.telefone ? `<a class="btn wa" href="${waTexto(p.telefone, msg("resposta", p, { resposta: t.resposta }))}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : "") +
+        `<button class="btn done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Repassado à paciente</button>` : `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`}</div>`;
+    }
+    return base + `</article>`;
+  }
+  function vDuvidas() {
+    const a = dvDra().sort(porPrazo), r = dvRep().sort(porPrazo);
+    const c = S.tarefas.filter(t => t.tipo === "duvida" && t.status === "concluida").sort((x, y) => new Date(y.concluida_em) - new Date(x.concluida_em)).slice(0, 30);
+    const arr = { dra: a, rep: r, ok: c }[S.f.duvidas];
+    const vz = { dra: vazio("Nenhuma dúvida esperando a Dra.", "", "duvida"), rep: vazio("Nada para repassar", ""), ok: vazio("Nenhuma dúvida concluída ainda", "", "duvida") }[S.f.duvidas];
+    return ph("Dúvidas", "A equipe registra a dúvida, a Dra. Lívia responde aqui mesmo e a equipe envia a resposta pelo WhatsApp.", `<button class="btn pri" data-action="novo" data-tipo="duvida">${ic("plus", "sm")}Nova dúvida</button>`) +
+      seg("duvidas", [["dra", "Aguardando a Dra.", a.length], ["rep", "Para repassar", r.length], ["ok", "Concluídas", null]]) +
+      (arr.length ? `<div class="stack stag">${arr.map(cartaoDuvida).join("")}</div>` : vz);
+  }
+
+  /* ---------- Pacientes ---------- */
+  function filtrarPacientes(q, lim = 100) {
+    const n = norm(q), d = so(q);
+    if (!n) return S.pacientes.slice(0, lim);
+    return S.pacientes.filter(p => norm(p.nome).includes(n) || (d.length >= 3 && so(p.cpf).includes(d)) || (d.length >= 4 && so(p.telefone).includes(d))).slice(0, lim);
+  }
+  const linhaPac = p => {
+    const pend = S.tarefas.filter(t => t.paciente_id === p.id && t.status !== "concluida" && t.status !== "agendada").length, sl = saldoPaciente(p.id);
+    return `<button class="prow" data-action="ficha" data-id="${p.id}">${av(p.nome)}<span style="min-width:0"><span class="nm" style="display:block">${esc(p.nome)}</span><span class="sub">${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</span></span>
+      <span class="tags">${pend ? `<span class="chip soon">${pend} pendente${pend > 1 ? "s" : ""}</span>` : ""}${sl ? `<span class="chip marca">${sl} lâmina${sl > 1 ? "s" : ""}</span>` : ""}</span></button>`;
+  };
+  function vPacientes() {
+    const arr = filtrarPacientes(S.busca);
+    return ph("Pacientes", `${S.pacientes.length.toLocaleString("pt-BR")} no cadastro. Busque por nome, CPF ou telefone.`,
+      `<button class="btn" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button><button class="btn pri" data-action="novo" data-tipo="paciente">${ic("plus", "sm")}Nova paciente</button>`) +
+      `<div class="busca">${ic("search")}<input type="search" id="busca" placeholder="Buscar paciente..." value="${esc(S.busca)}" autocomplete="off"/></div>` +
+      (S.pacientes.length ? (arr.length ? `<div class="plist stag">${arr.map(linhaPac).join("")}</div>${arr.length === 100 ? `<p class="muted small">Mostrando as primeiras 100. Digite para refinar.</p>` : ""}` : vazio("Ninguém encontrado", `<span class="small">Confira a grafia ou busque pelo CPF.</span>`, "search"))
+        : vazio("Nenhuma paciente ainda", `<p class="small">Importe a planilha do sistema DS para começar.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users"));
+  }
+
+  /* ---------- Importar ---------- */
+  function vImportar() {
+    const I = S.imp;
+    let h = ph("Importar do DS", "Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram nome, CPF, celular e e-mail. Quem já existe é atualizada, sem duplicar.") +
+      `<label class="drop" id="dropzone"><input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls" hidden/><div class="bolota">${ic("upload", "lg")}</div><b>Arraste o arquivo aqui ou toque para escolher</b><span class="muted small">.xls, .xlsx ou .csv</span></label>`;
+    if (!I) return h;
+    const opt = sel => `<option value="-1">(não importar)</option>` + I.headers.map((c, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${esc(c || "coluna " + (i + 1))}</option>`).join("");
+    const r = analisarImport();
+    h += `<section class="sec"><div class="sec-h"><h3>1 · Confira as colunas</h3><span class="c">${esc(I.arquivo)} · ${I.rows.length} linhas</span></div>
+      <div class="map"><label>Nome completo<select data-map="nome">${opt(I.map.nome)}</select></label><label>CPF<select data-map="cpf">${opt(I.map.cpf)}</select></label>
+      <label>Celular / WhatsApp<select data-map="telefone">${opt(I.map.telefone)}</select></label><label>Telefone (reserva)<select data-map="telefone2">${opt(I.map.telefone2)}</select></label>
+      <label>E-mail<select data-map="email">${opt(I.map.email)}</select></label></div></section>
+      <section class="sec"><div class="sec-h"><h3>2 · Resultado</h3></div>
+      <div class="stats"><span class="chip ok">${r.novas.length} nova${r.novas.length === 1 ? "" : "s"}</span><span class="chip marca">${r.atualizar.length} já cadastrada${r.atualizar.length === 1 ? "" : "s"}</span>
+        ${r.semCpf ? `<span class="chip">${r.semCpf} sem CPF (reconhecidas por nome + celular)</span>` : ""}${r.cpfInv.length ? `<span class="chip soon">${r.cpfInv.length} CPF com dígito inválido</span>` : ""}${r.dup ? `<span class="chip">${r.dup} repetidas juntadas</span>` : ""}</div>
+      <div class="plist">${r.preview.map(x => `<div class="prow" style="cursor:default">${av(x.nome)}<span style="min-width:0"><span class="nm" style="display:block">${esc(x.nome)}</span><span class="sub">${x.cpf ? "CPF " + fmtCPF(x.cpf) : "sem CPF"}${x.telefone ? " · " + fmtTel(x.telefone) : ""}</span></span><span class="tags">${x.sit}</span></div>`).join("")}</div>
+      ${r.total > r.preview.length ? `<p class="muted small">Prévia das primeiras ${r.preview.length} de ${r.total}.</p>` : ""}
+      <div class="form-acts"><button class="btn ghost" data-action="impCancelar">Cancelar</button><button class="btn pri" data-action="impConfirmar" ${r.novas.length + r.atualizar.length ? "" : "disabled"}>${ic("upload", "sm")}Importar ${(r.novas.length + r.atualizar.length).toLocaleString("pt-BR")} pacientes</button></div></section>`;
+    return h;
+  }
+
+  /* ---------- Folhas (modais) ---------- */
+  function abrirModal(html, wide) {
+    const drawer = wide === true;
+    $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="sheet anim ${drawer ? "drawer" : ""}" role="dialog" aria-modal="true" id="modalCard">
+      <button class="btn ghost icon x" data-action="fechar" aria-label="Fechar">${ic("x")}</button>${html}</div>`;
+    $(".fab").classList.toggle("open", true);
+    const f = $("#modalCard").querySelector("input:not([type=hidden]):not([type=checkbox]):not([readonly]),textarea");
+    if (f && !drawer && matchMedia("(min-width: 641px)").matches) f.focus();
+  }
+  function fecharModal() {
+    $("#camada").innerHTML = ""; const fab = $(".fab"); if (fab) fab.classList.remove("open");
+    if (S.pendRender) render();
+  }
+  const modalAberto = () => !!$("#modalCard");
+
+  const picker = pid => {
+    const p = pid ? pac(pid) : null;
+    const rec = S.recentes.filter(id => id !== pid).map(id => S.pacientes.find(x => x.id === id)).filter(Boolean);
+    return `<div class="picker"><label>Paciente</label>
+      ${p ? `<div class="escolhida">${av(p.nome)}<b>${esc(p.nome)}</b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
+        `<input type="text" class="pick-q" placeholder="Digite o nome ou CPF" autocomplete="off"/>`}
+      <input type="hidden" name="paciente_id" value="${pid || ""}"/><div class="opts hidden"></div>
+      ${!p && rec.length ? `<div class="recentes">${rec.map(r => `<button type="button" data-action="pickRecente" data-id="${r.id}">${esc(r.nome.split(" ").slice(0, 2).join(" "))}</button>`).join("")}</div>` : ""}</div>`;
+  };
+  const form = (titulo, tipo, corpo) => `<h2>${titulo}</h2><form class="form" data-form="${tipo}">${corpo}
+    <div class="form-acts"><button type="button" class="btn ghost" data-action="fechar">Cancelar</button><button class="btn pri" type="submit">${ic("check", "sm")}Salvar</button></div></form>`;
+
+  function modalNovo(tipo, pid) {
+    const agora = toLocalInput(new Date()), hoje = toDateInput(new Date());
+    if (tipo === "menu") {
+      const op = (t, icon, titulo, sub) => `<button data-action="novo" data-tipo="${t}"><span class="leadic">${ic(icon)}</span><b>${titulo}</b><span>${sub}</span></button>`;
+      return abrirModal(`<h2>O que aconteceu?</h2><div class="menu-novo">
+        ${op("feedback", "feedback", "Atendi uma paciente", "Feedback em 72h")}${op("duvida", "duvida", "Dúvida para a Dra.", "A Dra. responde no app")}
+        ${op("pacote", "box", "Comprou pacote", "Lâminas para enviar")}${op("lamina", "send", "Enviei uma lâmina", "Desconta do pacote")}
+        ${op("acompanhamento", "cal", "Recebeu a lâmina", "Agendar consulta")}${op("paciente", "user", "Nova paciente", "Cadastro rápido")}</div>`);
+    }
+    const M = {
+      feedback: () => form("Novo feedback", "feedback", `${picker(pid)}
+        <label>Quando foi o atendimento<input type="datetime-local" name="data_ref" value="${agora}" required/></label>
+        <div class="quickset"><button type="button" class="btn sm" data-action="quando" data-h="0">Agora</button><button type="button" class="btn sm" data-action="quando" data-h="-24">Ontem</button><button type="button" class="btn sm" data-action="quando" data-h="-48">Anteontem</button></div>
+        <p class="hint">O prazo de ${CFG.prazoFeedbackHoras}h começa a contar daqui.</p>
+        <label>O que foi feito (opcional)<input name="descricao" placeholder="Consulta online, retorno, resultado de exame..."/></label>`),
+      duvida: () => form("Dúvida para a Dra.", "duvida", `${picker(pid)}
+        <label>A dúvida da paciente<textarea name="descricao" required placeholder="Escreva como a paciente perguntou"></textarea></label>
+        <label>Quando perguntou<input type="datetime-local" name="data_ref" value="${agora}" required/></label>`),
+      acompanhamento: () => form("Recebeu a lâmina", "acompanhamento", `${picker(pid)}
+        <label>Lâmina recebida em<input type="date" name="data_ref" value="${hoje}" required/></label>
+        <p class="hint">Ela entra em Consultas com prazo de ${CFG.prazoAgendarDias} dias para agendar.</p>
+        <input type="hidden" name="descricao" value="Agendar consulta após recebimento da lâmina"/>`),
+      pacote: () => form("Novo pacote de lâminas", "pacote", `${picker(pid)}
+        <div class="row2"><label>Quantos pacotes<input type="number" name="n" min="1" value="1" required/></label>
+        <label>Lâminas em cada pacote<input type="number" name="qtd_laminas" min="1" value="${CFG.laminasPorPacote}" required/></label></div>
+        <label>Data da compra<input type="date" name="data_compra" value="${hoje}" required/></label>
+        <label>Observação (opcional)<input name="obs" placeholder="Pago via Pix, NF emitida..."/></label>`),
+      lamina: () => form("Envio de lâmina", "lamina", `${picker(pid)}
+        <label>Descontar de<select name="pacote_id">${opcoesPacote(pid)}</select></label>
+        <div class="row2"><label>Enviada em<input type="date" name="enviada_em" value="${hoje}" required/></label>
+        <label>Rastreio (opcional)<input name="rastreio"/></label></div>`),
+      paciente: () => formPaciente()
+    };
+    abrirModal(M[tipo]());
+  }
+  function opcoesPacote(pid) {
+    if (!pid) return `<option value="">Escolha a paciente primeiro</option>`;
+    const ks = pacotesDe(pid).filter(k => saldoPacote(k) > 0);
+    return ks.map((k, i) => `<option value="${k.id}" ${i === 0 ? "selected" : ""}>${esc(k.descricao || "Pacote")} · compra ${fmtData(k.data_compra)} · saldo ${saldoPacote(k)}</option>`).join("") + `<option value="">Avulsa (sem pacote)</option>`;
+  }
+  function formPaciente(p = {}) {
+    return form(p.id ? "Editar paciente" : "Nova paciente", "paciente", `<input type="hidden" name="id" value="${p.id || ""}"/>
+      <label>Nome completo<input name="nome" required value="${esc(p.nome || "")}"/></label>
+      <div class="row2"><label>CPF<input name="cpf" inputmode="numeric" value="${fmtCPF(p.cpf)}" placeholder="000.000.000-00"/></label>
+      <label>Celular / WhatsApp<input name="telefone" inputmode="tel" value="${esc(fmtTel(p.telefone))}"/></label></div>
+      <label>E-mail<input type="email" name="email" value="${esc(p.email || "")}"/></label>
+      <label>Observações<textarea name="obs">${esc(p.obs || "")}</textarea></label>`);
+  }
+
+  function modalFicha(id) {
+    const p = pac(id); usarRecente(id);
+    const ks = pacotesDe(id), ls = S.laminas.filter(l => l.paciente_id === id).sort((a, b) => b.enviada_em.localeCompare(a.enviada_em));
+    const ts = S.tarefas.filter(t => t.paciente_id === id).sort((a, b) => new Date(b.data_ref) - new Date(a.data_ref));
+    const comp = ks.reduce((s, k) => s + k.qtd_laminas, 0), env = ks.reduce((s, k) => s + enviadas(k.id), 0);
+    const rot = { feedback: "Feedback", duvida: "Dúvida", acompanhamento: "Consulta de acompanhamento" };
+    const stTxt = t => t.status === "concluida" ? `<span class="chip ok">concluído ${fmtData(t.concluida_em)}</span>` : t.status === "agendada" ? `<span class="chip ok">${diaHora(t.data_consulta)}</span>` : t.status === "respondida" ? `<span class="chip marca">respondida, repassar</span>` : chipPrazo(t);
+    const itemTL = t => `<li class="${t.status === "concluida" ? "feito" : estado(t) === "late" && t.status !== "agendada" ? "late" : ""}"><div class="t">${rot[t.tipo]}</div>
+      <div class="m">${fmtDH(t.data_ref)} ${stTxt(t)}</div>${t.descricao ? `<div class="small" style="margin-top:4px;white-space:pre-wrap">${esc(t.descricao)}</div>` : ""}${t.resposta ? `<div class="bolha dra small" style="margin-top:6px"><small>Dra. Lívia</small>${esc(t.resposta)}</div>` : ""}
+      <div class="acts">${t.status === "concluida" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>` : t.tipo === "feedback" || t.status === "respondida" || t.status === "agendada" ? `<button class="btn sm done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Concluir</button>` : ""}
+      <button class="btn sm ghost danger" data-action="excluir" data-tab="tarefas" data-id="${t.id}" data-pid="${id}">${ic("trash", "sm")}</button></div></li>`;
+    abrirModal(`<div class="ficha-h">${av(p.nome)}<div><h2>${esc(p.nome)}</h2><div class="sub">${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}${p.email ? " · " + esc(p.email) : ""}</div></div></div>
+      ${p.obs ? `<p class="small" style="white-space:pre-wrap">${esc(p.obs)}</p>` : ""}
+      <div class="ficha-acts">${p.telefone ? `<a class="btn wa sm" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}
+        <button class="btn sm" data-action="novo" data-tipo="feedback" data-pid="${id}">${ic("feedback", "sm")}Feedback</button>
+        <button class="btn sm" data-action="novo" data-tipo="duvida" data-pid="${id}">${ic("duvida", "sm")}Dúvida</button>
+        <button class="btn sm" data-action="novo" data-tipo="pacote" data-pid="${id}">${ic("box", "sm")}Pacote</button>
+        <button class="btn sm" data-action="novo" data-tipo="lamina" data-pid="${id}">${ic("send", "sm")}Envio</button>
+        <button class="btn sm" data-action="novo" data-tipo="acompanhamento" data-pid="${id}">${ic("cal", "sm")}Recebeu lâmina</button>
+        <button class="btn sm ghost" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div>
+      <section class="sec" style="margin-top:20px"><div class="sec-h"><h3>Lâminas</h3>${ks.length ? `<span class="c">${env} de ${comp} enviadas</span>` : ""}</div>
+        ${ks.length ? `<div class="dots" style="margin:0 0 12px">${ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => `<i class="${i < enviadas(k.id) ? "" : "livre"}"></i>`)).join("")}</div>
+        <div class="tbl-wrap"><table class="mini-t"><tr><th>Pacote</th><th>Compra</th><th class="num">Saldo</th><th></th></tr>${ks.map(k => `<tr><td>${esc(k.descricao || "Pacote")}${k.obs ? `<div class="muted small">${esc(k.obs)}</div>` : ""}</td><td>${fmtData(k.data_compra)}</td><td class="num">${saldoPacote(k)} de ${k.qtd_laminas}</td>
+          <td style="text-align:right"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacotes" data-id="${k.id}" data-pid="${id}" title="Excluir pacote">${ic("trash", "sm")}</button></td></tr>`).join("")}</table></div>` : `<p class="muted small">Nenhum pacote.</p>`}
+        ${ls.length ? `<div class="tbl-wrap" style="margin-top:10px"><table class="mini-t"><tr><th>Envio</th><th>Rastreio</th><th>Recebida</th></tr>${ls.map(l => `<tr><td>${fmtData(l.enviada_em)}</td><td>${esc(l.rastreio || "")}</td><td>${l.recebida_em ? fmtData(l.recebida_em) : `<button class="btn sm" data-action="recebidaFicha" data-id="${l.id}">Marcar</button>`}</td></tr>`).join("")}</table></div>` : ""}</section>
+      <section class="sec" style="margin-top:22px"><div class="sec-h"><h3>Linha do tempo</h3></div>${ts.length ? `<ul class="tl">${ts.map(itemTL).join("")}</ul>` : `<p class="muted small">Nada lançado ainda.</p>`}</section>
+      <div class="form-acts" style="margin-top:24px"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacientes" data-id="${id}">${ic("trash", "sm")}Excluir paciente</button></div>`, true);
+    $("#modalCard").dataset.ficha = id;
+  }
+
+  /* ---------- Busca rápida (Ctrl+K) ---------- */
+  function abrirPaleta() {
+    $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="palette" id="palette" role="dialog" aria-modal="true">
+      <div class="in">${ic("search")}<input id="palQ" placeholder="Buscar paciente por nome, CPF ou telefone" autocomplete="off"/></div><div class="res" id="palRes"></div>
+      <div class="rod">↑ ↓ para navegar · Enter abre a ficha · Esc fecha</div></div>`;
+    S.palSel = 0; pintarPaleta(""); $("#palQ").focus();
+  }
+  function pintarPaleta(q) {
+    const arr = q.trim() ? filtrarPacientes(q, 8) : S.recentes.map(id => S.pacientes.find(p => p.id === id)).filter(Boolean);
+    S.palArr = arr; S.palSel = Math.min(S.palSel, Math.max(0, arr.length - 1));
+    $("#palRes").innerHTML = arr.length ? (q.trim() ? "" : `<div class="muted small" style="padding:6px 10px">Recentes</div>`) + arr.map((p, i) => `<div class="it ${i === S.palSel ? "sel" : ""}" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div><div>${esc(p.nome)}</div><div class="sub">${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</div></div></div>`).join("")
+      : `<div class="muted small" style="padding:14px 10px">${q.trim() ? "Ninguém encontrado." : "Digite para buscar entre " + S.pacientes.length.toLocaleString("pt-BR") + " pacientes."}</div>`;
+  }
+
+  /* ---------- Toast com desfazer ---------- */
+  let toastT;
+  function toast(texto, desfazer) {
+    const el = $("#toast"); el.innerHTML = ""; const s = document.createElement("span"); s.textContent = texto; el.appendChild(s);
+    el.classList.toggle("temacao", !!desfazer);
+    if (desfazer) { const b = document.createElement("button"); b.textContent = "Desfazer"; b.onclick = () => { el.classList.remove("show"); desfazer(); }; el.appendChild(b); }
+    el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), desfazer ? 6000 : 2800);
+  }
+
+  function concluir(id, btn) {
+    const t = S.tarefas.find(x => x.id === id); if (!t) return;
+    const antes = { status: t.status, concluida_em: t.concluida_em || null };
+    const card = btn && btn.closest(".card");
+    const go = async () => {
+      try { await DB.alterar("tarefas", id, { status: "concluida", concluida_em: nowISO() }); await carregar(); render(true); if (modalAberto() && $("#modalCard").dataset.ficha) modalFicha($("#modalCard").dataset.ficha); }
+      catch (e) { toast("⚠️ " + e.message); return; }
+      const nome = primeiroNome(pac(t.paciente_id).nome);
+      toast({ feedback: `Feedback de ${nome} concluído ✓`, duvida: `Resposta repassada a ${nome} ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo],
+        () => acao(() => DB.alterar("tarefas", id, antes), "Desfeito"));
+    };
+    if (card && !matchMedia("(prefers-reduced-motion: reduce)").matches) { card.style.maxHeight = card.offsetHeight + "px"; requestAnimationFrame(() => card.classList.add("concluindo")); setTimeout(go, 650); }
+    else go();
+  }
+
   /* ================= eventos ================= */
   document.addEventListener("click", async e => {
+    const opt = e.target.closest(".picker .opt[data-id]");
+    if (opt) return escolherPac(opt.closest(".picker"), opt.dataset.id);
     const el = e.target.closest("[data-action]");
-    if (e.target.id === "modal") return fecharModal();
-    const opt = e.target.closest(".picker .opt");
-    if (opt) {
-      const pk = opt.closest(".picker"), p = pac(opt.dataset.id);
-      pk.querySelector("[name=paciente_id]").value = p.id; pk.querySelector(".pick-q").value = p.nome;
-      pk.querySelector(".sel").textContent = "CPF " + (fmtCPF(p.cpf) || "não informado");
-      pk.querySelector(".opts").classList.add("hidden");
-      const sel = pk.closest("form").querySelector("[name=pacote_id]"); if (sel) sel.innerHTML = opcoesPacote(p.id);
-      return;
-    }
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     const t = id && S.tarefas.find(x => x.id === id);
-    const dentroFicha = el.closest(".modal-card.wide");
-    const fichaId = dentroFicha && dentroFicha.querySelector("[data-action=editarPac]")?.dataset.id;
-    const marcarVolta = () => { const f = $("#modalCard form"); if (f && fichaId) f.dataset.voltar = fichaId; };
+    const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
-      case "tab": S.tab = el.dataset.tab; render(); break;
+      case "nav": ir(el.dataset.tab); break;
+      case "filtro": S.f[el.dataset.k] = el.dataset.v; S.entrar = true; render(true); break;
       case "sair": await DB.sair(); location.reload(); break;
-      case "recarregar": await acao(async () => { }, "Dados atualizados"); break;
       case "fechar": fecharModal(); break;
+      case "palette": abrirPaleta(); break;
       case "ficha": modalFicha(id); break;
       case "editarPac": abrirModal(formPaciente(pac(id))); break;
-      case "novo": modalNovo(tipo, pid || ""); if (pid) $("#modalCard form").dataset.voltar = pid; break;
-      case "toggleConcl": S.verConcluidas = !S.verConcluidas; render(); break;
-      case "concluir": await acao(async () => { await DB.alterar("tarefas", id, { status: "concluida", concluida_em: nowISO() }); if (fichaId) modalFicha(fichaId); }, "✓ Concluído"); break;
+      case "novo": modalNovo(tipo, pid || ""); if (pid && $("#modalCard form")) $("#modalCard form").dataset.voltar = pid; break;
+      case "inline": S.aberto = { id, foco: true }; render(true); break;
+      case "fecharInline": S.aberto = null; render(true); break;
+      case "concluir": concluir(id, el); break;
       case "reabrir": await acao(async () => {
         const st = t.tipo === "duvida" ? (t.resposta ? "respondida" : "aguardando_dra") : (t.tipo === "acompanhamento" && t.data_consulta ? "agendada" : "aberta");
         await DB.alterar("tarefas", id, { status: st, concluida_em: null }); if (fichaId) modalFicha(fichaId);
       }, "Reaberto"); break;
-      case "responder":
-        abrirModal(form("Resposta da Dra.", "responder", `<input type="hidden" name="id" value="${id}" />
-          <p><b>${esc(pac(t.paciente_id).nome)}</b> perguntou:</p><div class="resp" style="background:var(--lavanda);padding:10px;border-radius:6px">${esc(t.descricao)}</div>
-          <label>Resposta<textarea name="resposta" required>${esc(t.resposta || "")}</textarea></label>`)); marcarVolta(); break;
-      case "agendar":
-        abrirModal(form("Agendar consulta", "agendar", `<input type="hidden" name="id" value="${id}" /><p><b>${esc(pac(t.paciente_id).nome)}</b></p>
-          <label>Data e hora da consulta<input type="datetime-local" name="data_consulta" required value="${t.data_consulta ? toLocalInput(t.data_consulta) : ""}" /></label>`)); marcarVolta(); break;
-      case "receber": {
-        const l = S.laminas.find(x => x.id === id);
-        abrirModal(form("Lâmina recebida", "receber", `<input type="hidden" name="id" value="${id}" /><p><b>${esc(pac(l.paciente_id).nome)}</b> · enviada em ${fmtData(l.enviada_em)}</p>
-          <label>Recebida em<input type="date" name="recebida_em" value="${toDateInput(new Date())}" required /></label>
-          <label class="check"><input type="checkbox" name="criar" checked /> Criar acompanhamento para agendar consulta (${CFG.prazoAgendarDias} dias)</label>`)); marcarVolta(); break;
-      }
+      case "recebidaFicha": fecharModal(); S.tab = "laminas"; S.aberto = { id, foco: true }; S.entrar = true; render(true); break;
+      case "trocarPac": { const pk = el.closest(".picker"), f = pk.closest("form"); pk.outerHTML = picker(""); f.querySelector(".pick-q").focus(); const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(""); break; }
+      case "pickRecente": escolherPac(el.closest(".picker"), id); break;
+      case "quando": { const i = el.closest("form").querySelector("[name=data_ref]"); i.value = toLocalInput(Date.now() + (+el.dataset.h) * H); break; }
       case "excluir": {
-        const nomes = { pacientes: "esta paciente e TODO o histórico dela", pacotes: "este pacote", tarefas: "este lançamento" };
-        // confirmação dentro da página (o 1º clique arma, o 2º exclui)
-        if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.dataset.txt = el.textContent; el.textContent = "Confirmar exclusão?"; el.classList.add("btn-armado"); toast(`Clique de novo para excluir ${nomes[tab]}`); setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.textContent = el.dataset.txt; el.classList.remove("btn-armado"); } }, 4000); return; }
+        const nomes = { pacientes: "a paciente e todo o histórico", pacotes: "o pacote", tarefas: "o lançamento" };
+        if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.dataset.html = el.innerHTML; el.textContent = "Confirmar?"; el.classList.add("armado"); toast(`Toque de novo para excluir ${nomes[tab]}`); setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.innerHTML = el.dataset.html; el.classList.remove("armado"); } }, 4000); return; }
         await acao(async () => { await DB.excluir(tab, id); if (tab === "pacientes") fecharModal(); else if (pid) modalFicha(pid); }, "Excluído"); break;
       }
-      case "impCancelar": S.imp = null; render(); break;
-      case "impConfirmar": el.disabled = true; el.textContent = "Importando..."; await confirmarImport(); break;
+      case "impCancelar": S.imp = null; render(true); break;
+      case "impConfirmar": el.disabled = true; el.textContent = "Importando..."; await confirmarImport(); S.entrar = true; render(true); break;
     }
   });
+  function escolherPac(pk, id) {
+    const f = pk.closest("form"); usarRecente(id);
+    pk.outerHTML = picker(id);
+    const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(id);
+    const nx = f.querySelector("input:not([type=hidden]):not([readonly]),textarea"); if (nx && matchMedia("(min-width: 641px)").matches) nx.focus();
+  }
 
   document.addEventListener("input", e => {
-    if (e.target.id === "busca") { S.busca = e.target.value; render(); return; }
-    if (e.target.classList.contains("pick-q")) {
-      const pk = e.target.closest(".picker"), box = pk.querySelector(".opts");
-      pk.querySelector("[name=paciente_id]").value = ""; pk.querySelector(".sel").textContent = "";
-      const arr = e.target.value.trim().length >= 2 ? filtrarPacientes(e.target.value, 8) : [];
-      box.innerHTML = arr.map(p => `<div class="opt" data-id="${p.id}">${esc(p.nome)}<small>${fmtCPF(p.cpf)}</small></div>`).join("") ||
-        (e.target.value.trim().length >= 2 ? `<div class="opt muted" style="cursor:default">Não encontrei. Cadastre em Pacientes.</div>` : "");
+    const el = e.target;
+    if (el.id === "busca") { S.busca = el.value; S.focoBusca = true; render(true); return; }
+    if (el.id === "palQ") { S.palSel = 0; pintarPaleta(el.value); return; }
+    if (el.dataset.rascunho) { S.rascunho[el.dataset.rascunho] = el.value; return; }
+    if (el.classList.contains("pick-q")) {
+      const box = el.closest(".picker").querySelector(".opts");
+      const arr = el.value.trim().length >= 2 ? filtrarPacientes(el.value, 8) : [];
+      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "")}<span>${esc(p.nome)}</span><small>${p.cpf ? fmtCPF(p.cpf) : fmtTel(p.telefone)}</small></div>`).join("") ||
+        (el.value.trim().length >= 2 ? `<div class="opt muted" style="cursor:default">Não encontrei. Cadastre em Pacientes.</div>` : "");
       box.classList.toggle("hidden", !box.innerHTML);
     }
   });
+  document.addEventListener("focusout", () => setTimeout(() => { if (S.pendRender && !digitando()) render(); }, 50));
+
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!$("#app").classList.contains("hidden")) abrirPaleta(); return; }
+    if (e.key === "Escape") { if ($("#camada").innerHTML) fecharModal(); else if (S.aberto) { S.aberto = null; render(true); } return; }
+    if ($("#palette")) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); S.palSel = Math.max(0, Math.min((S.palArr || []).length - 1, S.palSel + (e.key === "ArrowDown" ? 1 : -1))); pintarPaleta($("#palQ").value); }
+      if (e.key === "Enter" && S.palArr && S.palArr[S.palSel]) { e.preventDefault(); modalFicha(S.palArr[S.palSel].id); }
+      return;
+    }
+    if (e.key === "Enter" && e.target.classList && e.target.classList.contains("pick-q")) {
+      e.preventDefault(); const o = e.target.closest(".picker").querySelector(".opt[data-id]"); if (o) escolherPac(o.closest(".picker"), o.dataset.id);
+    }
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$("#app").classList.contains("hidden")) { e.preventDefault(); abrirPaleta(); }
+  });
 
   document.addEventListener("change", async e => {
-    if (e.target.id === "arquivo" && e.target.files[0]) {
-      try { await lerArquivo(e.target.files[0]); render(); } catch (err) { console.error(err); toast("⚠️ Não consegui ler o arquivo: " + err.message); }
-    }
-    if (e.target.dataset.map) { S.imp.map[e.target.dataset.map] = +e.target.value; render(); }
+    if (e.target.id === "arquivo" && e.target.files[0]) await abrirArquivo(e.target.files[0]);
+    if (e.target.dataset.map) { S.imp.map[e.target.dataset.map] = +e.target.value; render(true); }
   });
+  async function abrirArquivo(f) { try { await lerArquivo(f); S.entrar = true; render(true); } catch (err) { console.error(err); toast("⚠️ Não consegui ler o arquivo: " + err.message); } }
+  document.addEventListener("dragover", e => { const d = e.target.closest && e.target.closest("#dropzone"); if (d) { e.preventDefault(); d.classList.add("over"); } });
+  document.addEventListener("dragleave", e => { const d = e.target.closest && e.target.closest("#dropzone"); if (d) d.classList.remove("over"); });
+  document.addEventListener("drop", e => { const d = e.target.closest && e.target.closest("#dropzone"); if (d) { e.preventDefault(); d.classList.remove("over"); if (e.dataTransfer.files[0]) abrirArquivo(e.dataTransfer.files[0]); } });
 
   document.addEventListener("submit", async e => {
     e.preventDefault();
     if (e.target.id === "loginForm") {
       const fd = new FormData(e.target); $("#loginErro").textContent = "";
-      try { const u = await DB.entrar(fd.get("email"), fd.get("senha")); await iniciar(u); } catch (err) { $("#loginErro").textContent = err.message; }
+      try { const u = await DB.entrar(fd.get("email"), fd.get("senha")); await iniciar(MODO === "demo" ? "Equipe" : u); } catch (err) { $("#loginErro").textContent = err.message; }
       return;
     }
     const f = e.target.closest("form[data-form]");
-    if (f) { const b = f.querySelector("[type=submit]"); b.disabled = true; await salvar(f.dataset.form, new FormData(f), f); b.disabled = false; }
+    if (!f) return;
+    const pid = f.querySelector("[name=paciente_id]"); if (pid && pid.value) usarRecente(pid.value);
+    const b = f.querySelector("[type=submit]"); if (b) b.disabled = true;
+    const inline = f.dataset.inline;
+    if (document.activeElement) document.activeElement.blur();
+    if (f.dataset.form === "responder") delete S.rascunho[inline];
+    await salvar(f.dataset.form, new FormData(f), f);
+    if (inline) { S.aberto = null; render(true); }
+    if (b && b.isConnected) b.disabled = false;
   });
-
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#modal").classList.contains("hidden")) fecharModal(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#app").classList.contains("hidden") && $("#modal").classList.contains("hidden")) acao(async () => { }); });
-  $("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) { S.tab = b.dataset.tab; render(); } });
 
   /* ================= início ================= */
   async function iniciar(user) {
+    S.eu = user || "";
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
-    $("#usuario").textContent = user; $("#marca").textContent = CFG.nome;
-    $("#demoBanner").classList.toggle("hidden", MODO !== "demo");
-    if (MODO === "artefato") $("[data-action=sair]").classList.add("hidden");
-    $("#view").innerHTML = `<p class="empty">Carregando...</p>`;
+    $("#euNome").textContent = S.eu || "Equipe"; $("#euAv").outerHTML = av(S.eu || "Equipe").replace('class="av ', 'id="euAv" class="av ');
+    if (MODO === "supabase") $("[data-action=sair]").classList.remove("hidden");
+    renderNav();
+    $("#view").innerHTML = `<p class="muted" style="padding:40px 0">Carregando...</p>`;
     if (MODO === "artefato") {
-      // dados chegam ao vivo; quando alguém da equipe lança algo, a tela atualiza sozinha
+      // os dados chegam ao vivo: quando alguém da equipe lança algo, a tela atualiza sozinha
       let pronto = false, t;
-      const lento = setTimeout(() => { if (!pronto) $("#view").innerHTML = `<p class="empty">Os dados estão demorando para chegar. Confira a internet; a tela atualiza sozinha.</p>`; }, 10e3);
-      DB.assinar((ok) => {
+      const lento = setTimeout(() => { if (!pronto) $("#view").innerHTML = `<p class="muted" style="padding:40px 0">Os dados estão demorando para chegar. Confira a internet; a tela atualiza sozinha.</p>`; }, 10e3);
+      DB.assinar(ok => {
         if (!ok) return;
-        if (!pronto) { pronto = true; clearTimeout(lento); }
-        clearTimeout(t); t = setTimeout(async () => { await carregar(); if (S.tab !== "importar" || !S.imp) render(); }, 60);
-      }, e => { clearTimeout(lento); $("#view").innerHTML = `<p class="erro">Não foi possível acessar os dados (${esc(e && e.code || "erro")}). Peça acesso de Colaborador a quem compartilhou esta página.</p>`; });
+        const primeira = !pronto; if (primeira) { pronto = true; clearTimeout(lento); }
+        clearTimeout(t); t = setTimeout(async () => { await carregar(); if (primeira) S.entrar = true; if (!(S.tab === "importar" && S.imp)) render(primeira); }, 60);
+      }, e => { clearTimeout(lento); $("#view").innerHTML = `<div class="ph"><div><h2>Sem acesso aos dados</h2><p>Peça a quem compartilhou esta página acesso de Colaborador. (${esc(e && e.code || "erro")})</p></div></div>`; });
     } else {
-      try { await carregar(); render(); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
+      try { await carregar(); S.entrar = true; render(true); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
     }
-    setInterval(() => { if ($("#modal").classList.contains("hidden") && S.tab !== "importar" && S.tab !== "pacientes") render(); }, 60e3); // atualiza contagem de horas
+    // atualiza os relógios (anéis e prazos) a cada minuto
+    setInterval(() => { if (!modalAberto() && !S.aberto && S.tab !== "importar") render(); }, 60e3);
   }
   (async () => {
     if (CFG.supabaseUrl && CFG.supabaseAnonKey) { MODO = "supabase"; DB = supaDB(); }
     else if (window.claude && typeof window.claude.use === "function") {
-      $("#app").classList.remove("hidden"); $("#view").innerHTML = `<p class="empty">Conectando...</p>`;
+      $("#app").classList.remove("hidden"); $("#view").innerHTML = `<p class="muted" style="padding:40px 0">Conectando...</p>`;
       const [db, userNs] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
       if (db) {
         MODO = "artefato"; DB = artDB(db, userNs);
         const me = userNs ? await userNs.me() : null;
         return iniciar((me && me.name) || "");
       }
-      $("#view").innerHTML = `<div class="head"><div><h2>Sem acesso aos dados</h2><p>Entre na sua conta Claude e peça a quem compartilhou esta página acesso de <b>Colaborador</b>.</p></div></div>`;
+      $("#view").innerHTML = `<div class="ph"><div><h2>Sem acesso aos dados</h2><p>Entre na sua conta Claude e peça a quem compartilhou esta página acesso de <b>Colaborador</b>.</p></div></div>`;
       return;
     } else { MODO = "demo"; DB = demoDB(); $("#loginForm [name=email]").value = "demo@consultorio"; $("#loginForm [name=senha]").value = "demo"; }
     const u = await DB.sessao();
-    if (u) iniciar(u); else $("#login").classList.remove("hidden");
+    if (u) iniciar(MODO === "demo" ? "Equipe" : u); else $("#login").classList.remove("hidden");
   })();
 })();
