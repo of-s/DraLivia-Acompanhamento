@@ -690,3 +690,11 @@ button.row.espera .st { display: flex; }
 .ult-imp:hover { background: rgba(255,255,255,.24); }
 .row.imp { align-items: start; }
 .row.imp .st + .st { margin-top: 6px; }
+
+/* "Sem prazo" recolhido: o título vira um botão */
+.sec-tog { width: 100%; border: 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: 14px; padding: 12px 14px; cursor: pointer; font-family: inherit; margin-top: 18px; }
+.sec-tog:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 35%, var(--line)); }
+.sec-tog .tog-txt { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 700; color: var(--brand); }
+.sec-tog .ic { color: var(--brand); transition: transform .25s; transform: rotate(90deg); }
+.sec-tog.aberto { margin-bottom: 8px; }
+.sec-tog.aberto .ic { transform: rotate(-90deg); }

@@ -661,7 +661,10 @@
     if (!arr.length) return vz;
     const L = arr.filter(atrasada).sort(porPrazo), H24 = arr.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).sort(porPrazo);
     const P = arr.filter(t => t.prazo && new Date(t.prazo) - Date.now() >= D).sort(porPrazo), N = arr.filter(t => !t.prazo);
-    return [[L, "Atrasados", "late"], [H24, "Para hoje"], [P, "Próximos dias"], [N, "Sem prazo"]].filter(g => g[0].length).map(([a, tt, c]) => secT(tt, a.length, "", c) + grupo(a)).join("");
+    const comPrazo = [[L, "Atrasados", "late"], [H24, "Para hoje"], [P, "Próximos dias"]].filter(g => g[0].length).map(([a, tt, c]) => secT(tt, a.length, "", c) + grupo(a)).join("");
+    // "Sem prazo" fica recolhido; um toque no título abre a lista
+    const semPrazo = N.length ? `<button class="sec-t sec-tog ${S.semPrazoAberto ? "aberto" : ""}" data-action="toggleSemPrazo" aria-expanded="${!!S.semPrazoAberto}">Sem prazo<span class="q">${N.length}</span><span class="sp"></span><span class="tog-txt">${S.semPrazoAberto ? "Esconder" : "Ver"}</span>${ic("seta", "sm")}</button>` + (S.semPrazoAberto ? grupo(N) : "") : "";
+    return comPrazo + semPrazo;
   }
 
   /* ---------- Hoje ---------- */
@@ -1106,6 +1109,7 @@
       case "avisos": abrirAvisos(); break;
       case "mais": abrirMais(); break;
       case "verImps": abrirImportacoes(); break;
+      case "toggleSemPrazo": S.semPrazoAberto = !S.semPrazoAberto; render(true); break;
       case "ficha": modalFicha(id); break;
       case "editarPac": abrirModal(formPaciente(pac(id)), "sheet", "Editar paciente"); break;
       case "editarTarefa": modalEditar(id); break;
