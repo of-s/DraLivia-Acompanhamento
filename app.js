@@ -476,6 +476,8 @@
   const CORES = ["#5E2F5A", "#7448A6", "#2F5FA8", "#1E7F78", "#B2466B", "#8A5A1E", "#4F5F86", "#A0524F", "#3D7A4F"];
   const iniciais = n => { const p = String(n || "?").trim().split(/\s+/).filter(w => /^\p{L}/u.test(w)); if (!p.length) return "?"; return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
   const corDe = n => { let h = 0; for (const c of String(n)) h = (h * 33 + c.charCodeAt(0)) | 0; return CORES[Math.abs(h) % CORES.length]; };
+  // Fotos de perfil (a da Dra. entra quando chegar; até lá, o logo)
+  const fotoEu = () => ehDra() ? (CFG.fotoDra || "icones/logo.png") : (CFG.fotoEquipe || "icones/foto-equipe.jpg");
   const av = (nome, cls = "") => `<span class="av ${cls}" style="background:${corDe(nome)}">${esc(iniciais(nome))}</span>`;
   const relTempo = ms => { const a = Math.abs(ms); return a < H ? Math.max(1, Math.round(a / 60e3)) + " min" : a < D ? Math.round(a / H) + "h" : Math.round(a / D) + (Math.round(a / D) === 1 ? " dia" : " dias"); };
   const estado = t => { if (!t.prazo) return "ok"; const d = new Date(t.prazo) - Date.now(); return d < 0 ? "late" : d < D ? "soon" : "ok"; };
@@ -568,7 +570,7 @@
     const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
     const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
     $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
-    $("#sideEu").innerHTML = `${av(S.eu || "Equipe", "s")}<div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
+    $("#sideEu").innerHTML = `<img class="av s av-foto" src="${fotoEu()}" alt=""/><div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
     const maisN = c.duvidas.n + c.retornos.n;
     $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
@@ -577,7 +579,8 @@
     const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
     $("#top").innerHTML = `<div class="tt">${titulo}</div>
       <button class="searchbar" data-action="palette" aria-label="Buscar paciente">${ic("search", "sm")}<span>Buscar paciente</span><kbd>Ctrl K</kbd></button>
-      <button class="icon-btn" data-action="avisos" aria-label="Avisos">${ic("sino")}${nAv ? `<span class="bdg">${nAv}</span>` : ""}</button>`;
+      <button class="icon-btn" data-action="avisos" aria-label="Avisos">${ic("sino")}${nAv ? `<span class="bdg">${nAv}</span>` : ""}</button>
+      <button class="eu-foto" data-action="mais" aria-label="Meu perfil e opções"><img src="${fotoEu()}" alt=""/></button>`;
   }
 
   // Não redesenha enquanto alguém digita (os dados chegam ao vivo de outras pessoas)
