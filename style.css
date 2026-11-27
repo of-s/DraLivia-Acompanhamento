@@ -781,3 +781,9 @@ button.row.espera .st { display: flex; }
 /* ---------- Tema (3 opções) ---------- */
 .pills.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pills.tres .pill span { height: 46px; font-size: 14px; }
+
+/* logo real da Dra. Lívia (círculo) */
+img.logo { border-radius: 50%; background: none; object-fit: cover; box-shadow: 0 0 0 2px color-mix(in srgb, #D9A0A8 70%, transparent); }
+.login-box img.logo { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 6px; box-shadow: 0 0 0 3px #E7B9BE, 0 22px 40px -18px rgba(94,47,90,.65); }
+.brand img.logo { width: 44px; height: 44px; }
+img.av-logo { object-fit: cover; border-radius: 50%; padding: 0; background: none; }

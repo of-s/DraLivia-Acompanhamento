@@ -8,7 +8,7 @@
 <title>Acompanhamento Dra. Lívia</title>
 <!-- app na tela inicial do celular -->
 <link rel="manifest" href="manifest.json"/>
-<link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png"/>
+<link rel="icon" type="image/png" href="icones/favicon.png"/>
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -17,17 +17,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
-<link rel="stylesheet" href="style.css?v=20261128a"/>
+<link rel="stylesheet" href="style.css?v=20261128b"/>
 </head>
 <body>
 <section id="login" class="login hidden">
   <div class="login-box">
-    <div class="logo">L</div>
+    <img class="logo" src="icones/logo.png" alt="Dra. Lívia Horovitz"/>
     <h1>Acompanhamento</h1>
     <p class="login-sub">Quem está entrando?</p>
     <form id="loginForm">
       <div class="quem">
-        <label class="quem-i"><input type="radio" name="perfil" value="livia"/><span><span class="av" style="background:#5E2F5A">DL</span><b>Dra. Lívia</b></span></label>
+        <label class="quem-i"><input type="radio" name="perfil" value="livia"/><span><img class="av av-logo" src="icones/logo.png" alt=""/><b>Dra. Lívia</b></span></label>
         <label class="quem-i"><input type="radio" name="perfil" value="equipe"/><span><span class="av" style="background:#2F5FA8">EQ</span><b>Equipe</b></span></label>
       </div>
       <div id="senhaBox" class="senha-box">
@@ -43,7 +43,7 @@
 
 <div id="app" class="hidden">
   <aside class="side">
-    <div class="brand"><div class="logo">L</div><div><b>Dra. Lívia</b><span>Acompanhamento</span></div></div>
+    <div class="brand"><img class="logo" src="icones/logo.png" alt="Dra. Lívia Horovitz"/><div><b>Dra. Lívia</b><span>Acompanhamento</span></div></div>
     <button class="side-new" data-action="novo" data-tipo="menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo registro</button>
     <nav id="sidenav"></nav>
     <div class="grow"></div>
@@ -59,7 +59,7 @@
 <div id="camada"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.45.4.min.js"></script>
-<script src="config.js?v=20261128a"></script>
-<script src="app.js?v=20261128a"></script>
+<script src="config.js?v=20261128b"></script>
+<script src="app.js?v=20261128b"></script>
 </body>
 </html>
