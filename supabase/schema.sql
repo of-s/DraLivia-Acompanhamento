@@ -67,6 +67,8 @@ alter table public.tarefas add column if not exists pago_em   timestamptz;
 alter table public.tarefas add column if not exists forma_pagamento text check (forma_pagamento in ('pix','cartao'));
 alter table public.pacotes add column if not exists forma_pagamento text check (forma_pagamento in ('pix','cartao'));
 alter table public.tarefas add column if not exists lamina_em date;
+alter table public.tarefas add column if not exists lamina_info_em  timestamptz;  -- quando a Dra./equipe informou no app
+alter table public.tarefas add column if not exists lamina_info_por text;         -- 'dra' ou 'equipe'
 alter table public.tarefas add column if not exists pacote_id uuid references public.pacotes(id) on delete set null;
 
 create index if not exists tarefas_aberto_idx on public.tarefas (tipo, status, prazo);

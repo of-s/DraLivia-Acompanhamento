@@ -512,3 +512,7 @@ textarea { min-height: 96px; resize: vertical; }
   .sq .l { font-size: 14px; }
   .sq-top .tag { font-size: 10.5px; padding: 2px 6px; }
 }
+button.row.espera { width: 100%; border: 0; background: none; font: inherit; text-align: left; }
+button.row.espera + button.row.espera { border-top: 1px solid var(--line); }
+button.row.espera .mid { display: block; }
+button.row.espera .st { display: flex; }
