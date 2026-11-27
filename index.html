@@ -3,47 +3,41 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="theme-color" content="#5E2F5A"/>
 <meta name="robots" content="noindex, nofollow"/>
 <title>Acompanhamento Dra. Lívia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
 <link rel="stylesheet" href="style.css"/>
 </head>
 <body>
 <section id="login" class="login hidden">
   <div class="login-box">
-    <div class="mono">L</div>
-    <p class="eyebrow">Consultório Dra. Lívia</p>
-    <h1>Acompanhamento</h1>
+    <div class="logo">L</div>
+    <h1>Acompanhamento<br/>Dra. Lívia</h1>
     <form id="loginForm">
       <label>E-mail<input type="email" name="email" id="loginEmail" required autocomplete="username"/></label>
       <label>Senha<input type="password" name="senha" id="loginSenha" required autocomplete="current-password"/></label>
-      <button class="btn pri" type="submit">Entrar</button>
+      <button class="btn pri big" type="submit">Entrar</button>
       <p id="loginErro" class="erro"></p>
     </form>
   </div>
 </section>
 
-<div id="app" class="shell hidden">
+<div id="app" class="hidden">
   <aside class="side">
-    <div class="brand"><div class="mono">L</div><div><b>Acompanhamento</b><span>Consultório Dra. Lívia</span></div></div>
+    <div class="brand"><div class="logo">L</div><div><b>Dra. Lívia</b><span>Acompanhamento</span></div></div>
+    <button class="side-new" data-action="novo" data-tipo="menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo registro</button>
     <nav id="sidenav"></nav>
     <div class="grow"></div>
-    <div class="eu"><span id="euAv" class="av"></span><span id="euNome"></span></div>
+    <div id="sideEu" class="side-eu"></div>
   </aside>
   <div class="main">
-    <header class="topbar">
-      <div class="mono">L</div>
-      <h1 id="titulo">Início</h1>
-      <span class="sp"></span>
-      <button class="searchbtn" data-action="palette" aria-label="Buscar paciente"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar paciente</span><kbd>Ctrl K</kbd></button>
-      <button class="btn ghost sm hidden" data-action="sair">Sair</button>
-    </header>
+    <header class="top" id="top"></header>
     <main id="view" class="view"></main>
   </div>
-  <nav class="bottomnav" id="bottomnav"></nav>
-  <button class="fab" data-action="novo" data-tipo="menu" aria-label="Lançar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <nav class="tabbar" id="tabbar"></nav>
 </div>
 
 <div id="camada"></div>

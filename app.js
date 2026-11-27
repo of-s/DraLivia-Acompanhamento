@@ -388,49 +388,50 @@
 
   /* ================= interface ================= */
   const ICONS = {
-    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
-    feedback: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
-    cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-    lamina: '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><circle cx="13" cy="12" r="2"/><path d="M6.5 8v8"/>',
-    duvida: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5h.01"/>',
-    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6 6 0 0 1 3.5 5.8"/>',
+    home: '<path d="M3.5 10.2 12 3.5l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1Z"/>',
+    ret: '<path d="M20.5 12a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.2-4.2A8.5 8.5 0 1 1 20.5 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    lam: '<rect x="2.5" y="8" width="19" height="8" rx="2"/><circle cx="13.5" cy="12" r="1.8"/><path d="M6.5 8v8"/>',
+    duv: '<circle cx="12" cy="12" r="8.8"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 17h.01"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.4M18.3 14.4a5.8 5.8 0 0 1 3 5.6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-    x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8Z"/><path d="M9.2 8.8c.2 3 3 5.8 6 6l1-1.6-1.9-1-1 .9c-1-.4-1.9-1.3-2.3-2.3l.9-1-1-1.9Z"/>',
-    upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v5h16v-5"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
-    send: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4Z"/>',
-    seta: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
-    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
-    spark: '<path d="M12 3c.4 4.4 2.6 6.6 7 7-4.4.4-6.6 2.6-7 7-.4-4.4-2.6-6.6-7-7 4.4-.4 6.6-2.6 7-7Z"/>',
-    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    reabrir: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
-    pag: '<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
-    sino: '<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>',
-    hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>'
+    search: '<circle cx="11" cy="11" r="6.8"/><path d="m20 20-3.9-3.9"/>',
+    check: '<path d="m5 12.5 4.4 4.4L19 7.4"/>',
+    x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    wa: '<path d="M4 20l1.2-3.8A8.2 8.2 0 1 1 8 19Z"/><path d="M9.3 8.7c.1 3 3 6 6 6.1l1-1.5-1.9-1-1 .9a4.4 4.4 0 0 1-2.4-2.4l.9-1-1-1.9Z"/>',
+    upload: '<path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+    clock: '<circle cx="12" cy="12" r="8.8"/><path d="M12 7.5V12l3 2"/>',
+    box: '<path d="M3.5 7.6 12 3.5l8.5 4.1v8.8L12 20.5l-8.5-4.1Z"/><path d="M3.5 7.6 12 11.7l8.5-4.1M12 11.7v8.8"/>',
+    pag: '<rect x="2.8" y="5.5" width="18.4" height="13" rx="2.8"/><path d="M2.8 10h18.4M6.8 14.8h3.6"/>',
+    hour: '<path d="M6.5 3.5h11M6.5 20.5h11M7.5 3.5c0 4.6 9 4.6 9 8.5s-9 3.9-9 8.5M16.5 3.5c0 4.6-9 4.6-9 8.5s9 3.9 9 8.5"/>',
+    sino: '<path d="M6.2 9.6a5.8 5.8 0 0 1 11.6 0c0 5.6 2.2 7.1 2.2 7.1H4s2.2-1.5 2.2-7.1Z"/><path d="M10.2 20a2 2 0 0 0 3.6 0"/>',
+    send: '<path d="M20.5 3.5 10 14"/><path d="m20.5 3.5-6.6 17-3.9-6.5-6.5-3.9Z"/>',
+    seta: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+    voltar: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
+    edit: '<path d="M4 20h4.2L19.4 8.8a2.1 2.1 0 0 0-3-3L5 17v3Z"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+    reabrir: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    dra: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/><path d="M15.5 15.5v2.5a1.5 1.5 0 0 0 3 0"/>'
   };
   const ic = (n, c = "") => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
-  const PAGINAS = {
-    inicio: { t: "Início", i: "home" }, feedback: { t: "Feedback 72h", i: "feedback", curto: "Feedback" },
-    consultas: { t: "Consultas pagas", i: "cal", curto: "Consultas" }, pacotes: { t: "Pacotes", i: "lamina" },
-    duvidas: { t: "Dúvidas", i: "duvida" }, pacientes: { t: "Pacientes", i: "users" }, importar: { t: "Importar do DS", i: "upload" }
-  };
-  const CORES = ["#643660", "#8C4479", "#9A6B8F", "#5B4A8B", "#3F6E73", "#A0524F", "#6E5A3A", "#4E6A8C"];
-  const iniciais = n => { const p = String(n || "?").trim().split(/\s+/).filter(w => /^\p{L}/u.test(w)); if (!p.length) p.push("?"); return ((p[0] || "")[0] || "?").toUpperCase() + (p.length > 1 ? (p[p.length - 1][0] || "").toUpperCase() : ""); };
+  const TY = { feedback: "ret", duvida: "duv", aguardando: "lam", pagar: "pag", agendar: "con", agendada: "con", feita: "con", pacote: "pac" };
+  const CORES = ["#5E2F5A", "#7448A6", "#2F5FA8", "#1E7F78", "#B2466B", "#8A5A1E", "#4F5F86", "#A0524F", "#3D7A4F"];
+  const iniciais = n => { const p = String(n || "?").trim().split(/\s+/).filter(w => /^\p{L}/u.test(w)); if (!p.length) return "?"; return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
   const corDe = n => { let h = 0; for (const c of String(n)) h = (h * 33 + c.charCodeAt(0)) | 0; return CORES[Math.abs(h) % CORES.length]; };
   const av = (nome, cls = "") => `<span class="av ${cls}" style="background:${corDe(nome)}">${esc(iniciais(nome))}</span>`;
   const relTempo = ms => { const a = Math.abs(ms); return a < H ? Math.max(1, Math.round(a / 60e3)) + " min" : a < D ? Math.round(a / H) + "h" : Math.round(a / D) + (Math.round(a / D) === 1 ? " dia" : " dias"); };
   const estado = t => { if (!t.prazo) return "ok"; const d = new Date(t.prazo) - Date.now(); return d < 0 ? "late" : d < D ? "soon" : "ok"; };
-  const chipPrazo = t => {
+  const tagPrazo = t => {
     if (!t.prazo) return "";
     const d = new Date(t.prazo) - Date.now(), e = estado(t);
-    return e === "late" ? `<span class="chip late"><span class="pt"></span>atrasado há ${relTempo(d)}</span>` : e === "soon" ? `<span class="chip soon">${ic("clock", "sm")}vence em ${relTempo(d)}</span>` : `<span class="chip">faltam ${relTempo(d)}</span>`;
+    return e === "late" ? `<span class="tag late"><span class="p"></span>atrasado ${relTempo(d)}</span>` : e === "soon" ? `<span class="tag soon">vence em ${relTempo(d)}</span>` : `<span class="tag">faltam ${relTempo(d)}</span>`;
   };
-  const diaHora = v => { const d = new Date(v); return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "") + " · " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+  const diaHora = v => { const d = new Date(v); return d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "") + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+  const quandoCurto = v => { const d = new Date(v), hoje = new Date(); const dd = Math.round((new Date(d.toDateString()) - new Date(hoje.toDateString())) / D);
+    const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); return dd === 0 ? "hoje " + h : dd === -1 ? "ontem " + h : dd === 1 ? "amanhã " + h : fmtDH(v); };
+  const plural = (n, um, varios) => n === 1 ? um : varios;
   const waTexto = (tel, txt) => { const l = waLink(tel); return l ? l + (txt ? "?text=" + encodeURIComponent(txt) : "") : ""; };
   const MSG = Object.assign({
     feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
@@ -440,26 +441,13 @@
     pendente_consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para agendarmos sua consulta, falta o pagamento da consulta. Posso te enviar os dados?",
     pendente_complemento: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Como o prazo da consulta anterior venceu, falta o complemento para uma nova consulta. Posso te enviar os dados?"
   }, CFG.mensagens || {});
-  const FORMA = { pix: "Pix", cartao: "Cartão" };
-  const formaChip = f => f && FORMA[f] ? `<span class="chip">${ic("pag", "sm")}${FORMA[f]}</span>` : "";
-  // Botões grandes de Pix / Cartão (um toque)
-  const pillsForma = (sel = "") => `<div class="pills">${Object.entries(FORMA).map(([v, l]) => `<label class="pill"><input type="radio" name="forma" value="${v}" ${sel === v ? "checked" : ""}/><span>${v === "pix" ? "◆" : "▭"} ${l}</span></label>`).join("")}</div>`;
-  const PAG = { pago: "Pago", pendente_lamina: "Falta pagar a lâmina", pendente_consulta: "Falta pagar nova consulta", pendente_complemento: "Falta complementar (prazo vencido)" };
   const msg = (k, p, extra = {}) => MSG[k].replace("{nome}", primeiroNome(p.nome)).replace("{resposta}", extra.resposta || "");
+  const FORMA = { pix: "Pix", cartao: "Cartão" };
+  const formaTag = f => f && FORMA[f] ? `<span class="tag">${FORMA[f]}</span>` : "";
+  const pillsForma = () => `<div class="pills">${Object.entries(FORMA).map(([v, l]) => `<label class="pill"><input type="radio" name="forma" value="${v}"/><span>${ic(v === "pix" ? "send" : "pag", "sm")}${l}</span></label>`).join("")}</div>`;
+  const PAG = { pago: "Pago", pendente_lamina: "Falta pagar a lâmina", pendente_consulta: "Falta pagar nova consulta", pendente_complemento: "Falta complementar" };
 
-  function anel(t) {
-    const r = 19, c = 2 * Math.PI * r;
-    const total = Math.max(1, new Date(t.prazo) - new Date(t.data_ref)), rest = new Date(t.prazo) - Date.now();
-    const f = Math.min(1, Math.max(0, rest / total)), e = estado(t);
-    const txt = rest < 0 ? "!" : rest < D ? Math.max(1, Math.round(rest / H)) + "h" : Math.round(rest / D) + "d";
-    return `<div class="anel ${e}" title="Prazo de ${CFG.prazoFeedbackHoras}h"><svg viewBox="0 0 46 46"><circle class="trilho" cx="23" cy="23" r="${r}"/>
-      <circle class="arco" cx="23" cy="23" r="${r}" style="--c:${c.toFixed(1)};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${(c * (1 - (e === "late" ? 1 : f))).toFixed(1)}"/></svg><b>${txt}</b></div>`;
-  }
-
-  /* ---------- estado da interface ---------- */
-  Object.assign(S, { tab: "inicio", f: { feedback: "pend", duvidas: "dra", consultas: "abertas" }, aberto: null, rascunho: {}, recentes: [], eu: "", entrar: true, pendRender: false });
-  const usarRecente = pid => { S.recentes = [pid, ...S.recentes.filter(x => x !== pid)].slice(0, 5); };
-
+  /* ---------- regras do consultório ---------- */
   const fb = () => abertas("feedback");
   const dvDra = () => abertas("duvida").filter(t => t.status === "aguardando_dra");
   const dvRep = () => abertas("duvida").filter(t => t.status === "respondida");
@@ -471,27 +459,56 @@
   const acAg = () => naEtapa("agendar"), acMarc = () => naEtapa("agendada"), acPagar = () => naEtapa("pagar"), acEspera = () => naEtapa("aguardando");
   const recente = t => laminaEm(t) && Date.now() - new Date(laminaEm(t) + "T23:59") < D;
   const comSaldo = () => S.pacientes.filter(p => saldoPaciente(p.id) > 0);
-  try { S.visao = localStorage.getItem("livia_visao") || ""; } catch (e) { S.visao = ""; }
+  const tipoDe = t => t.tipo === "acompanhamento" ? TY[etapa(t)] : TY[t.tipo];
 
+  Object.assign(S, { tab: "hoje", f: { inbox: "tudo", retornos: "pend", consultas: "", duvidas: "dra" }, aberto: null, rascunho: {}, recentes: [], eu: "", entrar: true, pendRender: false });
+  try { S.visao = localStorage.getItem("livia_visao") || ""; } catch (e) { S.visao = ""; }
+  const ehDra = () => S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
+  const usarRecente = pid => { S.recentes = [pid, ...S.recentes.filter(x => x !== pid)].slice(0, 5); };
+
+  // O que cada visão precisa fazer
+  function caixa() {
+    if (ehDra()) return { retornos: fb(), duvidas: dvDra(), laminas: acEspera() };
+    return { agendar: acAg(), pagamentos: acPagar(), duvidas: dvRep() };
+  }
+  function avisos() {
+    const a = [];
+    if (ehDra()) {
+      fb().filter(t => estado(t) !== "ok").forEach(t => a.push(t));
+      dvDra().filter(t => Date.now() - new Date(t.data_ref) < D || estado(t) !== "ok").forEach(t => a.push(t));
+    } else {
+      acAg().filter(t => laminaEm(t) && Date.now() - new Date(laminaEm(t) + "T23:59") < 2 * D).forEach(t => a.push(t));
+      dvRep().forEach(t => a.push(t));
+      acAg().filter(atrasada).forEach(t => a.includes(t) || a.push(t));
+    }
+    return a;
+  }
   function contagens() {
-    const f = fb(), a = acAg();
+    const late = arr => arr.filter(atrasada).length;
     return {
-      feedback: { n: f.length, late: f.filter(atrasada).length },
-      consultas: { n: a.length + acPagar().length, late: a.filter(atrasada).length },
-      duvidas: { n: dvDra().length + dvRep().length, late: [...dvDra(), ...dvRep()].filter(atrasada).length }
+      retornos: { n: fb().length, late: late(fb()) },
+      consultas: { n: acAg().length + acPagar().length, late: late(acAg()) },
+      duvidas: { n: dvDra().length + dvRep().length, late: late([...dvDra(), ...dvRep()]) }
     };
   }
 
-  function renderNav() {
+  /* ---------- casca: menu lateral, barra inferior, topo ---------- */
+  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS" };
+  function renderCasca() {
     const c = contagens();
-    const item = k => { const n = c[k]; return n ? `<span class="cnt ${n.late ? "late" : ""}">${n.late || n.n}</span>` : ""; };
-    $("#sidenav").innerHTML = Object.entries(PAGINAS).filter(([k]) => k !== "importar").map(([k, p]) =>
-      `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(p.i)}${p.t}${c[k] ? item(k) : ""}</button>`).join("");
-    $("#bottomnav").innerHTML = ["inicio", "feedback", "consultas", "pacotes", "duvidas"].map(k => {
-      const p = PAGINAS[k], n = c[k];
-      return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(p.i)}<span>${p.curto || p.t}</span>${n && n.n ? `<span class="dot ${n.late ? "" : "calm"}">${n.late || n.n}</span>` : ""}</button>`;
-    }).join("");
-    $("#titulo").textContent = PAGINAS[S.tab].t;
+    const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
+    const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
+    $("#sidenav").innerHTML = item("hoje", "home") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
+    $("#sideEu").innerHTML = `${av(S.eu || "Equipe", "s")}<div><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>`;
+    const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
+    const maisN = c.duvidas.n;
+    $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + tb("retornos", "ret", "Retornos") + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
+      `<button class="${["duvidas", "pacotes", "pacientes", "importar"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
+    const nAv = avisos().length, hr = new Date().getHours();
+    const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
+    $("#top").innerHTML = `<div class="tt">${titulo}</div>
+      <button class="searchbar" data-action="palette" aria-label="Buscar paciente">${ic("search", "sm")}<span>Buscar paciente</span><kbd>Ctrl K</kbd></button>
+      <button class="icon-btn" data-action="avisos" aria-label="Avisos">${ic("sino")}${nAv ? `<span class="bdg">${nAv}</span>` : ""}</button>`;
   }
 
   // Não redesenha enquanto alguém digita (os dados chegam ao vivo de outras pessoas)
@@ -499,418 +516,403 @@
   function render(force) {
     if (!force && digitando()) { S.pendRender = true; return; }
     S.pendRender = false;
-    renderNav();
+    renderCasca();
     const v = $("#view"), y = window.scrollY;
-    const f = { inicio: vInicio, feedback: vFeedback, consultas: vConsultas, pacotes: vPacotes, duvidas: vDuvidas, pacientes: vPacientes, importar: vImportar }[S.tab];
+    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar }[S.tab];
     v.innerHTML = (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
     if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
     S.entrar = false;
-    if (S.tab === "pacientes") { const i = $("#busca"); if (i && S.focoBusca) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
-    const ta = S.aberto && $(`#view [data-inline="${S.aberto.id}"] input, #view [data-inline="${S.aberto.id}"] textarea`);
-    if (ta && S.aberto.foco) { ta.focus(); S.aberto.foco = false; }
+    if (S.tab === "pacientes" && S.focoBusca) { const i = $("#busca"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    const alvo = S.aberto && S.aberto.foco && $(`#view [data-exp="${S.aberto.id}"] input:not([type=hidden]):not([type=checkbox]), #view [data-exp="${S.aberto.id}"] textarea`);
+    if (alvo) { alvo.focus(); S.aberto.foco = false; }
   }
   function contarAnimado(root) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     root.querySelectorAll("[data-count]").forEach(el => {
-      const alvo = +el.dataset.count; if (!alvo) return; const t0 = performance.now(), dur = 700;
-      const passo = t => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(passo); };
+      const alvo = +el.dataset.count; if (!alvo) return; const t0 = performance.now();
+      const passo = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(passo); };
       el.textContent = "0"; requestAnimationFrame(passo);
     });
   }
   function ir(tab) { S.tab = tab; S.entrar = true; S.aberto = null; fecharModal(); render(true); }
 
-  const vazio = (titulo, sub, iconName = "check") => `<div class="vazio"><div class="bolha">${ic(iconName, "lg")}</div><b>${titulo}</b>${sub || ""}</div>`;
-  const ph = (titulo, sub, acts = "") => `<div class="ph"><div><h2>${titulo}</h2>${sub ? `<p>${sub}</p>` : ""}</div><span class="sp"></span><div class="acts">${acts}</div></div>`;
-  const seg = (k, ops) => `<div class="seg" role="tablist">${ops.map(([v, l, n]) => `<button class="${S.f[k] === v ? "on" : ""}" data-action="filtro" data-k="${k}" data-v="${v}">${l}${n != null ? `<span class="k">${n}</span>` : ""}</button>`).join("")}</div>`;
+  /* ---------- componentes ---------- */
+  const vazio = (titulo, sub = "", icone = "check", ok = true) => `<div class="vazio"><div class="ilu ${ok ? "" : "n"}">${ic(icone, "lg")}</div><b>${titulo}</b>${sub}</div>`;
+  const secT = (titulo, n, extra = "", cls = "") => `<div class="sec-t ${cls}">${titulo}${n != null ? `<span class="q">${n}</span>` : ""}<span class="sp"></span>${extra}</div>`;
+  const grupo = (arr, fn = linha) => `<div class="group">${arr.map(fn).join("")}</div>`;
+  const chips = (k, ops) => `<div class="chips-f" role="tablist">${ops.map(([v, l, n]) => `<button class="cf ${S.f[k] === v ? "on" : ""}" data-action="filtro" data-k="${k}" data-v="${v}">${l}${n != null ? `<b>${n}</b>` : ""}</button>`).join("")}</div>`;
 
-  /* ---------- cartão de tarefa ---------- */
-  function cartao(t, opt = {}) {
-    const p = pac(t.paciente_id), e = t.status === "concluida" || t.status === "agendada" ? "ok" : estado(t);
-    let lead, meta, acts = "", inline = "";
-    const wa = (txt) => p.telefone ? `<a class="btn wa icon" href="${waTexto(p.telefone, txt)}" target="_blank" rel="noopener" title="Abrir WhatsApp">${ic("wa")}</a>` : "";
-    const aberto = S.aberto && S.aberto.id === t.id;
+  // Avatar com anel de tempo (retornos) e selo do tipo
+  function avaDe(t, p) {
+    const ty = tipoDe(t), ICO = { ret: "ret", duv: "duv", lam: "hour", pag: "pag", con: "cal" };
+    let anel = "";
+    if (t.tipo === "feedback" && t.status !== "concluida" && t.prazo) {
+      const r = 23, c = 2 * Math.PI * r, total = Math.max(1, new Date(t.prazo) - new Date(t.data_ref)), rest = new Date(t.prazo) - Date.now(), e = estado(t);
+      const f = e === "late" ? 1 : Math.min(1, Math.max(0, rest / total));
+      anel = `<svg class="anel" viewBox="0 0 50 50"><circle class="tr" cx="25" cy="25" r="${r}"/><circle class="ar" cx="25" cy="25" r="${r}" style="--c:${c.toFixed(1)};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${(c * (1 - f)).toFixed(1)}"/></svg>`;
+    }
+    return `<div class="ava ty-${ty} ${t.tipo === "feedback" ? estado(t) : ""}">${anel}${av(p.nome)}<span class="selo">${ic(ICO[ty] || "cal", "xs")}</span></div>`;
+  }
+
+  // Uma linha = uma paciente + o que fazer + um botão
+  function linha(t) {
+    const p = pac(t.paciente_id), ty = tipoDe(t), aberto = S.aberto && S.aberto.id === t.id;
+    const wa = txt => p.telefone ? `<a class="btn wa ic-only" href="${waTexto(p.telefone, txt)}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp">${ic("wa")}</a>` : "";
+    const acao = (rot, action, icone = "check", cheia = false) => `<button class="acao ${cheia ? "cheia" : ""}" data-action="${action}" data-id="${t.id}">${ic(icone, "sm")}${rot}</button>`;
+    const cancelar = `<button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button>`;
+    let st = "", acts = "", extra = "";
     if (t.tipo === "feedback") {
-      lead = t.status === "concluida" ? `<div class="leadic">${ic("check")}</div>` : anel(t);
-      meta = `<span>${ic("feedback", "sm")} pediu retorno ${fmtDH(t.data_ref)}</span>`;
-      acts = t.status === "concluida" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`
-        : wa(msg("feedback", p)) + `<button class="btn done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Retorno feito</button>`;
-    } else if (t.tipo === "acompanhamento") {
-      const et = etapa(t), lam = laminaEm(t);
-      const fechar = `<button class="btn ghost" type="button" data-action="fecharInline">Cancelar</button>`;
-      lead = `<div class="leadic ${e === "late" && et === "agendar" ? "late" : ""}">${ic({ aguardando: "hourglass", pagar: "pag", agendar: "cal", agendada: "cal", feita: "check" }[et])}</div>`;
-      const pagoHa = t.pago_em ? Math.floor((Date.now() - new Date(t.pago_em)) / D) : null;
-      if (et === "aguardando") {
-        meta = `<span>consulta paga ${pagoHa == null ? "" : pagoHa <= 0 ? "hoje" : `há ${pagoHa} dia${pagoHa > 1 ? "s" : ""}`}</span><span class="chip">aguardando lâmina</span>${formaChip(t.forma_pagamento)}`;
-        acts = aberto ? "" : `<button class="btn pri" data-action="inline" data-id="${t.id}">${ic("lamina", "sm")}Lâmina chegou</button>`;
-        if (aberto) { const k = pacoteLivre(t.paciente_id);
-          inline = `<form class="inline" data-form="chegou" data-inline="${t.id}"><input type="hidden" name="vincular" value="${t.id}"/>
-          <label>A lâmina chegou em<input type="date" name="lamina_em" value="${toDateInput(new Date())}" required/></label>
-          ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/> Usar 1 lâmina do pacote (saldo ${saldoPaciente(t.paciente_id)})</label>` : ""}
-          <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${fechar}</form>`; }
-      } else if (et === "pagar") {
-        meta = `<span>lâmina chegou ${fmtData(lam)}</span><span class="chip soon">${ic("pag", "sm")}${PAG[t.pagamento]}</span>`;
-        acts = aberto ? "" : wa(msg(t.pagamento, p)) + `<button class="btn done" data-action="inline" data-id="${t.id}">${ic("check", "sm")}Pagou</button>`;
-        if (aberto) inline = `<div class="inline pagar" data-inline="${t.id}"><span class="rot">Como pagou?</span>
-          <button class="btn lg forma" data-action="pago" data-id="${t.id}" data-forma="pix">◆ Pix</button><button class="btn lg forma" data-action="pago" data-id="${t.id}" data-forma="cartao">▭ Cartão</button>${fechar}</div>`;
-      } else if (et === "agendar") {
-        meta = `<span>lâmina chegou ${fmtData(lam)}</span>${recente(t) ? `<span class="chip marca">${ic("sino", "sm")}novo</span>` : ""}`;
-        acts = aberto ? "" : wa(msg("consulta", p)) + `<button class="btn pri" data-action="inline" data-id="${t.id}">${ic("cal", "sm")}Agendar</button>`;
-      } else if (et === "agendada") {
-        meta = `<span class="chip ok">${ic("cal", "sm")}${diaHora(t.data_consulta)}</span>`;
-        acts = aberto ? "" : `<button class="btn sm" data-action="inline" data-id="${t.id}">Remarcar</button><button class="btn done sm" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>`;
+      st = `<span class="k">Pediu retorno</span><span>${quandoCurto(t.data_ref)}</span>${t.status === "concluida" ? `<span class="tag ok">feito ${fmtData(t.concluida_em)}</span>` : tagPrazo(t)}`;
+      acts = t.status === "concluida" ? acao("Reabrir", "reabrir", "reabrir") : wa(msg("feedback", p)) + acao("Retorno feito", "concluir", "check", true);
+      if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
+    } else if (t.tipo === "duvida") {
+      if (t.status === "aguardando_dra") {
+        st = `<span class="k">Dúvida</span><span>${quandoCurto(t.data_ref)}</span>${tagPrazo(t)}`;
+        acts = aberto ? "" : acao("Responder", "inline", "send", true);
+        extra = `<div class="txt">${esc(t.descricao)}</div>` + (aberto ? `<div class="exp" data-exp="${t.id}"><form class="resp" data-form="responder"><input type="hidden" name="id" value="${t.id}"/>
+          <textarea name="resposta" data-rascunho="${t.id}" placeholder="Resposta da Dra. Lívia..." required>${esc(S.rascunho[t.id] || "")}</textarea><button class="btn pri" type="submit">${ic("send", "sm")}Enviar</button></form></div>` : "");
       } else {
-        meta = `<span>consulta realizada ${fmtData(t.concluida_em)}</span>`;
-        acts = `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`;
+        st = `<span class="k">Dra. respondeu</span>${t.status === "concluida" ? `<span class="tag ok">repassada</span>` : `<span>repassar à paciente</span>`}`;
+        acts = t.status === "concluida" ? acao("Reabrir", "reabrir", "reabrir") : (p.telefone ? `<a class="btn wa sm" href="${waTexto(p.telefone, msg("resposta", p, { resposta: t.resposta }))}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar</a>` : "") + acao("Repassada", "concluir", "check", true);
+        extra = `<div class="txt">${esc(t.descricao)}</div><div class="txt dra"><small>Dra. Lívia</small>${esc(t.resposta)}</div>`;
       }
-      if (aberto && (et === "agendar" || et === "agendada")) inline = `<form class="inline" data-form="agendar" data-inline="${t.id}"><input type="hidden" name="id" value="${t.id}"/>
-        <label>Dia e hora da consulta<input type="datetime-local" name="data_consulta" required value="${t.data_consulta ? toLocalInput(t.data_consulta) : ""}"/></label>
-        <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${fechar}</form>`;
     } else {
-      lead = `<div class="leadic ${e === "late" ? "late" : ""}">${ic("duvida")}</div>`;
-      meta = `<span>${t.status === "respondida" ? "dúvida respondida pela Dra." : "paciente com dúvida"}</span>`;
-      acts = t.status === "aguardando_dra" ? `<button class="btn pri" data-action="nav" data-tab="duvidas">Responder</button>`
-        : t.status === "respondida" ? `<button class="btn done" data-action="nav" data-tab="duvidas">Repassar</button>` : "";
+      const et = etapa(t), lam = laminaEm(t);
+      if (et === "aguardando") {
+        const dias = t.pago_em ? Math.floor((Date.now() - new Date(t.pago_em)) / D) : null;
+        st = `<span class="k">Aguardando lâmina</span><span>pagou ${dias == null ? "" : dias <= 0 ? "hoje" : `há ${dias} ${plural(dias, "dia", "dias")}`}</span>${formaTag(t.forma_pagamento)}`;
+        acts = aberto ? "" : acao("Chegou", "inline", "lam", true);
+        if (aberto) { const k = pacoteLivre(t.paciente_id);
+          extra = `<div class="exp" data-exp="${t.id}"><form class="inline-f" data-form="chegou"><input type="hidden" name="vincular" value="${t.id}"/>
+            <label>A lâmina chegou em<input type="date" name="lamina_em" value="${toDateInput(new Date())}" required/></label>
+            <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${cancelar}
+            ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(t.paciente_id)})</label>` : ""}</form></div>`; }
+      } else if (et === "pagar") {
+        st = `<span class="k">${PAG[t.pagamento]}</span><span>lâmina chegou ${fmtData(lam)}</span>`;
+        acts = aberto ? "" : wa(msg(t.pagamento, p)) + acao("Pagou", "inline", "check", true);
+        if (aberto) extra = `<div class="exp" data-exp="${t.id}"><div class="rot" style="margin-bottom:8px">Como pagou?</div><div class="formas">
+          <button class="btn pri" data-action="pago" data-id="${t.id}" data-forma="pix">${ic("send", "sm")}Pix</button><button class="btn pri" data-action="pago" data-id="${t.id}" data-forma="cartao">${ic("pag", "sm")}Cartão</button>${cancelar}</div></div>`;
+        if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>` + extra;
+      } else if (et === "agendar") {
+        st = `<span class="k">Agendar consulta</span><span>lâmina chegou ${fmtData(lam)}</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}${tagPrazo(t)}`;
+        acts = aberto ? "" : wa(msg("consulta", p)) + acao("Agendar", "inline", "cal", true);
+      } else if (et === "agendada") {
+        st = `<span class="k">Consulta</span><span>${diaHora(t.data_consulta)}</span>`;
+        acts = aberto ? "" : `<button class="btn sm" data-action="inline" data-id="${t.id}">Remarcar</button>` + acao("Feita", "concluir", "check", true);
+      } else {
+        st = `<span class="k">Consulta realizada</span><span>${fmtData(t.concluida_em)}</span>`;
+        acts = acao("Reabrir", "reabrir", "reabrir");
+      }
+      if (aberto && (et === "agendar" || et === "agendada")) extra = `<div class="exp" data-exp="${t.id}"><form class="inline-f" data-form="agendar"><input type="hidden" name="id" value="${t.id}"/>
+        <label>Dia e hora da consulta<input type="datetime-local" name="data_consulta" required value="${t.data_consulta ? toLocalInput(t.data_consulta) : ""}"/></label>
+        <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${cancelar}</form></div>`;
     }
-    const prazo = t.status === "concluida" || t.status === "agendada" || (t.tipo === "acompanhamento" && etapa(t) !== "agendar") ? "" : chipPrazo(t);
-    return `<article class="card ${e === "late" && t.status !== "concluida" ? "late" : ""}" data-card="${t.id}">
-      <div class="lead">${lead}</div>
-      <div class="body"><button class="nome" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="meta">${meta}${prazo}</div></div>
-      <div class="acts">${acts}</div>
-      ${t.descricao && !opt.semDesc ? `<div class="desc">${esc(t.descricao)}</div>` : ""}${inline}</article>`;
-  }
-  const lista = (arr, vz) => arr.length ? `<div class="stack stag">${arr.map(t => cartao(t)).join("")}</div>` : vz;
-
-  /* ---------- Início ---------- */
-  const ehDra = () => S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
-  const faces = arr => `<span class="faces">${arr.slice(0, 3).map(t => av(pac(t.paciente_id).nome)).join("")}</span>`;
-  const tile = (k, icon, n, label, sub, rostos, alerta) => `<button class="tile ${alerta ? "alerta" : ""}" data-action="nav" data-tab="${k}">
-      <span class="top"><span class="bolota">${ic(icon)}</span><span class="seta">${ic("seta", "sm")}</span></span>
-      <span class="n num" data-count="${n}">${n}</span><span class="l">${label}</span><span class="s">${rostos || ""}${sub}</span></button>`;
-  const plural = (n, um, varios) => n === 1 ? um : varios;
-  function vInicio() {
-    const dra = ehDra(), hr = new Date().getHours();
-    const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-    const visao = `<div class="seg visao">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<button class="${(dra ? "dra" : "equipe") === v ? "on" : ""}" data-action="visao" data-v="${v}">${l}</button>`).join("")}</div>`;
-    const ola = `${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? `, <em>${esc(primeiroNome(S.eu))}</em>` : ""}`;
-    const f = fb().sort(porPrazo), fLate = f.filter(atrasada).length;
-    if (dra) {
-      const resp = [...f, ...dvDra()].sort(porPrazo), late = resp.filter(atrasada).length;
-      const frase = late ? `<span class="chip late"><span class="pt"></span>${late} ${plural(late, "retorno atrasado", "retornos atrasados")}</span>` : resp.length ? `<span class="chip soon">${resp.length} para responder</span> Os mais urgentes estão primeiro.` : `<span class="chip ok">${ic("check", "sm")}tudo respondido</span> Nenhum retorno ou dúvida esperando você.`;
-      return `<section class="hero"><div class="hero-top"><p class="eyebrow">${data}</p>${visao}</div><h2>${ola}</h2><p class="resumo">${frase}</p>
-        <div class="hero-acts"><button class="btn pri lg" data-action="novo" data-tipo="chegou">${ic("lamina", "sm")}Registrar lâmina que chegou</button></div></section>
-        <div class="tiles">
-          ${tile("feedback", "feedback", f.length, "Retornos 72h", fLate ? `<span class="chip late">${fLate} ${plural(fLate, "atrasado", "atrasados")}</span>` : "para dar retorno", faces(f), fLate)}
-          ${tile("duvidas", "duvida", dvDra().length, "Dúvidas para responder", dvDra().filter(atrasada).length ? `<span class="chip late">${dvDra().filter(atrasada).length} atrasada(s)</span>` : "das pacientes", faces(dvDra()), dvDra().filter(atrasada).length)}
-          ${tile("consultas", "hourglass", acEspera().length, "Aguardando lâmina", "consultas já pagas", faces(acEspera()), false)}
-          ${tile("consultas", "cal", acMarc().length, "Consultas agendadas", "pendentes de passar", faces(acMarc()), false)}
-        </div>
-        <section class="sec"><div class="sec-h"><h3>Para você responder</h3><span class="c">${resp.length}</span><span class="sp"></span><span class="muted small">mais urgentes primeiro</span></div>
-          ${lista(resp, vazio("Tudo respondido ✨", `<span class="small">Nenhum retorno ou dúvida esperando.</span>`))}</section>
-        <section class="sec"><div class="sec-h"><h3>Aguardando lâmina</h3><span class="c">${acEspera().length}</span><span class="sp"></span><span class="muted small">quando a lâmina chegar, toque em "Lâmina chegou"</span></div>
-          ${lista(acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), vazio("Nenhuma paciente aguardando lâmina", "", "hourglass"))}</section>`;
-    }
-    const ag = acAg().sort(porPrazo), novos = ag.filter(recente), pagar = acPagar();
-    const fila = [...f, ...dvRep(), ...ag].filter(t => atrasada(t) || (t.prazo && new Date(t.prazo) - Date.now() < D)).sort(porPrazo);
-    const late = fila.filter(atrasada).length;
-    const frase = late ? `<span class="chip late"><span class="pt"></span>${late} ${plural(late, "atrasada", "atrasadas")}</span> Comece por elas, estão logo abaixo.`
-      : fila.length ? `<span class="chip soon">${fila.length} ${plural(fila.length, "vence", "vencem")} hoje</span> Nada atrasado até agora.`
-      : `<span class="chip ok">${ic("check", "sm")}tudo em dia</span> Nenhuma pendência urgente. Bom trabalho!`;
-    const nomes = arr => { const n = arr.map(t => esc(primeiroNome(pac(t.paciente_id).nome))); return n.length <= 3 ? n.join(", ").replace(/, ([^,]*)$/, " e $1") : n.slice(0, 3).join(", ") + ` e mais ${n.length - 3}`; };
-    const proximas = acMarc().sort((a, b) => new Date(a.data_consulta) - new Date(b.data_consulta)).slice(0, 5);
-    return `<section class="hero"><div class="hero-top"><p class="eyebrow">${data}</p>${visao}</div><h2>${ola}</h2><p class="resumo">${frase}</p></section>
-      ${novos.length ? `<button class="aviso" data-action="nav" data-tab="consultas"><span class="sino">${ic("sino")}</span><span><b>A Dra. registrou ${novos.length} ${plural(novos.length, "lâmina que chegou", "lâminas que chegaram")}</b><span>Agende a consulta de ${nomes(novos)}</span></span>${ic("seta")}</button>` : ""}
-      <div class="tiles">
-        ${tile("consultas", "cal", ag.length, "Consultas para agendar", ag.filter(atrasada).length ? `<span class="chip late">${ag.filter(atrasada).length} fora do prazo</span>` : "lâmina já chegou", faces(ag), ag.filter(atrasada).length)}
-        ${tile("consultas", "pag", pagar.length, "Pagamentos pendentes", pagar.length ? "lâmina chegou sem pagamento" : "nenhum", faces(pagar), false)}
-        ${tile("feedback", "feedback", f.length, "Retornos 72h", fLate ? `<span class="chip late">${fLate} ${plural(fLate, "atrasado", "atrasados")}</span>` : "com a Dra.", faces(f), fLate)}
-        ${tile("duvidas", "duvida", dvRep().length, "Dúvidas para repassar", `${dvDra().length} com a Dra.`, faces(dvRep()), dvRep().filter(atrasada).length)}
-      </div>
-      <section class="sec"><div class="sec-h"><h3>Fila de hoje</h3><span class="c">${fila.length}</span><span class="sp"></span><span class="muted small">atrasados primeiro</span></div>
-        ${lista(fila, vazio("Tudo em dia ✨", `<span class="small">Nada atrasado e nada vencendo nas próximas 24h.</span>`))}</section>
-      ${pagar.length ? `<section class="sec"><div class="sec-h"><h3>Pagamentos pendentes</h3><span class="c">${pagar.length}</span></div>${lista(pagar)}</section>` : ""}
-      ${proximas.length ? `<section class="sec"><div class="sec-h"><h3>Próximas consultas</h3><span class="c">${acMarc().length}</span><span class="sp"></span><button class="btn sm ghost" data-action="nav" data-tab="consultas">Ver todas ${ic("seta", "sm")}</button></div>${lista(proximas)}</section>` : ""}`;
+    const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
+    return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
+      <div class="mid"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="st">${st}</div></div>
+      <div class="acts">${acts}</div>${extra}</div>`;
   }
 
-  /* ---------- Feedback ---------- */
-  function vFeedback() {
-    const f = fb().sort(porPrazo), concl = S.tarefas.filter(t => t.tipo === "feedback" && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 40);
-    let corpo;
-    if (S.f.feedback === "done") corpo = lista(concl, vazio("Nenhum feedback concluído ainda", "", "feedback"));
-    else {
-      const g = (t, arr) => arr.length ? `<section class="sec" style="margin-top:22px"><div class="sec-h"><h3>${t}</h3><span class="c">${arr.length}</span></div>${lista(arr)}</section>` : "";
-      corpo = f.length ? g("Atrasados", f.filter(t => estado(t) === "late")) + g("Vencem em 24h", f.filter(t => estado(t) === "soon")) + g("No prazo", f.filter(t => estado(t) === "ok"))
-        : vazio("Nenhum retorno pendente", `<span class="small">Quando uma paciente pedir feedback, cadastre pelo botão +.</span>`);
-    }
-    return ph("Feedback 72h", `Pacientes em retorno que escolheram receber feedback. A Dra. tem ${CFG.prazoFeedbackHoras}h a partir do cadastro. O anel mostra o tempo que resta.`,
-      `<button class="btn pri" data-action="novo" data-tipo="feedback">${ic("plus", "sm")}Pediu retorno</button>`) +
-      seg("feedback", [["pend", "Pendentes", f.length], ["done", "Concluídos", null]]) + corpo;
+  // Agrupa por urgência: atrasados, hoje, próximos, sem prazo
+  function porUrgencia(arr, vz) {
+    if (!arr.length) return vz;
+    const L = arr.filter(atrasada).sort(porPrazo), H24 = arr.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).sort(porPrazo);
+    const P = arr.filter(t => t.prazo && new Date(t.prazo) - Date.now() >= D).sort(porPrazo), N = arr.filter(t => !t.prazo);
+    return [[L, "Atrasados", "late"], [H24, "Para hoje"], [P, "Próximos dias"], [N, "Sem prazo"]].filter(g => g[0].length).map(([a, tt, c]) => secT(tt, a.length, "", c) + grupo(a)).join("");
   }
 
-  /* ---------- Consultas pagas ---------- */
+  /* ---------- Hoje ---------- */
+  function vHoje() {
+    const dra = ehDra(), cx = caixa();
+    const todos = Object.values(cx).flat();
+    const fazer = dra ? [...cx.retornos, ...cx.duvidas] : todos;
+    const late = fazer.filter(atrasada).length, hoje = fazer.filter(t => !atrasada(t) && t.prazo && new Date(t.prazo) - Date.now() < D).length;
+    const novos = dra ? dvDra().filter(t => Date.now() - new Date(t.data_ref) < D).length : acAg().filter(recente).length;
+    const visao = `<div class="visao">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<button class="${(dra ? "dra" : "equipe") === v ? "on" : ""}" data-action="visao" data-v="${v}">${l}</button>`).join("")}</div>`;
+    const hero = `<section class="hero">${visao}<div class="lbl">${dra ? "Para você responder" : "Para fazer"}</div>
+      <div class="big"><b class="num" data-count="${fazer.length}">${fazer.length}</b><span>${plural(fazer.length, "pendência", "pendências")}</span></div>
+      <div class="chips">${late ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="tudo"><i></i>${late} ${plural(late, "atrasada", "atrasadas")}</button>` : ""}
+        ${hoje ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="tudo"><i class="amar"></i>${hoje} para hoje</button>` : ""}
+        ${novos ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="${dra ? "duvidas" : "agendar"}"><i class="verde"></i>${novos} ${dra ? plural(novos, "dúvida nova", "dúvidas novas") : plural(novos, "lâmina chegou", "lâminas chegaram")}</button>` : ""}
+        ${!late && !hoje && !novos ? `<span class="hc"><i class="verde"></i>tudo em dia</span>` : ""}</div></section>`;
+    const at = (t, icon, label, ty) => `<button class="atalho ty-${ty}" data-action="novo" data-tipo="${t}"><span class="bol">${ic(icon)}</span>${label}</button>`;
+    const atalhos = `<div class="atalhos">${at("feedback", "ret", "Pediu retorno", "ret")}${at("duvida", "duv", "Dúvida", "duv")}${at("pagou", "pag", "Pagou consulta", "pag")}${at("chegou", "lam", "Lâmina chegou", "lam")}${at("pacote", "box", "Pacote", "pac")}${at("paciente", "user", "Paciente", "con")}</div>`;
+    const ops = dra ? [["tudo", "Tudo", fazer.length + cx.laminas.length], ["retornos", "Retornos", cx.retornos.length], ["duvidas", "Dúvidas", cx.duvidas.length], ["laminas", "Aguardando lâmina", cx.laminas.length]]
+      : [["tudo", "Tudo", todos.length], ["agendar", "Agendar", cx.agendar.length], ["pagamentos", "Pagamentos", cx.pagamentos.length], ["duvidas", "Repassar dúvidas", cx.duvidas.length]];
+    if (!ops.some(o => o[0] === S.f.inbox)) S.f.inbox = "tudo";
+    const lista = S.f.inbox === "tudo" ? (dra ? [...fazer, ...cx.laminas] : todos) : cx[S.f.inbox] || [];
+    const caixaHtml = chips("inbox", ops) + porUrgencia(lista, `<div class="group">${vazio("Tudo em dia ✨", `<span>Nada pendente aqui. Bom trabalho!</span>`)}</div>`);
+    // coluna lateral
+    const prox = acMarc().sort((a, b) => new Date(a.data_consulta) - new Date(b.data_consulta)).slice(0, 5);
+    const consultasCard = `<div class="card"><h3>${ic("cal", "sm")}Próximas consultas<span class="sp"></span><button class="btn ghost sm" data-action="nav" data-tab="consultas">Ver</button></h3>
+      ${prox.length ? prox.map(t => { const d = new Date(t.data_consulta), p = pac(t.paciente_id); return `<div class="mini"><div class="dia"><b>${d.getDate()}</b><span>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div><div class="t"><b>${esc(p.nome)}</b><span>${d.toLocaleDateString("pt-BR", { weekday: "long" })} às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span></div></div>`; }).join("") : `<p class="muted" style="margin:0;font-size:13.5px">Nenhuma consulta marcada.</p>`}</div>`;
+    const resumo = `<div class="stats">
+      <button class="stat" data-action="nav" data-tab="retornos" style="text-align:left;cursor:pointer"><b class="num">${fb().length}</b><span>${dra ? "retornos" : "retornos com a Dra."}</span></button>
+      <button class="stat" data-action="nav" data-tab="consultas" style="text-align:left;cursor:pointer"><b class="num">${acEspera().length}</b><span>aguardando lâmina</span></button>
+      <button class="stat" data-action="nav" data-tab="pacotes" style="text-align:left;cursor:pointer"><b class="num">${comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0)}</b><span>lâminas em pacotes</span></button></div>`;
+    return `<div class="hoje"><div>${hero}${atalhos}${caixaHtml}</div><div class="lado">${resumo}${consultasCard}</div></div>`;
+  }
+
+  /* ---------- Retornos ---------- */
+  function vRetornos() {
+    const f = fb(), feitos = S.tarefas.filter(t => t.tipo === "feedback" && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 40);
+    return `<div class="narrow"><p class="expl">Pacientes em retorno que escolheram receber feedback. A Dra. tem ${CFG.prazoFeedbackHoras}h a partir do pedido. O anel em volta da foto mostra o tempo que resta.</p>
+      <div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="feedback">${ic("plus", "sm")}Pediu retorno</button></div>
+      ${chips("retornos", [["pend", "Pendentes", f.length], ["feitos", "Feitos", null]])}
+      ${S.f.retornos === "feitos" ? (feitos.length ? grupo(feitos) : `<div class="group">${vazio("Nenhum retorno feito ainda", "", "ret", false)}</div>`)
+        : porUrgencia(f, `<div class="group">${vazio("Nenhum retorno pendente", "<span>Quando uma paciente pedir feedback, toque em ＋.</span>")}</div>`)}</div>`;
+  }
+
+  /* ---------- Consultas ---------- */
   function vConsultas() {
-    const esp = acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), pg = acPagar(), a = acAg().sort(porPrazo), g = acMarc().sort((x, y) => new Date(x.data_consulta) - new Date(y.data_consulta));
-    const feitas = S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").sort((x, y) => new Date(y.concluida_em) - new Date(x.concluida_em)).slice(0, 40);
-    const col = (titulo, step, arr, vz, cls = "") => `<div class="col ${cls}"><div class="col-h"><span class="step">${step}</span>${titulo}<span class="c">${arr.length}</span></div>${arr.length ? `<div class="stack stag">${arr.map(t => cartao(t)).join("")}</div>` : `<div class="vazio">${vz}</div>`}</div>`;
-    return ph("Consultas pagas", `Pacientes que já pagaram a consulta. A Dra. agenda com o resultado da lâmina: quando ela registra que a lâmina chegou, a paciente vai para "Agendar".`,
-      `<button class="btn" data-action="novo" data-tipo="chegou">${ic("lamina", "sm")}Lâmina chegou</button><button class="btn pri" data-action="novo" data-tipo="pagou">${ic("plus", "sm")}Pagou a consulta</button>`) +
-      seg("consultas", [["abertas", "Em andamento", esp.length + pg.length + a.length + g.length], ["feitas", "Realizadas", null]]) +
-      (S.f.consultas === "feitas" ? lista(feitas, vazio("Nenhuma consulta realizada ainda", "", "cal"))
-        : `<div class="board four">${col("Aguardando lâmina", 1, esp, "Ninguém aguardando.")}${col("Pagamento pendente", "!", pg, "Nenhum pagamento pendente.", "col-pag")}${col("Agendar", 2, a, "Nada para agendar.")}${col("Agendadas", 3, g, "Nenhuma consulta marcada.")}</div>`);
+    const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: acMarc().sort((a, b) => new Date(a.data_consulta) - new Date(b.data_consulta)),
+      feita: S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 40) };
+    if (!S.f.consultas) S.f.consultas = E.agendar.length ? "agendar" : E.pagar.length ? "pagar" : E.aguardando.length ? "aguardando" : "agendada";
+    const k = S.f.consultas;
+    const TXT = { agendar: "A lâmina chegou e o pagamento está ok. Marque a consulta com a paciente.", pagar: "A lâmina chegou, mas falta pagamento. Envie a mensagem e marque Pix ou Cartão quando ela pagar.",
+      aguardando: "Pagaram a consulta e estão esperando a lâmina chegar. Quando chegar, toque em Chegou.", agendada: "Consultas marcadas, pendentes de acontecer.", feita: "Últimas consultas realizadas." };
+    const VZ = { agendar: "Nada para agendar", pagar: "Nenhum pagamento pendente", aguardando: "Ninguém aguardando lâmina", agendada: "Nenhuma consulta marcada", feita: "Nenhuma consulta realizada ainda" };
+    return `<div class="narrow"><div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="pagou">${ic("pag", "sm")}Pagou consulta</button><button class="btn" data-action="novo" data-tipo="chegou">${ic("lam", "sm")}Lâmina chegou</button></div>
+      ${chips("consultas", [["agendar", "Agendar", E.agendar.length], ["pagar", "Pagamento", E.pagar.length], ["aguardando", "Aguardando lâmina", E.aguardando.length], ["agendada", "Agendadas", E.agendada.length], ["feita", "Feitas", null]])}
+      <p class="expl">${TXT[k]}</p>
+      ${E[k].length ? (k === "agendar" ? porUrgencia(E[k]) : grupo(E[k])) : `<div class="group">${vazio(VZ[k], "", "cal", k !== "feita")}</div>`}</div>`;
   }
 
-  /* ---------- Pacotes (sempre 3 lâminas) ---------- */
-  function cartaoPacote(p) {
+  /* ---------- Dúvidas ---------- */
+  function vDuvidas() {
+    const a = dvDra().sort(porPrazo), r = dvRep(), c = S.tarefas.filter(t => t.tipo === "duvida" && t.status === "concluida").sort((x, y) => new Date(y.concluida_em) - new Date(x.concluida_em)).slice(0, 30);
+    const arr = { dra: a, rep: r, ok: c }[S.f.duvidas];
+    return `<div class="narrow"><p class="expl">A equipe registra a dúvida, a Dra. responde aqui mesmo e a equipe envia a resposta pelo WhatsApp com um toque.</p>
+      <div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="duvida">${ic("plus", "sm")}Paciente com dúvida</button></div>
+      ${chips("duvidas", [["dra", "Com a Dra.", a.length], ["rep", "Repassar", r.length], ["ok", "Concluídas", null]])}
+      ${arr.length ? grupo(arr) : `<div class="group">${vazio({ dra: "Nenhuma dúvida esperando a Dra.", rep: "Nada para repassar", ok: "Nenhuma dúvida concluída ainda" }[S.f.duvidas], "", "duv", S.f.duvidas !== "ok")}</div>`}</div>`;
+  }
+
+  /* ---------- Pacotes ---------- */
+  function linhaPacote(p) {
     const ks = pacotesDe(p.id), tot = ks.reduce((s, k) => s + k.qtd_laminas, 0), sl = saldoPaciente(p.id);
     const dots = ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => i < enviadas(k.id)));
-    return `<article class="card"><div class="body"><button class="nome" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
-      <div class="meta"><span>${ks.length} ${plural(ks.length, "pacote", "pacotes")} · ${tot - sl} de ${tot} lâminas usadas</span>${sl ? `<span class="chip marca">${sl} ${plural(sl, "disponível", "disponíveis")}</span>` : `<span class="chip">pacotes usados</span>`}</div>
-      <div class="dots" title="Cheio = lâmina usada">${dots.map(x => `<i class="${x ? "" : "livre"}"></i>`).join("")}</div></div>
-      <div class="acts">${sl ? `<button class="btn sm" data-action="usarLamina" data-id="${p.id}">Usar 1 lâmina</button>` : ""}<button class="btn sm ghost" data-action="novo" data-tipo="pacote" data-pid="${p.id}">${ic("plus", "sm")}Pacote</button></div></article>`;
+    return `<div class="row ty-pac"><div class="ava ty-pac">${av(p.nome)}<span class="selo">${ic("box", "xs")}</span></div>
+      <div class="mid"><button class="nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button><div class="st"><span class="k">${sl} de ${tot} ${plural(tot, "lâmina", "lâminas")}</span><span>${ks.length} ${plural(ks.length, "pacote", "pacotes")}</span></div>
+      <div class="dots">${dots.map(x => `<i class="${x ? "" : "livre"}"></i>`).join("")}</div></div>
+      <div class="acts">${sl ? `<button class="acao" data-action="usarLamina" data-id="${p.id}">Usar 1</button>` : `<span class="tag">usado</span>`}</div></div>`;
   }
   function vPacotes() {
     const ids = [...new Set(S.pacotes.map(k => k.paciente_id))].map(id => S.pacientes.find(p => p.id === id)).filter(Boolean);
     const com = ids.filter(p => saldoPaciente(p.id) > 0).sort((a, b) => norm(a.nome).localeCompare(norm(b.nome))), sem = ids.filter(p => !saldoPaciente(p.id));
     const disp = com.reduce((s, p) => s + saldoPaciente(p.id), 0);
-    return ph("Pacotes de lâminas", `Cada pacote tem ${CFG.laminasPorPacote} lâminas. Quando a Dra. registra que a lâmina chegou, ela desconta do pacote automaticamente.`, `<button class="btn pri" data-action="novo" data-tipo="pacote">${ic("plus", "sm")}Comprou pacote</button>`) +
-      `<div class="stats"><span class="chip marca">${S.pacotes.length} ${plural(S.pacotes.length, "pacote vendido", "pacotes vendidos")}</span><span class="chip ok">${disp} ${plural(disp, "lâmina disponível", "lâminas disponíveis")}</span><span class="chip">${com.length} ${plural(com.length, "paciente com saldo", "pacientes com saldo")}</span></div>` +
-      (ids.length ? `<section class="sec" style="margin-top:14px"><div class="sec-h"><h3>Com lâminas disponíveis</h3><span class="c">${com.length}</span></div>${com.length ? `<div class="stack stag">${com.map(cartaoPacote).join("")}</div>` : vazio("Nenhum pacote com saldo", "", "box")}</section>
-        ${sem.length ? `<section class="sec"><div class="sec-h"><h3>Pacotes já usados</h3><span class="c">${sem.length}</span></div><div class="stack">${sem.map(cartaoPacote).join("")}</div></section>` : ""}`
-        : vazio("Nenhum pacote vendido ainda", `<p class="small">Quando uma paciente comprar, toque em "Comprou pacote".</p>`, "box"));
-  }
-
-  /* ---------- Dúvidas ---------- */
-  function cartaoDuvida(t) {
-    const p = pac(t.paciente_id), r = S.rascunho[t.id] || "";
-    let base = `<article class="card conversa ${t.status === "aguardando_dra" && estado(t) === "late" ? "late" : ""}" data-card="${t.id}">
-      <div class="topo">${av(p.nome)}<div><button class="nome" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="meta"><span>perguntou ${fmtDH(t.data_ref)}</span>${t.status === "aguardando_dra" ? chipPrazo(t) : ""}</div></div></div>
-      <div class="bolha pac">${esc(t.descricao)}</div>`;
-    if (t.status === "aguardando_dra") base += `<form class="responder" data-form="responder" data-inline="${t.id}"><input type="hidden" name="id" value="${t.id}"/>
-      <textarea name="resposta" data-rascunho="${t.id}" placeholder="Resposta da Dra. Lívia..." required>${esc(r)}</textarea><button class="btn pri" type="submit" title="Salvar resposta">${ic("send", "sm")}Responder</button></form>`;
-    else {
-      base += `<div class="bolha dra"><small>Dra. Lívia</small>${esc(t.resposta)}</div>`;
-      base += `<div class="acts">${t.status === "respondida" ? (p.telefone ? `<a class="btn wa" href="${waTexto(p.telefone, msg("resposta", p, { resposta: t.resposta }))}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : "") +
-        `<button class="btn done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Repassado à paciente</button>` : `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`}</div>`;
-    }
-    return base + `</article>`;
-  }
-  function vDuvidas() {
-    const a = dvDra().sort(porPrazo), r = dvRep().sort(porPrazo);
-    const c = S.tarefas.filter(t => t.tipo === "duvida" && t.status === "concluida").sort((x, y) => new Date(y.concluida_em) - new Date(x.concluida_em)).slice(0, 30);
-    const arr = { dra: a, rep: r, ok: c }[S.f.duvidas];
-    const vz = { dra: vazio("Nenhuma dúvida esperando a Dra.", "", "duvida"), rep: vazio("Nada para repassar", ""), ok: vazio("Nenhuma dúvida concluída ainda", "", "duvida") }[S.f.duvidas];
-    return ph("Dúvidas", "A equipe registra a dúvida, a Dra. Lívia responde aqui mesmo e a equipe envia a resposta pelo WhatsApp.", `<button class="btn pri" data-action="novo" data-tipo="duvida">${ic("plus", "sm")}Nova dúvida</button>`) +
-      seg("duvidas", [["dra", "Aguardando a Dra.", a.length], ["rep", "Para repassar", r.length], ["ok", "Concluídas", null]]) +
-      (arr.length ? `<div class="stack stag">${arr.map(cartaoDuvida).join("")}</div>` : vz);
+    return `<div class="narrow"><p class="expl">Cada pacote tem ${CFG.laminasPorPacote} lâminas. Quando a Dra. registra que a lâmina chegou, ela desconta do pacote sozinha.</p>
+      <div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="pacote">${ic("plus", "sm")}Comprou pacote</button></div>
+      <div class="stats"><div class="stat"><b class="num" data-count="${S.pacotes.length}">${S.pacotes.length}</b><span>${plural(S.pacotes.length, "pacote vendido", "pacotes vendidos")}</span></div>
+        <div class="stat"><b class="num" data-count="${disp}">${disp}</b><span>${plural(disp, "lâmina disponível", "lâminas disponíveis")}</span></div>
+        <div class="stat"><b class="num" data-count="${com.length}">${com.length}</b><span>${plural(com.length, "paciente com saldo", "pacientes com saldo")}</span></div></div>
+      ${ids.length ? secT("Com lâminas", com.length) + (com.length ? grupo(com, linhaPacote) : `<div class="group">${vazio("Nenhum pacote com saldo", "", "box", false)}</div>`) + (sem.length ? secT("Já usados", sem.length) + grupo(sem, linhaPacote) : "")
+        : `<div class="group" style="margin-top:16px">${vazio("Nenhum pacote vendido ainda", "<span>Quando uma paciente comprar, toque em Comprou pacote.</span>", "box", false)}</div>`}</div>`;
   }
 
   /* ---------- Pacientes ---------- */
-  function filtrarPacientes(q, lim = 100) {
+  function filtrarPacientes(q, lim = 150) {
     const n = norm(q), d = so(q);
     if (!n) return S.pacientes.slice(0, lim);
     return S.pacientes.filter(p => norm(p.nome).includes(n) || (d.length >= 3 && so(p.cpf).includes(d)) || (d.length >= 4 && so(p.telefone).includes(d))).slice(0, lim);
   }
-  const linhaPac = p => {
-    const pend = S.tarefas.filter(t => t.paciente_id === p.id && t.status !== "concluida" && t.status !== "agendada").length, sl = saldoPaciente(p.id);
-    return `<button class="prow" data-action="ficha" data-id="${p.id}">${av(p.nome)}<span style="min-width:0"><span class="nm" style="display:block">${esc(p.nome)}</span><span class="sub">${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</span></span>
-      <span class="tags">${pend ? `<span class="chip soon">${pend} pendente${pend > 1 ? "s" : ""}</span>` : ""}${sl ? `<span class="chip marca">${sl} lâmina${sl > 1 ? "s" : ""}</span>` : ""}</span></button>`;
-  };
+  function situacao(pid) {
+    const ts = S.tarefas.filter(t => t.paciente_id === pid && t.status !== "concluida");
+    const out = [];
+    ts.forEach(t => { if (t.tipo === "feedback") out.push(`<span class="tag ty ty-ret">retorno</span>`); else if (t.tipo === "duvida") out.push(`<span class="tag ty ty-duv">dúvida</span>`);
+      else { const e = etapa(t); out.push(`<span class="tag ty ty-${TY[e]}">${{ aguardando: "aguardando lâmina", pagar: "pagamento", agendar: "agendar", agendada: "consulta marcada" }[e]}</span>`); } });
+    const sl = saldoPaciente(pid); if (sl) out.push(`<span class="tag ty ty-pac">${sl} ${plural(sl, "lâmina", "lâminas")}</span>`);
+    return out.slice(0, 3).join("");
+  }
+  const linhaPac = p => `<div class="row clk" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st"><span>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</span>${situacao(p.id)}</div></div><span class="chev">${ic("seta", "sm")}</span></div>`;
   function vPacientes() {
     const arr = filtrarPacientes(S.busca);
-    return ph("Pacientes", `${S.pacientes.length.toLocaleString("pt-BR")} no cadastro. Busque por nome, CPF ou telefone.`,
-      `<button class="btn" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button><button class="btn pri" data-action="novo" data-tipo="paciente">${ic("plus", "sm")}Nova paciente</button>`) +
-      `<div class="busca">${ic("search")}<input type="search" id="busca" placeholder="Buscar paciente..." value="${esc(S.busca)}" autocomplete="off"/></div>` +
-      (S.pacientes.length ? (arr.length ? `<div class="plist stag">${arr.map(linhaPac).join("")}</div>${arr.length === 100 ? `<p class="muted small">Mostrando as primeiras 100. Digite para refinar.</p>` : ""}` : vazio("Ninguém encontrado", `<span class="small">Confira a grafia ou busque pelo CPF.</span>`, "search"))
-        : vazio("Nenhuma paciente ainda", `<p class="small">Importe a planilha do sistema DS para começar.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users"));
+    let corpo = "";
+    if (!S.pacientes.length) corpo = `<div class="group">${vazio("Nenhuma paciente ainda", `<p>Importe a planilha do sistema DS para começar.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users", false)}</div>`;
+    else if (!arr.length) corpo = `<div class="group">${vazio("Ninguém encontrado", "<span>Confira a grafia ou busque pelo CPF.</span>", "search", false)}</div>`;
+    else {
+      let letra = "", h = "";
+      arr.forEach(p => { const l = (norm(p.nome)[0] || "#").toUpperCase(); if (!S.busca && l !== letra) { letra = l; h += `<div class="lt">${l}</div>`; } h += linhaPac(p); });
+      corpo = `<div class="group">${h}</div>${arr.length === 150 ? `<p class="expl">Mostrando as primeiras 150. Digite para encontrar as outras.</p>` : ""}`;
+    }
+    return `<div class="narrow"><div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="paciente">${ic("plus", "sm")}Nova paciente</button><button class="btn" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button></div>
+      <div class="busca">${ic("search")}<input type="search" id="busca" placeholder="Buscar em ${S.pacientes.length.toLocaleString("pt-BR")} pacientes" value="${esc(S.busca)}" autocomplete="off"/></div>${corpo}</div>`;
   }
 
   /* ---------- Importar ---------- */
   function vImportar() {
     const I = S.imp;
-    let h = ph("Importar do DS", "Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram nome, CPF, celular e e-mail. Quem já existe é atualizada, sem duplicar.") +
-      `<label class="drop" id="dropzone"><input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls" hidden/><div class="bolota">${ic("upload", "lg")}</div><b>Arraste o arquivo aqui ou toque para escolher</b><span class="muted small">.xls, .xlsx ou .csv</span></label>`;
-    if (!I) return h;
+    let h = `<div class="narrow"><p class="expl">Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram nome, CPF, celular e e-mail. Quem já existe é atualizada, sem duplicar.</p>
+      <label class="drop" id="dropzone"><input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls" hidden/><div class="bol">${ic("upload", "lg")}</div><b>Toque para escolher o arquivo</b><span>ou arraste aqui · .xls, .xlsx ou .csv</span></label>`;
+    if (!I) return h + `</div>`;
     const opt = sel => `<option value="-1">(não importar)</option>` + I.headers.map((c, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${esc(c || "coluna " + (i + 1))}</option>`).join("");
     const r = analisarImport();
-    h += `<section class="sec"><div class="sec-h"><h3>1 · Confira as colunas</h3><span class="c">${esc(I.arquivo)} · ${I.rows.length} linhas</span></div>
-      <div class="map"><label>Nome completo<select data-map="nome">${opt(I.map.nome)}</select></label><label>CPF<select data-map="cpf">${opt(I.map.cpf)}</select></label>
+    h += secT("1 · Confira as colunas", null, `<span class="muted" style="text-transform:none;letter-spacing:0;font-weight:600">${esc(I.arquivo)}</span>`) + `<div class="card"><div class="map">
+      <label>Nome completo<select data-map="nome">${opt(I.map.nome)}</select></label><label>CPF<select data-map="cpf">${opt(I.map.cpf)}</select></label>
       <label>Celular / WhatsApp<select data-map="telefone">${opt(I.map.telefone)}</select></label><label>Telefone (reserva)<select data-map="telefone2">${opt(I.map.telefone2)}</select></label>
-      <label>E-mail<select data-map="email">${opt(I.map.email)}</select></label></div></section>
-      <section class="sec"><div class="sec-h"><h3>2 · Resultado</h3></div>
-      <div class="stats"><span class="chip ok">${r.novas.length} nova${r.novas.length === 1 ? "" : "s"}</span><span class="chip marca">${r.atualizar.length} já cadastrada${r.atualizar.length === 1 ? "" : "s"}</span>
-        ${r.semCpf ? `<span class="chip">${r.semCpf} sem CPF (reconhecidas por nome + celular)</span>` : ""}${r.cpfInv.length ? `<span class="chip soon">${r.cpfInv.length} CPF com dígito inválido</span>` : ""}${r.dup ? `<span class="chip">${r.dup} repetidas juntadas</span>` : ""}</div>
-      <div class="plist">${r.preview.map(x => `<div class="prow" style="cursor:default">${av(x.nome)}<span style="min-width:0"><span class="nm" style="display:block">${esc(x.nome)}</span><span class="sub">${x.cpf ? "CPF " + fmtCPF(x.cpf) : "sem CPF"}${x.telefone ? " · " + fmtTel(x.telefone) : ""}</span></span><span class="tags">${x.sit}</span></div>`).join("")}</div>
-      ${r.total > r.preview.length ? `<p class="muted small">Prévia das primeiras ${r.preview.length} de ${r.total}.</p>` : ""}
-      <div class="form-acts"><button class="btn ghost" data-action="impCancelar">Cancelar</button><button class="btn pri" data-action="impConfirmar" ${r.novas.length + r.atualizar.length ? "" : "disabled"}>${ic("upload", "sm")}Importar ${(r.novas.length + r.atualizar.length).toLocaleString("pt-BR")} pacientes</button></div></section>`;
+      <label>E-mail<select data-map="email">${opt(I.map.email)}</select></label></div></div>` +
+      secT("2 · Resultado", r.total) + `<div class="tags-row"><span class="tag ok">${r.novas.length} ${plural(r.novas.length, "nova", "novas")}</span><span class="tag ty ty-con">${r.atualizar.length} já ${plural(r.atualizar.length, "cadastrada", "cadastradas")}</span>
+        ${r.semCpf ? `<span class="tag">${r.semCpf} sem CPF (por nome + celular)</span>` : ""}${r.cpfInv.length ? `<span class="tag soon">${r.cpfInv.length} CPF com dígito inválido</span>` : ""}${r.dup ? `<span class="tag">${r.dup} repetidas juntadas</span>` : ""}</div>
+      <div class="group">${r.preview.map(x => `<div class="row">${av(x.nome)}<div class="mid"><span class="nm">${esc(x.nome)}</span><div class="st"><span>${x.cpf ? "CPF " + fmtCPF(x.cpf) : "sem CPF"}${x.telefone ? " · " + fmtTel(x.telefone) : ""}</span></div></div><div class="acts">${x.sit.replace(/badge/g, "tag")}</div></div>`).join("")}</div>
+      ${r.total > r.preview.length ? `<p class="expl">Prévia das primeiras ${r.preview.length} de ${r.total.toLocaleString("pt-BR")}.</p>` : ""}
+      <div class="page-acts" style="margin-top:14px"><button class="btn pri" data-action="impConfirmar" ${r.novas.length + r.atualizar.length ? "" : "disabled"}>${ic("upload", "sm")}Importar ${(r.novas.length + r.atualizar.length).toLocaleString("pt-BR")} pacientes</button><button class="btn ghost" data-action="impCancelar">Cancelar</button></div></div>`;
     return h;
   }
 
-  /* ---------- Folhas (modais) ---------- */
-  function abrirModal(html, wide) {
-    const drawer = wide === true;
-    $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="sheet anim ${drawer ? "drawer" : ""}" role="dialog" aria-modal="true" id="modalCard">
-      <button class="btn ghost icon x" data-action="fechar" aria-label="Fechar">${ic("x")}</button>${html}</div>`;
-    $(".fab").classList.toggle("open", true);
-    const f = $("#modalCard").querySelector("input:not([type=hidden]):not([type=checkbox]):not([readonly]),textarea");
-    if (f && !drawer && matchMedia("(min-width: 641px)").matches) f.focus();
+  /* ---------- Folhas (sheets) ---------- */
+  function abrirModal(html, tipo = "sheet", titulo = "") {
+    $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="sheet ${tipo === "page" ? "page" : ""}" role="dialog" aria-modal="true" id="modalCard">
+      <div class="sh-h"><h2>${titulo}</h2><button class="icon-btn" data-action="fechar" aria-label="Fechar">${ic("x")}</button></div>${html}</div>`;
+    const f = $("#modalCard .sh-b").querySelector("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=date]),textarea");
+    if (f && tipo !== "page" && matchMedia("(min-width: 641px)").matches) f.focus();
   }
-  function fecharModal() {
-    $("#camada").innerHTML = ""; const fab = $(".fab"); if (fab) fab.classList.remove("open");
-    if (S.pendRender) render();
-  }
+  function fecharModal() { $("#camada").innerHTML = ""; if (S.pendRender) render(); }
   const modalAberto = () => !!$("#modalCard");
 
   const picker = pid => {
     const p = pid ? pac(pid) : null;
     const rec = S.recentes.filter(id => id !== pid).map(id => S.pacientes.find(x => x.id === id)).filter(Boolean);
-    return `<div class="picker"><label>Paciente</label>
-      ${p ? `<div class="escolhida">${av(p.nome)}<b>${esc(p.nome)}</b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
-        `<input type="text" class="pick-q" placeholder="Digite o nome ou CPF" autocomplete="off"/>`}
+    return `<div class="picker campo"><span class="rot">Paciente</span>
+      ${p ? `<div class="esc">${av(p.nome, "s")}<b>${esc(p.nome)}<small>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</small></b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
+        `<input type="text" class="pick-q" placeholder="Nome ou CPF da paciente" autocomplete="off"/>`}
       <input type="hidden" name="paciente_id" value="${pid || ""}"/><div class="opts hidden"></div>
-      ${!p && rec.length ? `<div class="recentes">${rec.map(r => `<button type="button" data-action="pickRecente" data-id="${r.id}">${esc(r.nome.split(" ").slice(0, 2).join(" "))}</button>`).join("")}</div>` : ""}</div>`;
+      ${!p && rec.length ? `<div class="recentes">${rec.map(r => `<button type="button" data-action="pickRecente" data-id="${r.id}">${av(r.nome)}${esc(r.nome.split(" ").slice(0, 2).join(" "))}</button>`).join("")}</div>` : ""}</div>`;
   };
-  const form = (titulo, tipo, corpo) => `<h2>${titulo}</h2><form class="form" data-form="${tipo}">${corpo}
-    <div class="form-acts"><button type="button" class="btn ghost" data-action="fechar">Cancelar</button><button class="btn pri" type="submit">${ic("check", "sm")}Salvar</button></div></form>`;
+  const form = (tipo, corpo, botao = "Salvar") => `<form class="sh-form" data-form="${tipo}"><div class="sh-b"><div class="form">${corpo}</div></div>
+    <div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}${botao}</button></div></form>`;
 
   function modalNovo(tipo, pid) {
     const hoje = toDateInput(new Date());
     if (tipo === "menu") {
-      const op = (t, icon, titulo, sub) => `<button data-action="novo" data-tipo="${t}"><span class="leadic">${ic(icon)}</span><b>${titulo}</b><span>${sub}</span></button>`;
-      return abrirModal(`<h2>O que aconteceu?</h2><div class="menu-novo">
-        ${op("feedback", "feedback", "Pediu retorno", "Feedback · a Dra. tem 72h")}${op("duvida", "duvida", "Paciente com dúvida", "A Dra. responde no app")}
-        ${op("pagou", "pag", "Pagou a consulta", "Fica aguardando a lâmina")}${op("chegou", "lamina", "Lâmina chegou", "Vai para agendar")}
-        ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`)}${op("paciente", "user", "Nova paciente", "Cadastro rápido")}</div>`);
+      const op = (t, icon, titulo, sub, ty) => `<button class="novo-i ty-${ty}" data-action="novo" data-tipo="${t}"><span class="bol">${ic(icon)}</span><b>${titulo}</b><span>${sub}</span></button>`;
+      return abrirModal(`<div class="sh-b"><div class="novo-grid">
+        ${op("feedback", "ret", "Pediu retorno", "A Dra. tem 72h", "ret")}${op("duvida", "duv", "Dúvida", "A Dra. responde no app", "duv")}
+        ${op("pagou", "pag", "Pagou consulta", "Aguarda a lâmina", "pag")}${op("chegou", "lam", "Lâmina chegou", "Vai para agendar", "lam")}
+        ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`, "pac")}${op("paciente", "user", "Nova paciente", "Cadastro rápido", "con")}</div></div>`, "sheet", "O que aconteceu?");
     }
     const M = {
-      feedback: () => form("Pediu retorno (feedback)", "feedback", `${picker(pid)}
-        <div class="ctx" data-prazo>${ic("clock", "sm")}<span data-prazo-txt>${textoPrazo(Date.now())}</span>
-          <button type="button" class="btn sm ghost ajustar" data-action="ajustarData">${ic("plus", "sm")}Ajustar data</button></div>
-        <div class="ajuste hidden" data-ajuste>
-          <label>Quando a paciente pediu o retorno<input type="datetime-local" name="data_ref" value="${toLocalInput(new Date())}" max="${toLocalInput(new Date())}"/></label>
-          <div class="quickset"><button type="button" class="btn sm" data-action="quando" data-h="0">Agora</button><button type="button" class="btn sm" data-action="quando" data-h="-3">3h atrás</button><button type="button" class="btn sm" data-action="quando" data-h="-24">Ontem</button><button type="button" class="btn sm" data-action="quando" data-h="-48">2 dias atrás</button></div>
-        </div>
-        <label>Observação (opcional)<input name="descricao" placeholder="Ex.: retorno com exames"/></label>`),
-      duvida: () => form("Paciente com dúvida", "duvida", `${picker(pid)}
-        <label>A dúvida da paciente<textarea name="descricao" required placeholder="Escreva como a paciente perguntou"></textarea></label>`),
-      pagou: () => form("Pagou a consulta", "pagou", `${picker(pid)}
-        <div class="campo"><span class="rot">Como pagou</span>${pillsForma()}</div>
+      feedback: ["Pediu retorno", () => form("feedback", `${picker(pid)}
+        <div class="info prazo">${ic("clock", "sm")}<span data-prazo-txt>${textoPrazo(Date.now())}</span><button type="button" class="btn ghost sm ajustar" data-action="ajustarData">${ic("edit", "sm")}Ajustar</button></div>
+        <div class="ajuste hidden" data-ajuste><label>Quando a paciente pediu<input type="datetime-local" name="data_ref" value="${toLocalInput(new Date())}" max="${toLocalInput(new Date())}"/></label>
+          <div class="quick"><button type="button" class="btn sm" data-action="quando" data-h="0">Agora</button><button type="button" class="btn sm" data-action="quando" data-h="-3">3h atrás</button><button type="button" class="btn sm" data-action="quando" data-h="-24">Ontem</button><button type="button" class="btn sm" data-action="quando" data-h="-48">2 dias atrás</button></div></div>
+        <label>Observação (opcional)<input name="descricao" placeholder="Ex.: retorno com exames"/></label>`, "Cadastrar retorno")],
+      duvida: ["Paciente com dúvida", () => form("duvida", `${picker(pid)}<label>A dúvida<textarea name="descricao" required placeholder="Escreva como a paciente perguntou"></textarea></label>`, "Enviar para a Dra.")],
+      pagou: ["Pagou consulta", () => form("pagou", `${picker(pid)}<div class="campo"><span class="rot">Como pagou</span>${pillsForma()}</div>
         <label>Data do pagamento<input type="date" name="pago_em" value="${hoje}" required/></label>
-        <div class="ctx">${ic("hourglass", "sm")}<span>Ela fica em <b>Aguardando lâmina</b>. Quando a lâmina chegar, a Dra. registra e a equipe agenda.</span></div>
-        <label>Observação (opcional)<input name="descricao" placeholder="Ex.: Pix, cartão, valor"/></label>`),
-      chegou: () => form("Lâmina chegou", "chegou", `${picker(pid)}
-        <label>A lâmina chegou em<input type="date" name="lamina_em" value="${hoje}" required/></label>
-        <div data-ctx="chegou">${ctxChegou(pid)}</div>
-        <label>Observação (opcional)<input name="descricao"/></label>`),
-      pacote: () => form("Comprou pacote", "pacote", `${picker(pid)}
-        <div class="campo"><span class="rot">Quantidade</span><div class="stepper"><button type="button" class="btn icon" data-action="passo" data-d="-1" aria-label="Menos">−</button>
+        <div class="info">${ic("hour", "sm")}<span>Ela fica em <b>Aguardando lâmina</b>. Quando a lâmina chegar, a Dra. registra e a equipe agenda.</span></div>
+        <label>Observação (opcional)<input name="descricao" placeholder="Ex.: valor, parcelas"/></label>`, "Salvar pagamento")],
+      chegou: ["Lâmina chegou", () => form("chegou", `${picker(pid)}<label>Chegou em<input type="date" name="lamina_em" value="${hoje}" required/></label>
+        <div data-ctx="chegou" class="form">${ctxChegou(pid)}</div><label>Observação (opcional)<input name="descricao"/></label>`, "Registrar lâmina")],
+      pacote: ["Comprou pacote", () => form("pacote", `${picker(pid)}
+        <div class="campo"><span class="rot">Quantidade</span><div class="stepper"><button type="button" class="btn" data-action="passo" data-d="-1" aria-label="Menos">−</button>
           <div class="qtd"><b data-lam>${CFG.laminasPorPacote} lâminas</b><small data-pac>1 pacote</small></div><input type="hidden" name="n" value="1"/>
-          <button type="button" class="btn icon" data-action="passo" data-d="1" aria-label="Mais">${ic("plus", "sm")}</button></div></div>
+          <button type="button" class="btn" data-action="passo" data-d="1" aria-label="Mais">${ic("plus", "sm")}</button></div></div>
         <div class="campo"><span class="rot">Como pagou</span>${pillsForma()}</div>
         <label>Data da compra<input type="date" name="data_compra" value="${hoje}" required/></label>
-        <label>Observação (opcional)<input name="obs" placeholder="Ex.: NF emitida"/></label>`),
-      paciente: () => formPaciente()
+        <label>Observação (opcional)<input name="obs" placeholder="Ex.: NF emitida"/></label>`, "Salvar pacote")],
+      paciente: ["Nova paciente", () => formPaciente()]
     };
-    abrirModal(M[tipo]());
+    abrirModal(M[tipo][1](), "sheet", M[tipo][0]);
   }
-  // Texto do prazo do retorno, conforme a hora em que a paciente pediu
   function textoPrazo(ms) {
     const lim = ms + CFG.prazoFeedbackHoras * H, agora = Date.now() - ms < 60e3;
-    const pediu = agora ? `O prazo de ${CFG.prazoFeedbackHoras}h começa agora.` : `Pediu em <b>${fmtDH(ms)}</b>.`;
-    return `${pediu} A Dra. tem até <b>${fmtDH(lim)}</b> para dar o retorno${lim < Date.now() ? ` <span class="chip late">já vencido</span>` : ""}.`;
+    return `${agora ? `Conta a partir de agora.` : `Pediu em <b>${fmtDH(ms)}</b>.`} A Dra. tem até <b>${fmtDH(lim)}</b>${lim < Date.now() ? ` <span class="tag late">vencido</span>` : ""}.`;
   }
   // O que acontece quando a lâmina chega, conforme a situação da paciente
   function ctxChegou(pid) {
-    if (!pid) return `<p class="hint">Escolha a paciente para ver a situação dela.</p>`;
+    if (!pid) return `<p class="hint" style="margin:0">Escolha a paciente para ver a situação dela.</p>`;
     const esp = abertas("acompanhamento").find(t => t.paciente_id === pid && etapa(t) === "aguardando");
     const k = pacoteLivre(pid);
-    const pacote = k ? `<label class="check"><input type="checkbox" name="usar_pacote" checked/> Usar 1 lâmina do pacote (saldo ${saldoPaciente(pid)})</label>` : "";
-    if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="ctx ok">${ic("check", "sm")}<span>Consulta já paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. Ela vai direto para <b>Agendar</b> e a equipe é avisada.</span></div>${pacote}`;
+    const pacote = k ? `<label class="check"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(pid)})</label>` : "";
+    if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="info ok">${ic("check", "sm")}<span>Consulta já paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. Ela vai direto para <b>Agendar</b> e a equipe é avisada.</span></div>${pacote}`;
     const op = (v, t, sub, on) => `<label class="opcao"><input type="radio" name="pagamento" value="${v}" ${on ? "checked" : ""}/><span><b>${t}</b><small>${sub}</small></span></label>`;
-    return `<div class="ctx">${ic("pag", "sm")}<span>Essa paciente não tem consulta paga aguardando lâmina. Qual a situação do pagamento?</span></div>
-      <div class="opcoes">${op("pago", "Já pagou a consulta", "Vai direto para Agendar", true)}<div class="forma-pago">${pillsForma()}</div>${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}
-      ${op("pendente_consulta", "Falta pagar nova consulta", "Não pagou nem a lâmina nem a consulta")}${op("pendente_complemento", "Falta complementar", "Pagou a lâmina, mas o prazo venceu e precisa de nova consulta")}</div>${pacote}`;
-  }
-  function opcoesPacote(pid) {
-    if (!pid) return `<option value="">Escolha a paciente primeiro</option>`;
-    const ks = pacotesDe(pid).filter(k => saldoPacote(k) > 0);
-    return ks.map((k, i) => `<option value="${k.id}" ${i === 0 ? "selected" : ""}>${esc(k.descricao || "Pacote")} · compra ${fmtData(k.data_compra)} · saldo ${saldoPacote(k)}</option>`).join("") + `<option value="">Avulsa (sem pacote)</option>`;
+    return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Já pagou a consulta", "Vai direto para Agendar", true)}<div class="forma-pago">${pillsForma()}</div>
+      ${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não pagou nem a lâmina nem a consulta")}
+      ${op("pendente_complemento", "Falta complementar", "Pagou a lâmina, mas o prazo venceu")}</div></div>${pacote}`;
   }
   function formPaciente(p = {}) {
-    return form(p.id ? "Editar paciente" : "Nova paciente", "paciente", `<input type="hidden" name="id" value="${p.id || ""}"/>
+    return form("paciente", `<input type="hidden" name="id" value="${p.id || ""}"/>
       <label>Nome completo<input name="nome" required value="${esc(p.nome || "")}"/></label>
-      <div class="row2"><label>CPF<input name="cpf" inputmode="numeric" value="${fmtCPF(p.cpf)}" placeholder="000.000.000-00"/></label>
-      <label>Celular / WhatsApp<input name="telefone" inputmode="tel" value="${esc(fmtTel(p.telefone))}"/></label></div>
+      <label>CPF<input name="cpf" inputmode="numeric" value="${fmtCPF(p.cpf)}" placeholder="000.000.000-00"/></label>
+      <label>Celular / WhatsApp<input name="telefone" inputmode="tel" value="${esc(fmtTel(p.telefone))}" placeholder="(21) 99999-9999"/></label>
       <label>E-mail<input type="email" name="email" value="${esc(p.email || "")}"/></label>
-      <label>Observações<textarea name="obs">${esc(p.obs || "")}</textarea></label>`);
+      <label>Observações<textarea name="obs">${esc(p.obs || "")}</textarea></label>`, p.id ? "Salvar alterações" : "Cadastrar paciente");
   }
 
+  /* ---------- Ficha da paciente ---------- */
   function modalFicha(id) {
     const p = pac(id); usarRecente(id);
-    const ks = pacotesDe(id), ls = S.laminas.filter(l => l.paciente_id === id);
-    const ts = S.tarefas.filter(t => t.paciente_id === id);
+    const ks = pacotesDe(id), ls = S.laminas.filter(l => l.paciente_id === id), ts = S.tarefas.filter(t => t.paciente_id === id);
     const comp = ks.reduce((s, k) => s + k.qtd_laminas, 0), usadas = ks.reduce((s, k) => s + enviadas(k.id), 0);
-    // Histórico: cada acontecimento vira um evento com data
+    // Situação agora
+    const agora = ts.filter(t => t.status !== "concluida").map(t => {
+      if (t.tipo === "feedback") return ["ret", "ret", "Retorno pendente", t.prazo ? (atrasada(t) ? "atrasado " : "faltam ") + relTempo(new Date(t.prazo) - Date.now()) : ""];
+      if (t.tipo === "duvida") return ["duv", "duv", t.status === "respondida" ? "Dúvida respondida · repassar" : "Dúvida com a Dra.", esc(String(t.descricao || "").slice(0, 70))];
+      const e = etapa(t);
+      return { aguardando: ["lam", "hour", "Aguardando lâmina", t.pago_em ? "consulta paga em " + fmtData(t.pago_em) : ""], pagar: ["pag", "pag", PAG[t.pagamento], "lâmina chegou " + fmtData(laminaEm(t))],
+        agendar: ["con", "cal", "Agendar consulta", "lâmina chegou " + fmtData(laminaEm(t))], agendada: ["con", "cal", "Consulta marcada", diaHora(t.data_consulta)] }[e];
+    }).filter(Boolean);
+    if (comp - usadas > 0) agora.push(["pac", "box", `${comp - usadas} ${plural(comp - usadas, "lâmina disponível", "lâminas disponíveis")} no pacote`, `${ks.length} ${plural(ks.length, "pacote", "pacotes")} comprados`]);
+    // Histórico
     const ev = [];
-    const add = (quando, icone, titulo, extra = "", cls = "", acts = "") => quando && ev.push({ q: new Date(String(quando).length === 10 ? quando + "T12:00" : quando), icone, titulo, extra, cls, acts });
+    const add = (quando, ty, icone, titulo, extra = "", acts = "") => { if (!quando) return; ev.push({ q: new Date(String(quando).length === 10 ? quando + "T12:00" : quando), ty, icone, titulo, extra, acts }); };
     const lixo = t => `<button class="btn sm ghost danger" data-action="excluir" data-tab="tarefas" data-id="${t.id}" data-pid="${id}" title="Excluir">${ic("trash", "sm")}</button>`;
-    ks.forEach(k => add(k.data_compra, "box", `Comprou ${k.descricao || "pacote"} · ${k.qtd_laminas} lâminas`, [formaChip(k.forma_pagamento), k.obs ? esc(k.obs) : ""].join(" ")));
-    ls.forEach(l => add(l.recebida_em || l.enviada_em, "lamina", "Usou 1 lâmina do pacote"));
+    ks.forEach(k => add(k.data_compra, "pac", "box", `Comprou ${k.descricao || "pacote"} · ${k.qtd_laminas} lâminas`, formaTag(k.forma_pagamento),
+      `<button class="btn sm ghost danger" data-action="excluir" data-tab="pacotes" data-id="${k.id}" data-pid="${id}" title="Excluir pacote">${ic("trash", "sm")}</button>`));
+    ls.forEach(l => add(l.recebida_em || l.enviada_em, "lam", "lam", "Usou 1 lâmina do pacote"));
     ts.forEach(t => {
-      const desc = t.descricao ? `<div class="small" style="white-space:pre-wrap">${esc(t.descricao)}</div>` : "";
+      const desc = t.descricao ? `<div class="bub">${esc(t.descricao)}</div>` : "";
       if (t.tipo === "feedback") {
-        add(t.data_ref, "feedback", "Pediu retorno (feedback)", t.status === "concluida" ? "" : chipPrazo(t) + desc, t.status !== "concluida" && atrasada(t) ? "late" : "", t.status === "concluida" ? "" : `<button class="btn sm done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Retorno feito</button>` + lixo(t));
-        if (t.status === "concluida") add(t.concluida_em, "check", "Retorno feito pela Dra.", "", "feito", `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>` + lixo(t));
+        add(t.data_ref, "ret", "ret", "Pediu retorno", (t.status === "concluida" ? "" : tagPrazo(t)) + desc, t.status === "concluida" ? lixo(t) : `<button class="acao cheia ty-ret" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Retorno feito</button>` + lixo(t));
+        if (t.status === "concluida") add(t.concluida_em, "ret", "check", "Retorno feito pela Dra.", "", `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>`);
       } else if (t.tipo === "duvida") {
-        add(t.data_ref, "duvida", "Dúvida", `<div class="bolha pac small">${esc(t.descricao)}</div>${t.resposta ? `<div class="bolha dra small" style="margin-top:6px"><small>Dra. Lívia</small>${esc(t.resposta)}</div>` : ""}`, "", lixo(t));
-        if (t.status === "concluida") add(t.concluida_em, "check", "Resposta repassada à paciente", "", "feito");
+        add(t.data_ref, "duv", "duv", "Dúvida", `<div class="bub">${esc(t.descricao)}</div>${t.resposta ? `<div class="bub dra"><small>Dra. Lívia</small>${esc(t.resposta)}</div>` : ""}`, lixo(t));
+        if (t.status === "concluida") add(t.concluida_em, "duv", "check", "Resposta repassada à paciente");
       } else {
-        const et = etapa(t);
-        if (t.pago_em) add(t.pago_em, "pag", "Pagou a consulta", formaChip(t.forma_pagamento) + desc, "feito", lixo(t));
-        if (laminaEm(t)) add(laminaEm(t), "lamina", "Lâmina chegou", (t.pacote_id ? `<span class="chip marca">do pacote</span>` : "") + (et === "pagar" ? ` <span class="chip soon">${PAG[t.pagamento]}</span>` : ""), et === "pagar" ? "late" : "", t.pago_em ? "" : lixo(t));
-        if (et === "aguardando") add(Date.now(), "hourglass", "Aguardando a lâmina chegar", "", "", "");
-        if (et === "agendar") add(Date.now(), "cal", "Falta agendar a consulta", chipPrazo(t), atrasada(t) ? "late" : "");
-        if (t.data_consulta) add(t.data_consulta, "cal", et === "feita" ? "Consulta realizada" : "Consulta agendada", et === "agendada" ? `<span class="chip ok">${diaHora(t.data_consulta)}</span>` : "", et === "feita" ? "feito" : "",
-          et === "agendada" ? `<button class="btn sm done" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>` : et === "feita" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>` : "");
+        const e = etapa(t);
+        if (t.pago_em) add(t.pago_em, "pag", "pag", "Pagou a consulta", formaTag(t.forma_pagamento) + desc, lixo(t));
+        if (laminaEm(t)) add(laminaEm(t), "lam", "lam", "Lâmina chegou", (t.pacote_id ? `<span class="tag ty ty-pac">do pacote</span>` : "") + (e === "pagar" ? `<span class="tag soon">${PAG[t.pagamento]}</span>` : ""), t.pago_em ? "" : lixo(t));
+        if (t.data_consulta) add(t.data_consulta, "con", e === "feita" ? "check" : "cal", e === "feita" ? "Consulta realizada" : "Consulta marcada", "",
+          e === "agendada" ? `<button class="acao cheia ty-con" data-action="concluir" data-id="${t.id}">${ic("check", "sm")}Consulta feita</button>` : e === "feita" ? `<button class="btn sm ghost" data-action="reabrir" data-id="${t.id}">${ic("reabrir", "sm")}Reabrir</button>` : "");
       }
     });
     ev.sort((a, b) => b.q - a.q);
-    const futuro = e => e.q > Date.now() + 60e3;
-    const resumo = [
-      [ts.filter(t => t.tipo === "acompanhamento" && t.pago_em).length, "consulta paga", "consultas pagas"], [ts.filter(t => t.tipo === "acompanhamento" && t.status === "concluida").length, "consulta feita", "consultas feitas"],
-      [ks.length, "pacote", "pacotes"], [ts.filter(t => t.tipo === "feedback").length, "retorno", "retornos"], [ts.filter(t => t.tipo === "duvida").length, "dúvida", "dúvidas"]
-    ].map(([n, um, v]) => [n, n === 1 ? um : v]);
-    abrirModal(`<div class="ficha-h">${av(p.nome)}<div style="min-width:0"><h2>${esc(p.nome)}</h2><div class="sub">${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}${p.email ? " · " + esc(p.email) : ""}</div></div></div>
-      ${p.obs ? `<p class="small" style="white-space:pre-wrap">${esc(p.obs)}</p>` : ""}
-      <div class="resumo-pac">${resumo.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div>
-      <div class="ficha-acts">${p.telefone ? `<a class="btn wa sm" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}
-        <button class="btn sm" data-action="novo" data-tipo="feedback" data-pid="${id}">${ic("feedback", "sm")}Pediu retorno</button>
-        <button class="btn sm" data-action="novo" data-tipo="duvida" data-pid="${id}">${ic("duvida", "sm")}Dúvida</button>
-        <button class="btn sm" data-action="novo" data-tipo="pagou" data-pid="${id}">${ic("pag", "sm")}Pagou consulta</button>
-        <button class="btn sm" data-action="novo" data-tipo="chegou" data-pid="${id}">${ic("lamina", "sm")}Lâmina chegou</button>
-        <button class="btn sm" data-action="novo" data-tipo="pacote" data-pid="${id}">${ic("box", "sm")}Pacote</button>
-        <button class="btn sm ghost" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div>
-      ${ks.length ? `<section class="sec" style="margin-top:20px"><div class="sec-h"><h3>Lâminas do pacote</h3><span class="c">${comp - usadas} de ${comp} disponíveis</span></div>
-        <div class="dots" style="margin:0 0 8px">${ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => `<i class="${i < enviadas(k.id) ? "" : "livre"}"></i>`)).join("")}</div>
-        <div class="tbl-wrap"><table class="mini-t"><tr><th>Pacote</th><th>Compra</th><th class="num">Saldo</th><th></th></tr>${ks.map(k => `<tr><td>${esc(k.descricao || "Pacote")} ${formaChip(k.forma_pagamento)}</td><td>${fmtData(k.data_compra)}</td><td class="num">${saldoPacote(k)} de ${k.qtd_laminas}</td>
-          <td style="text-align:right"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacotes" data-id="${k.id}" data-pid="${id}" title="Excluir pacote">${ic("trash", "sm")}</button></td></tr>`).join("")}</table></div></section>` : ""}
-      <section class="sec" style="margin-top:22px"><div class="sec-h"><h3>Histórico</h3><span class="c">${ev.length}</span></div>
-        ${ev.length ? `<ul class="tl">${ev.map(e => `<li class="${e.cls}"><div class="t">${ic(e.icone, "sm")} ${e.titulo}</div><div class="m">${futuro(e) ? "marcada para " : ""}${e.icone === "hourglass" || (e.titulo.startsWith("Falta") ) ? "agora" : fmtDH(e.q)}</div>${e.extra ? `<div class="ex">${e.extra}</div>` : ""}${e.acts ? `<div class="acts">${e.acts}</div>` : ""}</li>`).join("")}</ul>` : `<p class="muted small">Nada lançado ainda.</p>`}</section>
-      <div class="form-acts" style="margin-top:24px"><button class="btn sm ghost danger" data-action="excluir" data-tab="pacientes" data-id="${id}">${ic("trash", "sm")}Excluir paciente</button></div>`, true);
+    const add6 = (t, icon, label, ty) => `<button class="add-i ty-${ty}" data-action="novo" data-tipo="${t}" data-pid="${id}"><span class="bol">${ic(icon, "sm")}</span>${label}</button>`;
+    abrirModal(`<div class="sh-b">
+      <div class="ficha-top">${av(p.nome, "xl")}<h2>${esc(p.nome)}</h2><p>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</p>${p.email ? `<p>${esc(p.email)}</p>` : ""}
+        <div class="ficha-bt">${p.telefone ? `<a class="btn wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}<button class="btn" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div></div>
+      ${p.obs ? `<div class="info" style="margin-top:8px">${ic("edit", "sm")}<span style="white-space:pre-wrap">${esc(p.obs)}</span></div>` : ""}
+      ${secT("Agora", agora.length || null)}${agora.length ? `<div class="agora">${agora.map(([ty, icon, t, s]) => `<div class="it ty-${ty}"><span class="bol">${ic(icon, "sm")}</span><div><b>${t}</b><span>${s || ""}</span></div></div>`).join("")}</div>` : `<div class="info ok">${ic("check", "sm")}<span>Nada pendente com esta paciente.</span></div>`}
+      ${secT("Registrar")}<div class="add-grid">${add6("feedback", "ret", "Retorno", "ret")}${add6("duvida", "duv", "Dúvida", "duv")}${add6("pagou", "pag", "Pagou", "pag")}${add6("chegou", "lam", "Lâmina", "lam")}${add6("pacote", "box", "Pacote", "pac")}</div>
+      ${ks.length ? secT("Lâminas do pacote", `${comp - usadas}/${comp}`) + `<div class="card"><div class="dots" style="margin-bottom:10px">${ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => `<i class="${i < enviadas(k.id) ? "" : "livre"}"></i>`)).join("")}</div>
+        <table class="tbl"><tr><th>Pacote</th><th>Compra</th><th>Saldo</th></tr>${ks.map(k => `<tr><td>${esc(k.descricao || "Pacote")} ${formaTag(k.forma_pagamento)}</td><td>${fmtData(k.data_compra)}</td><td class="num">${saldoPacote(k)} de ${k.qtd_laminas}</td></tr>`).join("")}</table></div>` : ""}
+      ${secT("Histórico", ev.length)}${ev.length ? `<ul class="tl">${ev.map(e => `<li class="${e.q > Date.now() + 60e3 ? "futuro" : ""}"><span class="pt ty-${e.ty}">${ic(e.icone, "sm")}</span><div><div class="t">${e.titulo}</div><div class="m">${e.q > Date.now() + 60e3 ? "marcada para " + diaHora(e.q) : fmtDH(e.q)}</div>${e.extra ? `<div class="ex">${e.extra}</div>` : ""}${e.acts ? `<div class="acts">${e.acts}</div>` : ""}</div></li>`).join("")}</ul>` : `<p class="expl">Nada registrado ainda.</p>`}
+      <div style="margin-top:28px;text-align:center"><button class="btn ghost danger sm" data-action="excluir" data-tab="pacientes" data-id="${id}">${ic("trash", "sm")}Excluir paciente</button></div></div>`, "page", "Paciente");
     $("#modalCard").dataset.ficha = id;
   }
 
-  /* ---------- Busca rápida (Ctrl+K) ---------- */
+  /* ---------- Mais, Avisos e Busca ---------- */
+  function abrirMais() {
+    const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
+    abrirModal(`<div class="sh-b"><div class="group">${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("pacientes", "users", "Pacientes", 0, "con")}${it("importar", "upload", "Importar do DS", 0, "ret")}</div>
+      ${secT("Mostrar o início como")}<div class="pills">${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div></div>`, "sheet", "Mais");
+  }
+  function abrirAvisos() {
+    const a = avisos();
+    abrirModal(`<div class="sh-b">${a.length ? `<p class="expl" style="margin-top:0">${ehDra() ? "Retornos e dúvidas que pedem sua atenção." : "Lâminas que a Dra. registrou, respostas para repassar e consultas fora do prazo."}</p>${grupo(a)}` : vazio("Nenhum aviso", "<span>Quando a Dra. registrar uma lâmina ou responder uma dúvida, aparece aqui.</span>", "sino")}</div>`, "sheet", "Avisos");
+  }
   function abrirPaleta() {
     $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="palette" id="palette" role="dialog" aria-modal="true">
-      <div class="in">${ic("search")}<input id="palQ" placeholder="Buscar paciente por nome, CPF ou telefone" autocomplete="off"/></div><div class="res" id="palRes"></div>
-      <div class="rod">↑ ↓ para navegar · Enter abre a ficha · Esc fecha</div></div>`;
+      <div class="in">${ic("search")}<input id="palQ" placeholder="Nome, CPF ou telefone" autocomplete="off"/></div><div class="res" id="palRes"></div>
+      <div class="rod">Enter abre a ficha · Esc fecha</div></div>`;
     S.palSel = 0; pintarPaleta(""); $("#palQ").focus();
   }
   function pintarPaleta(q) {
     const arr = q.trim() ? filtrarPacientes(q, 8) : S.recentes.map(id => S.pacientes.find(p => p.id === id)).filter(Boolean);
     S.palArr = arr; S.palSel = Math.min(S.palSel, Math.max(0, arr.length - 1));
-    $("#palRes").innerHTML = arr.length ? (q.trim() ? "" : `<div class="muted small" style="padding:6px 10px">Recentes</div>`) + arr.map((p, i) => `<div class="it ${i === S.palSel ? "sel" : ""}" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div><div>${esc(p.nome)}</div><div class="sub">${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</div></div></div>`).join("")
-      : `<div class="muted small" style="padding:14px 10px">${q.trim() ? "Ninguém encontrado." : "Digite para buscar entre " + S.pacientes.length.toLocaleString("pt-BR") + " pacientes."}</div>`;
+    $("#palRes").innerHTML = arr.length ? (q.trim() ? "" : `<div class="sec-t" style="margin:6px 8px">Recentes</div>`) + arr.map((p, i) => `<div class="it ${i === S.palSel ? "sel" : ""}" data-action="ficha" data-id="${p.id}">${av(p.nome, "s")}<div><b>${esc(p.nome)}</b><span>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</span></div></div>`).join("")
+      : `<div class="expl" style="padding:8px 10px">${q.trim() ? "Ninguém encontrado." : "Digite para buscar entre " + S.pacientes.length.toLocaleString("pt-BR") + " pacientes."}</div>`;
   }
 
   /* ---------- Toast com desfazer ---------- */
@@ -921,20 +923,17 @@
     if (desfazer) { const b = document.createElement("button"); b.textContent = "Desfazer"; b.onclick = () => { el.classList.remove("show"); desfazer(); }; el.appendChild(b); }
     el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), desfazer ? 6000 : 2800);
   }
-
   function concluir(id, btn) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return;
     const antes = { status: t.status, concluida_em: t.concluida_em || null };
-    const card = btn && btn.closest(".card");
+    const row = btn && btn.closest(".row");
     const go = async () => {
       try { await DB.alterar("tarefas", id, { status: "concluida", concluida_em: nowISO() }); await carregar(); render(true); if (modalAberto() && $("#modalCard").dataset.ficha) modalFicha($("#modalCard").dataset.ficha); }
       catch (e) { toast("⚠️ " + e.message); return; }
       const nome = primeiroNome(pac(t.paciente_id).nome);
-      toast({ feedback: `Retorno de ${nome} feito ✓`, duvida: `Resposta repassada a ${nome} ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo],
-        () => acao(() => DB.alterar("tarefas", id, antes), "Desfeito"));
+      toast({ feedback: `Retorno de ${nome} feito ✓`, duvida: `Resposta repassada a ${nome} ✓`, acompanhamento: `Consulta de ${nome} realizada ✓` }[t.tipo], () => acao(() => DB.alterar("tarefas", id, antes), "Desfeito"));
     };
-    if (card && !matchMedia("(prefers-reduced-motion: reduce)").matches) { card.style.maxHeight = card.offsetHeight + "px"; requestAnimationFrame(() => card.classList.add("concluindo")); setTimeout(go, 650); }
-    else go();
+    if (row && !matchMedia("(prefers-reduced-motion: reduce)").matches) { row.style.maxHeight = row.offsetHeight + "px"; requestAnimationFrame(() => row.classList.add("saindo")); setTimeout(go, 700); } else go();
   }
 
   /* ================= eventos ================= */
@@ -944,35 +943,38 @@
     const el = e.target.closest("[data-action]");
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
+    if (el.tagName === "A") return;
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
       case "nav": ir(el.dataset.tab); break;
       case "filtro": S.f[el.dataset.k] = el.dataset.v; S.entrar = true; render(true); break;
+      case "visao": S.visao = el.dataset.v; try { localStorage.setItem("livia_visao", S.visao); } catch (er) { } S.f.inbox = "tudo"; S.entrar = true; fecharModal(); render(true); break;
       case "sair": await DB.sair(); location.reload(); break;
       case "fechar": fecharModal(); break;
       case "palette": abrirPaleta(); break;
+      case "avisos": abrirAvisos(); break;
+      case "mais": abrirMais(); break;
       case "ficha": modalFicha(id); break;
-      case "editarPac": abrirModal(formPaciente(pac(id))); break;
+      case "editarPac": abrirModal(formPaciente(pac(id)), "sheet", "Editar paciente"); break;
       case "novo": modalNovo(tipo, pid || ""); if (pid && $("#modalCard form")) $("#modalCard form").dataset.voltar = pid; break;
-      case "inline": S.aberto = { id, foco: true }; render(true); break;
+      case "inline": if (modalAberto()) fecharModal(); S.aberto = { id, foco: true }; render(true); break;
       case "fecharInline": S.aberto = null; render(true); break;
       case "concluir": concluir(id, el); break;
       case "reabrir": await acao(async () => {
         const st = t.tipo === "duvida" ? (t.resposta ? "respondida" : "aguardando_dra") : (t.tipo === "acompanhamento" && t.data_consulta ? "agendada" : "aberta");
         await DB.alterar("tarefas", id, { status: st, concluida_em: null }); if (fichaId) modalFicha(fichaId);
       }, "Reaberto"); break;
-      case "visao": S.visao = el.dataset.v; try { localStorage.setItem("livia_visao", S.visao); } catch (er) { } S.entrar = true; render(true); break;
-      case "pago": await acao(async () => { const tt = S.tarefas.find(x => x.id === id); S.aberto = null; await DB.alterar("tarefas", id, { pagamento: "pago", forma_pagamento: el.dataset.forma || null, pago_em: nowISO(), prazo: laminaEm(tt) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }); if (fichaId) modalFicha(fichaId); }, `✓ Pago no ${FORMA[el.dataset.forma] || "pagamento"} · já pode agendar`); break;
-      case "usarLamina": { const k = pacoteLivre(id); if (!k) break; await acao(async () => { await DB.inserir("laminas", [{ paciente_id: id, pacote_id: k.id, enviada_em: toDateInput(new Date()), recebida_em: toDateInput(new Date()), rastreio: null, obs: "uso manual" }]); }, `✓ 1 lâmina usada · saldo ${saldoPaciente(id) - 1}`); break; }
+      case "pago": await acao(async () => { S.aberto = null; await DB.alterar("tarefas", id, { pagamento: "pago", forma_pagamento: el.dataset.forma || null, pago_em: nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }); }, `✓ Pago no ${FORMA[el.dataset.forma] || "pagamento"} · já pode agendar`); break;
+      case "usarLamina": { const k = pacoteLivre(id); if (!k) break; await acao(async () => { await DB.inserir("laminas", [{ paciente_id: id, pacote_id: k.id, enviada_em: toDateInput(new Date()), recebida_em: toDateInput(new Date()), rastreio: null, obs: "uso manual" }]); }, `✓ 1 lâmina usada · restam ${saldoPaciente(id) - 1}`); break; }
       case "passo": { const f = el.closest("form"), i = f.querySelector("[name=n]"), n = Math.max(1, (+i.value || 1) + (+el.dataset.d)); i.value = n;
-        f.querySelector("[data-lam]").textContent = `${n * CFG.laminasPorPacote} lâminas`; f.querySelector("[data-pac]").textContent = `${n} ${n === 1 ? "pacote" : "pacotes"}`; break; }
-      case "trocarPac": { const pk = el.closest(".picker"), f = pk.closest("form"); pk.outerHTML = picker(""); f.querySelector(".pick-q").focus(); const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(""); const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(""); break; }
+        f.querySelector("[data-lam]").textContent = `${n * CFG.laminasPorPacote} lâminas`; f.querySelector("[data-pac]").textContent = `${n} ${plural(n, "pacote", "pacotes")}`; break; }
+      case "trocarPac": { const pk = el.closest(".picker"), f = pk.closest("form"); pk.outerHTML = picker(""); f.querySelector(".pick-q").focus(); const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(""); break; }
       case "pickRecente": escolherPac(el.closest(".picker"), id); break;
       case "quando": { const i = el.closest("form").querySelector("[name=data_ref]"); i.value = toLocalInput(Date.now() + (+el.dataset.h) * H); i.dispatchEvent(new Event("input", { bubbles: true })); break; }
-      case "ajustarData": { const f = el.closest("form"), box = f.querySelector("[data-ajuste]"); box.classList.remove("hidden"); el.classList.add("hidden"); box.querySelector("input").focus(); break; }
+      case "ajustarData": { const f = el.closest("form"), box = f.querySelector("[data-ajuste]"); box.classList.remove("hidden"); el.classList.add("hidden"); break; }
       case "excluir": {
-        const nomes = { pacientes: "a paciente e todo o histórico", pacotes: "o pacote", tarefas: "o lançamento" };
+        const nomes = { pacientes: "a paciente e todo o histórico", pacotes: "o pacote", tarefas: "o registro" };
         if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.dataset.html = el.innerHTML; el.textContent = "Confirmar?"; el.classList.add("armado"); toast(`Toque de novo para excluir ${nomes[tab]}`); setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.innerHTML = el.dataset.html; el.classList.remove("armado"); } }, 4000); return; }
         await acao(async () => { await DB.excluir(tab, id); if (tab === "pacientes") fecharModal(); else if (pid) modalFicha(pid); }, "Excluído"); break;
       }
@@ -983,9 +985,7 @@
   function escolherPac(pk, id) {
     const f = pk.closest("form"); usarRecente(id);
     pk.outerHTML = picker(id);
-    const s = f.querySelector("[name=pacote_id]"); if (s) s.innerHTML = opcoesPacote(id);
     const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(id);
-    const nx = f.querySelector("input:not([type=hidden]):not([readonly]),textarea"); if (nx && matchMedia("(min-width: 641px)").matches) nx.focus();
   }
 
   document.addEventListener("input", e => {
@@ -993,13 +993,12 @@
     if (el.id === "busca") { S.busca = el.value; S.focoBusca = true; render(true); return; }
     if (el.id === "palQ") { S.palSel = 0; pintarPaleta(el.value); return; }
     if (el.dataset.rascunho) { S.rascunho[el.dataset.rascunho] = el.value; return; }
-    if (el.name === "data_ref" && el.closest("form[data-form=feedback]")) { const ms = new Date(el.value).getTime(), t = el.closest("form").querySelector("[data-prazo-txt]"); if (t && !isNaN(ms)) t.innerHTML = textoPrazo(Math.min(ms, Date.now())); return; }
-    if (el.name === "n" && el.closest("form[data-form=pacote]")) { const n = Math.max(1, +el.value || 1), h = el.closest("form").querySelector("[data-total]"); if (h) h.textContent = `Cada pacote tem ${CFG.laminasPorPacote} lâminas · total ${n * CFG.laminasPorPacote} lâminas`; return; }
+    if (el.name === "data_ref" && el.closest("form[data-form=feedback]")) { const ms = new Date(el.value).getTime(), tx = el.closest("form").querySelector("[data-prazo-txt]"); if (tx && !isNaN(ms)) tx.innerHTML = textoPrazo(Math.min(ms, Date.now())); return; }
     if (el.classList.contains("pick-q")) {
       const box = el.closest(".picker").querySelector(".opts");
       const arr = el.value.trim().length >= 2 ? filtrarPacientes(el.value, 8) : [];
-      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "")}<span>${esc(p.nome)}</span><small>${p.cpf ? fmtCPF(p.cpf) : fmtTel(p.telefone)}</small></div>`).join("") ||
-        (el.value.trim().length >= 2 ? `<div class="opt muted" style="cursor:default">Não encontrei. Cadastre em Pacientes.</div>` : "");
+      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "s")}<span>${esc(p.nome)}</span><small>${p.cpf ? fmtCPF(p.cpf) : fmtTel(p.telefone)}</small></div>`).join("") ||
+        (el.value.trim().length >= 2 ? `<div class="opt" style="cursor:default;color:var(--muted)">Não encontrei. Cadastre em Nova paciente.</div>` : "");
       box.classList.toggle("hidden", !box.innerHTML);
     }
   });
@@ -1039,11 +1038,11 @@
     if (!f) return;
     const pid = f.querySelector("[name=paciente_id]"); if (pid && pid.value) usarRecente(pid.value);
     const b = f.querySelector("[type=submit]"); if (b) b.disabled = true;
-    const inline = f.dataset.inline;
+    const exp = f.closest("[data-exp]");
     if (document.activeElement) document.activeElement.blur();
-    if (f.dataset.form === "responder") delete S.rascunho[inline];
+    if (f.dataset.form === "responder") delete S.rascunho[f.querySelector("[name=id]").value];
     await salvar(f.dataset.form, new FormData(f), f);
-    if (inline) { S.aberto = null; render(true); }
+    if (exp) { S.aberto = null; render(true); }
     if (b && b.isConnected) b.disabled = false;
   });
 
@@ -1051,36 +1050,34 @@
   async function iniciar(user) {
     S.eu = user || "";
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
-    $("#euNome").textContent = S.eu || "Equipe"; $("#euAv").outerHTML = av(S.eu || "Equipe").replace('class="av ', 'id="euAv" class="av ');
-    if (MODO === "supabase") $("[data-action=sair]").classList.remove("hidden");
-    renderNav();
-    $("#view").innerHTML = `<p class="muted" style="padding:40px 0">Carregando...</p>`;
+    renderCasca();
+    $("#view").innerHTML = `<p class="expl" style="padding:40px 4px">Carregando...</p>`;
     if (MODO === "artefato") {
       // os dados chegam ao vivo: quando alguém da equipe lança algo, a tela atualiza sozinha
       let pronto = false, t;
-      const lento = setTimeout(() => { if (!pronto) $("#view").innerHTML = `<p class="muted" style="padding:40px 0">Os dados estão demorando para chegar. Confira a internet; a tela atualiza sozinha.</p>`; }, 10e3);
+      const lento = setTimeout(() => { if (!pronto) $("#view").innerHTML = `<p class="expl" style="padding:40px 4px">Os dados estão demorando para chegar. Confira a internet; a tela atualiza sozinha.</p>`; }, 10e3);
       DB.assinar(ok => {
         if (!ok) return;
         const primeira = !pronto; if (primeira) { pronto = true; clearTimeout(lento); }
         clearTimeout(t); t = setTimeout(async () => { await carregar(); if (primeira) S.entrar = true; if (!(S.tab === "importar" && S.imp)) render(primeira); }, 60);
-      }, e => { clearTimeout(lento); $("#view").innerHTML = `<div class="ph"><div><h2>Sem acesso aos dados</h2><p>Peça a quem compartilhou esta página acesso de Colaborador. (${esc(e && e.code || "erro")})</p></div></div>`; });
+      }, e => { clearTimeout(lento); $("#view").innerHTML = `<div class="group">${vazio("Sem acesso aos dados", `<span>Peça a quem compartilhou esta página acesso de Colaborador. (${esc(e && e.code || "erro")})</span>`, "user", false)}</div>`; });
     } else {
       try { await carregar(); S.entrar = true; render(true); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
     }
-    // atualiza os relógios (anéis e prazos) a cada minuto
+    // atualiza relógios (anéis e prazos) a cada minuto
     setInterval(() => { if (!modalAberto() && !S.aberto && S.tab !== "importar") render(); }, 60e3);
   }
   (async () => {
     if (CFG.supabaseUrl && CFG.supabaseAnonKey) { MODO = "supabase"; DB = supaDB(); }
     else if (window.claude && typeof window.claude.use === "function") {
-      $("#app").classList.remove("hidden"); $("#view").innerHTML = `<p class="muted" style="padding:40px 0">Conectando...</p>`;
+      $("#app").classList.remove("hidden"); $("#view").innerHTML = `<p class="expl" style="padding:40px 4px">Conectando...</p>`;
       const [db, userNs] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
       if (db) {
         MODO = "artefato"; DB = artDB(db, userNs);
         const me = userNs ? await userNs.me() : null;
         return iniciar((me && me.name) || "");
       }
-      $("#view").innerHTML = `<div class="ph"><div><h2>Sem acesso aos dados</h2><p>Entre na sua conta Claude e peça a quem compartilhou esta página acesso de <b>Colaborador</b>.</p></div></div>`;
+      $("#view").innerHTML = `<div class="group" style="margin-top:20px">${vazio("Sem acesso aos dados", "<span>Entre na sua conta Claude e peça a quem compartilhou esta página acesso de Colaborador.</span>", "user", false)}</div>`;
       return;
     } else { MODO = "demo"; DB = demoDB(); $("#loginForm [name=email]").value = "demo@consultorio"; $("#loginForm [name=senha]").value = "demo"; }
     const u = await DB.sessao();
