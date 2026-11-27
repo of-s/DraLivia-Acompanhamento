@@ -482,3 +482,33 @@ textarea { min-height: 96px; resize: vertical; }
   .formas { grid-template-columns: 1fr 1fr; }
   .formas .btn.ghost { grid-column: 1 / -1; }
 }
+
+/* ---------- Quadrados grandes do Início ---------- */
+.sqs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 4px; }
+.sq {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 150px; padding: 16px; border-radius: 22px; text-align: left; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); color: var(--ink);
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s, border-color .18s;
+}
+.sq:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--c) 40%, var(--line)); }
+.sq:active { transform: scale(.97); }
+.sq-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; margin-bottom: auto; padding-bottom: 12px; }
+.sq .bol { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: var(--cb); color: var(--c); flex: none; }
+.sq > b { font-size: 40px; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--c); }
+.sq .l { font-size: 15px; font-weight: 800; margin-top: 6px; }
+.sq .s { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.sq.alerta { border-color: color-mix(in srgb, var(--late) 45%, var(--line)); }
+.sq-acao { background: var(--t-lam); border-color: var(--t-lam); color: #fff; }
+.sq-acao .bol { background: rgba(255,255,255,.2); color: #fff; }
+.sq-acao > b, .sq-acao .s { color: #fff; }
+.sq-acao .s { opacity: .85; }
+:root[data-theme="dark"] .sq-acao, :root[data-theme="dark"] .sq-acao > b, :root[data-theme="dark"] .sq-acao .s, :root[data-theme="dark"] .sq-acao .bol { color: #1A0F15; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sq-acao, :root:not([data-theme="light"]) .sq-acao > b, :root:not([data-theme="light"]) .sq-acao .s, :root:not([data-theme="light"]) .sq-acao .bol { color: #1A0F15; } }
+@media (max-width: 640px) {
+  .sqs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sq { min-height: 136px; padding: 14px; border-radius: 20px; }
+  .sq .bol { width: 42px; height: 42px; }
+  .sq > b { font-size: 36px; }
+  .sq .l { font-size: 14px; }
+  .sq-top .tag { font-size: 10.5px; padding: 2px 6px; }
+}

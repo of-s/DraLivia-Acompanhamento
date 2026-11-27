@@ -636,8 +636,24 @@
         ${hoje ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="tudo"><i class="amar"></i>${hoje} para hoje</button>` : ""}
         ${novos ? `<button class="hc" data-action="filtro" data-k="inbox" data-v="${dra ? "duvidas" : "agendar"}"><i class="verde"></i>${novos} ${dra ? plural(novos, "dúvida nova", "dúvidas novas") : plural(novos, "lâmina chegou", "lâminas chegaram")}</button>` : ""}
         ${!late && !hoje && !novos ? `<span class="hc"><i class="verde"></i>tudo em dia</span>` : ""}</div></section>`;
-    const at = (t, icon, label, ty) => `<button class="atalho ty-${ty}" data-action="novo" data-tipo="${t}"><span class="bol">${ic(icon)}</span>${label}</button>`;
-    const atalhos = `<div class="atalhos">${at("feedback", "ret", "Pediu retorno", "ret")}${at("duvida", "duv", "Dúvida", "duv")}${at("pagou", "pag", "Pagou consulta", "pag")}${at("chegou", "lam", "Lâmina chegou", "lam")}${at("pacote", "box", "Pacote", "pac")}${at("paciente", "user", "Paciente", "con")}</div>`;
+    // Quadrados grandes: um toque abre a lista certa
+    const nLate = arr => arr.filter(atrasada).length;
+    const sq = (ty, icon, n, label, sub, acao, alerta) => `<button class="sq ty-${ty} ${alerta ? "alerta" : ""}" ${acao}>
+      <span class="sq-top"><span class="bol">${ic(icon)}</span>${alerta ? `<span class="tag late"><span class="p"></span>${alerta} ${plural(alerta, "atrasado", "atrasados")}</span>` : ""}</span>
+      <b class="num" data-count="${n}">${n}</b><span class="l">${label}</span><span class="s">${sub}</span></button>`;
+    const vai = (tab, k, v) => `data-action="tile" data-tab="${tab}" data-k="${k || ""}" data-v="${v || ""}"`;
+    const lamDisp = comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0);
+    const atalhos = `<div class="sqs">${dra
+      ? sq("ret", "ret", fb().length, "Retornos 72h", "para dar retorno", vai("retornos", "retornos", "pend"), nLate(fb())) +
+        sq("duv", "duv", dvDra().length, "Dúvidas", "para responder", vai("duvidas", "duvidas", "dra"), nLate(dvDra())) +
+        sq("lam", "hour", acEspera().length, "Aguardando lâmina", "consultas já pagas", vai("consultas", "consultas", "aguardando")) +
+        `<button class="sq sq-acao" data-action="novo" data-tipo="chegou"><span class="sq-top"><span class="bol">${ic("lam")}</span></span><b>＋</b><span class="l">Lâmina chegou</span><span class="s">registrar agora</span></button>`
+      : sq("con", "cal", acAg().length, "Agendar consultas", acAg().filter(recente).length ? `${acAg().filter(recente).length} ${plural(acAg().filter(recente).length, "lâmina nova", "lâminas novas")}` : "lâmina já chegou", vai("consultas", "consultas", "agendar"), nLate(acAg())) +
+        sq("pag", "pag", acPagar().length, "Pagamentos", "pendentes", vai("consultas", "consultas", "pagar")) +
+        sq("duv", "duv", dvRep().length, "Dúvidas", "para repassar", vai("duvidas", "duvidas", "rep"), nLate(dvRep())) +
+        sq("ret", "ret", fb().length, "Retornos 72h", "com a Dra.", vai("retornos", "retornos", "pend"), nLate(fb())) +
+        sq("lam", "hour", acEspera().length, "Aguardando lâmina", "consultas pagas", vai("consultas", "consultas", "aguardando")) +
+        sq("pac", "box", lamDisp, "Lâminas em pacote", `${comSaldo().length} ${plural(comSaldo().length, "paciente", "pacientes")}`, vai("pacotes"))}</div>`;
     const ops = dra ? [["tudo", "Tudo", fazer.length + cx.laminas.length], ["retornos", "Retornos", cx.retornos.length], ["duvidas", "Dúvidas", cx.duvidas.length], ["laminas", "Aguardando lâmina", cx.laminas.length]]
       : [["tudo", "Tudo", todos.length], ["agendar", "Agendar", cx.agendar.length], ["pagamentos", "Pagamentos", cx.pagamentos.length], ["duvidas", "Repassar dúvidas", cx.duvidas.length]];
     if (!ops.some(o => o[0] === S.f.inbox)) S.f.inbox = "tudo";
@@ -651,7 +667,7 @@
       <button class="stat" data-action="nav" data-tab="retornos" style="text-align:left;cursor:pointer"><b class="num">${fb().length}</b><span>${dra ? "retornos" : "retornos com a Dra."}</span></button>
       <button class="stat" data-action="nav" data-tab="consultas" style="text-align:left;cursor:pointer"><b class="num">${acEspera().length}</b><span>aguardando lâmina</span></button>
       <button class="stat" data-action="nav" data-tab="pacotes" style="text-align:left;cursor:pointer"><b class="num">${comSaldo().reduce((s, p) => s + saldoPaciente(p.id), 0)}</b><span>lâminas em pacotes</span></button></div>`;
-    return `<div class="hoje"><div>${hero}${atalhos}${caixaHtml}</div><div class="lado">${resumo}${consultasCard}</div></div>`;
+    return `<div class="hoje"><div>${hero}${atalhos}${caixaHtml}</div><div class="lado">${consultasCard}</div></div>`;
   }
 
   /* ---------- Retornos ---------- */
@@ -948,6 +964,7 @@
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
       case "nav": ir(el.dataset.tab); break;
+      case "tile": if (el.dataset.k) S.f[el.dataset.k] = el.dataset.v; ir(el.dataset.tab); break;
       case "filtro": S.f[el.dataset.k] = el.dataset.v; S.entrar = true; render(true); break;
       case "visao": S.visao = el.dataset.v; try { localStorage.setItem("livia_visao", S.visao); } catch (er) { } S.f.inbox = "tudo"; S.entrar = true; fecharModal(); render(true); break;
       case "sair": await DB.sair(); location.reload(); break;
