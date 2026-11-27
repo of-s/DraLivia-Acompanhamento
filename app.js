@@ -85,9 +85,9 @@
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };
     const user = "demo@consultorio";
     return {
-      async sessao() { return sessionStorage.getItem("demo_on") ? user : null; },
-      async entrar() { sessionStorage.setItem("demo_on", "1"); return user; },
-      async sair() { sessionStorage.removeItem("demo_on"); },
+      async sessao() { try { return sessionStorage.getItem("demo_on") ? user : null; } catch (e) { return null; } },
+      async entrar() { try { sessionStorage.setItem("demo_on", "1"); } catch (e) { } return user; },
+      async sair() { try { sessionStorage.removeItem("demo_on"); } catch (e) { } },
       async todos(tab) { return structuredClone(load()[tab]); },
       async inserir(tab, rows) {
         const db = load(); const ins = rows.map(r => ({ id: uid(), criado_em: nowISO(), criado_por: user, ...r }));
@@ -368,7 +368,7 @@
     const buf = await file.arrayBuffer();
     let rows;
     if (/\.xlsx?$/i.test(file.name)) {
-      if (!window.XLSX) await carregarScript("vendor/xlsx-0.18.5.full.min.js");
+      if (!window.XLSX) await carregarScript("vendor/xlsx-0.18.5.full.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"));
       const wb = XLSX.read(buf, { type: "array" });
       rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" });
     } else {
@@ -611,7 +611,8 @@
       }
       case "excluir": {
         const nomes = { pacientes: "esta paciente e TODO o histórico dela", pacotes: "este pacote", tarefas: "este lançamento" };
-        if (!confirm(`Excluir ${nomes[tab]}? Não dá para desfazer.`)) return;
+        // confirmação dentro da página (o 1º clique arma, o 2º exclui)
+        if (el.dataset.armado !== "1") { el.dataset.armado = "1"; el.dataset.txt = el.textContent; el.textContent = "Confirmar exclusão?"; el.classList.add("btn-armado"); toast(`Clique de novo para excluir ${nomes[tab]}`); setTimeout(() => { if (el.isConnected) { el.dataset.armado = ""; el.textContent = el.dataset.txt; el.classList.remove("btn-armado"); } }, 4000); return; }
         await acao(async () => { await DB.excluir(tab, id); if (tab === "pacientes") fecharModal(); else if (pid) modalFicha(pid); }, "Excluído"); break;
       }
       case "impCancelar": S.imp = null; render(); break;
