@@ -25,7 +25,10 @@
   const fmtDH = v => v ? new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const primeiroNome = n => String(n || "").trim().split(/\s+/)[0] || "";
-  const fmtTel = v => { let t = so(v); if (t.length >= 12 && t.startsWith("55")) t = t.slice(2); return t.length === 11 ? t.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3") : t.length === 10 ? t.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3") : (v || ""); };
+  // O número nunca aparece na tela (LGPD): só um botão que abre o WhatsApp da paciente
+  const temTel = p => !!so(p && p.telefone);
+  const waBtn = (p, txt = "") => temTel(p) ? `<a class="wa-chip" href="${waTexto(p.telefone, txt)}" target="_blank" rel="noopener" aria-label="Abrir o WhatsApp de ${esc(primeiroNome(p.nome))}">${ic("wa", "xs")}WhatsApp</a>` : `<span class="sem-tel">sem WhatsApp</span>`;
+  const waTag = p => temTel(p) ? `<span class="wa-tag">${ic("wa", "xs")}WhatsApp</span>` : `<span class="sem-tel">sem WhatsApp</span>`;
   const waLink = tel => { let t = so(tel); if (!t) return ""; if (t.length <= 11) t = "55" + t; return "https://wa.me/" + t; };
 
   function prazoBadge(t) {
@@ -400,7 +403,7 @@
         return ins("pacotes", rows, `✓ ${n} pacote${n > 1 ? "s" : ""} · ${n * CFG.laminasPorPacote} lâminas`);
       }
       case "paciente": {
-        const row = { nome: v.nome.trim(), telefone: so(v.telefone) || null, email: v.email || null, obs: v.obs || null };
+        const row = { nome: v.nome.trim(), telefone: v.telefone === "__manter__" ? (pac(v.id).telefone || null) : so(v.telefone) || null, email: v.email || null, obs: v.obs || null };
         return acao(async () => { if (v.id) await DB.alterar("pacientes", v.id, row); else await DB.inserir("pacientes", [row]); fecharModal(); if (v.id) modalFicha(v.id); }, "✓ Paciente salva");
       }
       case "responder":
@@ -997,7 +1000,7 @@
     const sl = saldoPaciente(pid); if (sl) out.push(`<span class="tag ty ty-pac">${sl} ${plural(sl, "lâmina", "lâminas")}</span>`);
     return out.slice(0, 3).join("");
   }
-  const linhaPac = p => `<div class="row clk" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st"><span>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</span>${situacao(p.id)}</div></div><span class="chev">${ic("seta", "sm")}</span></div>`;
+  const linhaPac = p => `<div class="row clk" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st">${waBtn(p)}${situacao(p.id)}</div></div><span class="chev">${ic("seta", "sm")}</span></div>`;
   function vPacientes() {
     const temPend = p => S.tarefas.some(t => t.paciente_id === p.id && t.status !== "concluida");
     const F = { todas: () => true, pend: temPend, pacote: p => saldoPaciente(p.id) > 0 || S.pacotes.some(k => k.paciente_id === p.id) };
@@ -1041,7 +1044,7 @@
       <label>E-mail<select data-map="email">${opt(I.map.email)}</select></label></div></div>` +
       secT("2 · Resultado", r.total) + `<div class="tags-row"><span class="tag ok">${r.novas.length} ${plural(r.novas.length, "nova", "novas")}</span><span class="tag ty ty-con">${r.atualizar.length} já ${plural(r.atualizar.length, "cadastrada", "cadastradas")}</span>
         ${r.dup ? `<span class="tag">${r.dup} repetidas juntadas</span>` : ""}</div>
-      <div class="group">${r.preview.map(x => `<div class="row">${av(x.nome)}<div class="mid"><span class="nm">${esc(x.nome)}</span><div class="st"><span>${x.telefone ? fmtTel(x.telefone) : "sem telefone"}</span></div></div><div class="acts">${x.sit.replace(/badge/g, "tag")}</div></div>`).join("")}</div>
+      <div class="group">${r.preview.map(x => `<div class="row">${av(x.nome)}<div class="mid"><span class="nm">${esc(x.nome)}</span><div class="st">${waTag(x)}</div></div><div class="acts">${x.sit.replace(/badge/g, "tag")}</div></div>`).join("")}</div>
       ${r.total > r.preview.length ? `<p class="expl">Prévia das primeiras ${r.preview.length} de ${r.total.toLocaleString("pt-BR")}.</p>` : ""}
       <div class="page-acts" style="margin-top:14px"><button class="btn pri" data-action="impConfirmar" ${r.novas.length + r.atualizar.length ? "" : "disabled"}>${ic("upload", "sm")}Importar ${(r.novas.length + r.atualizar.length).toLocaleString("pt-BR")} pacientes</button><button class="btn ghost" data-action="impCancelar">Cancelar</button></div></div>`;
     return h;
@@ -1061,7 +1064,7 @@
     const p = pid ? pac(pid) : null;
     const rec = S.recentes.filter(id => id !== pid).map(id => S.pacientes.find(x => x.id === id)).filter(Boolean);
     return `<div class="picker campo"><span class="rot">Paciente</span>
-      ${p ? `<div class="esc">${av(p.nome, "s")}<b>${esc(p.nome)}<small>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</small></b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
+      ${p ? `<div class="esc">${av(p.nome, "s")}<b>${esc(p.nome)}<small>${temTel(p) ? "com WhatsApp" : "sem WhatsApp"}</small></b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
         `<input type="text" class="pick-q" placeholder="Nome ou telefone da paciente" autocomplete="off"/>`}
       <input type="hidden" name="paciente_id" value="${pid || ""}"/><div class="opts hidden"></div>
 </div>`;
@@ -1145,7 +1148,8 @@
   function formPaciente(p = {}) {
     return form("paciente", `<input type="hidden" name="id" value="${p.id || ""}"/>
       <label>Nome completo<input name="nome" required value="${esc(p.nome || "")}"/></label>
-      <label>Celular / WhatsApp<input name="telefone" inputmode="tel" value="${esc(fmtTel(p.telefone))}" placeholder="(21) 99999-9999"/></label>
+      ${temTel(p) ? `<div class="campo tel-oculto"><span class="rot">Celular / WhatsApp</span><div class="tel-box"><span>${ic("wa", "sm")}Número cadastrado (fica escondido)</span><button type="button" class="btn sm" data-action="trocarTel">Trocar número</button></div><input type="hidden" name="telefone" value="__manter__"/></div>`
+        : `<label>Celular / WhatsApp<input name="telefone" inputmode="tel" placeholder="(21) 99999-9999" autocomplete="off"/></label>`}
       <label>E-mail<input type="email" name="email" value="${esc(p.email || "")}"/></label>
       <label>Observações<textarea name="obs">${esc(p.obs || "")}</textarea></label>`, p.id ? "Salvar alterações" : "Cadastrar paciente");
   }
@@ -1190,7 +1194,7 @@
     ev.sort((a, b) => b.q - a.q);
     const add6 = (t, icon, label, ty) => `<button class="add-i ty-${ty}" data-action="novo" data-tipo="${t}" data-pid="${id}"><span class="bol">${ic(icon, "sm")}</span>${label}</button>`;
     abrirModal(`<div class="sh-b">
-      <div class="ficha-top">${av(p.nome, "xl")}<h2>${esc(p.nome)}</h2><p>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</p>${p.email ? `<p>${esc(p.email)}</p>` : ""}
+      <div class="ficha-top">${av(p.nome, "xl")}<h2>${esc(p.nome)}</h2>${temTel(p) ? "" : `<p class="sem-tel">sem WhatsApp cadastrado</p>`}${p.email ? `<p>${esc(p.email)}</p>` : ""}
         <div class="ficha-bt">${p.telefone ? `<a class="btn wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}<button class="btn" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div></div>
       ${p.obs ? `<div class="info" style="margin-top:8px">${ic("edit", "sm")}<span style="white-space:pre-wrap">${esc(p.obs)}</span></div>` : ""}
       ${(() => { const cs = ts.filter(t => t.tipo === "acompanhamento").sort((a, b) => (a.status === "concluida") - (b.status === "concluida") || new Date(b.data_ref) - new Date(a.data_ref)).slice(0, 2);
@@ -1240,7 +1244,7 @@
   function pintarPaleta(q) {
     const arr = q.trim() ? filtrarPacientes(q, 8) : S.recentes.map(id => S.pacientes.find(p => p.id === id)).filter(Boolean);
     S.palArr = arr; S.palSel = Math.min(S.palSel, Math.max(0, arr.length - 1));
-    $("#palRes").innerHTML = arr.length ? (q.trim() ? "" : `<div class="sec-t" style="margin:6px 8px">Recentes</div>`) + arr.map((p, i) => `<div class="it ${i === S.palSel ? "sel" : ""}" data-action="ficha" data-id="${p.id}">${av(p.nome, "s")}<div><b>${esc(p.nome)}</b><span>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</span></div></div>`).join("")
+    $("#palRes").innerHTML = arr.length ? (q.trim() ? "" : `<div class="sec-t" style="margin:6px 8px">Recentes</div>`) + arr.map((p, i) => `<div class="it ${i === S.palSel ? "sel" : ""}" data-action="ficha" data-id="${p.id}">${av(p.nome, "s")}<div><b>${esc(p.nome)}</b><span>${temTel(p) ? "com WhatsApp" : "sem WhatsApp"}</span></div></div>`).join("")
       : `<div class="expl" style="padding:8px 10px">${q.trim() ? "Ninguém encontrado." : "Digite para buscar entre " + S.pacientes.length.toLocaleString("pt-BR") + " pacientes."}</div>`;
   }
 
@@ -1324,6 +1328,7 @@
   document.addEventListener("click", async e => {
     const opt = e.target.closest(".picker .opt[data-id]");
     if (opt) return escolherPac(opt.closest(".picker"), opt.dataset.id);
+    if (e.target.closest("a[href]")) return; // WhatsApp e outros links abrem sozinhos, sem abrir a ficha
     const el = e.target.closest("[data-action]");
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
@@ -1336,6 +1341,7 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "trocarTel": { const c = el.closest(".tel-oculto"); c.innerHTML = `<label>Novo celular / WhatsApp<input name="telefone" inputmode="tel" placeholder="(21) 99999-9999" autocomplete="off" required/></label>`; c.querySelector("input").focus(); break; }
       case "backup": exportarTudo(el); break;
       case "espiar": S.espiar = true; S.f.inbox = "tudo"; fecharModal(); ir("hoje"); toast("👀 Vendo o perfil da Dra. · só visualizar"); break;
       case "sairEspiar": S.espiar = false; S.f.inbox = "tudo"; fecharModal(); ir("hoje"); break;
@@ -1414,7 +1420,7 @@
     if (el.classList.contains("pick-q")) {
       const box = el.closest(".picker").querySelector(".opts");
       const arr = el.value.trim().length >= 2 ? filtrarPacientes(el.value, 8) : [];
-      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "s")}<span>${esc(p.nome)}</span><small>${fmtTel(p.telefone)}</small></div>`).join("") ||
+      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "s")}<span>${esc(p.nome)}</span><small>${temTel(p) ? "WhatsApp ✓" : ""}</small></div>`).join("") ||
         (el.value.trim().length >= 2 ? `<div class="opt" style="cursor:default;color:var(--muted)">Não encontrei. Cadastre em Nova paciente.</div>` : "");
       box.classList.toggle("hidden", !box.innerHTML);
     }
