@@ -69,6 +69,8 @@
         return nomeDe(data.user);
       },
       async sair() { try { localStorage.removeItem("livia_login_em"); } catch (e) { } await sb.auth.signOut(); },
+      // cada perfil troca a própria senha; a senha nova não passa por mais ninguém
+      async trocarSenha(nova) { const { error } = await sb.auth.updateUser({ password: nova }); if (error) throw new Error(/weak|short|length|least/i.test(error.message) ? "Senha fraca: use pelo menos 10 caracteres, com letras e números." : /same/i.test(error.message) ? "A senha nova precisa ser diferente da atual." : error.message); },
       async todos(tab) {
         const out = []; const step = 1000;
         for (let i = 0; ; i += step) {
@@ -436,8 +438,8 @@
 
   /* ================= interface ================= */
   const ICONS = {
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
     baixar: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15"/>',
-    send: '<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/>',
     lista: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.3 1.3L7.3 4.8M3.5 12l1.3 1.3 2.5-2.5M3.5 18l1.3 1.3 2.5-2.5"/>',
     home: '<path d="M3.5 10.2 12 3.5l8.5 6.7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1Z"/>',
     ret: '<path d="M20.5 12a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.2-4.2A8.5 8.5 0 1 1 20.5 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
@@ -1220,7 +1222,7 @@
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
     abrirModal(`<div class="sh-b">${!ehDraDeVerdade() ? (S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${CFG.fotoEquipe || "icones/foto-equipe.jpg"}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização da Dra.</small></span>${ic("seta", "sm")}</button>`
-      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1454,6 +1456,10 @@
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
       case "frete": modalFrete(pid || ""); break;
+      case "senha": abrirModal(form("senha", `<div class="info">${ic("lock", "sm")}<span>Troca a senha do perfil <b>${esc(S.eu || "")}</b>. Use pelo menos 10 caracteres, misturando letras, números e um símbolo. Ex.: uma frase como <i>Lamina-Botafogo-2026!</i></span></div>
+        <label>Senha nova<input type="password" name="nova" autocomplete="new-password" minlength="10" required/></label>
+        <label>Repita a senha nova<input type="password" name="nova2" autocomplete="new-password" minlength="10" required/></label>
+        <p class="dica-f">Depois de trocar, avise a outra pessoa que usa este perfil. A senha nova não fica salva em lugar nenhum além do login.</p>`, "Trocar senha"), "sheet", "Trocar senha"); break;
       case "copiarCep": copiarTexto(fmtCep(el.dataset.cep), "CEP " + fmtCep(el.dataset.cep) + " copiado ✓"); break;
       case "copiarFrete": try { await navigator.clipboard.writeText(S.freteTexto || ""); toast("Mensagem copiada ✓"); } catch (er) { toast("Não deu para copiar"); } break;
       case "freteMais": { const d = $("#freteMais"); d.hidden = !d.hidden; break; }
@@ -1580,6 +1586,15 @@
     const f = e.target.closest("form[data-form]");
     if (!f) return;
     if (f.dataset.form === "frete") { calcularFrete(f); return; }
+    if (f.dataset.form === "senha") {
+      const fd = new FormData(f), a = fd.get("nova") || "", b2 = fd.get("nova2") || "";
+      if (a.length < 10) { toast("Use pelo menos 10 caracteres"); return; }
+      if (!/[a-zA-Z]/.test(a) || !/\d/.test(a)) { toast("Misture letras e números"); return; }
+      if (a !== b2) { toast("As duas senhas não estão iguais"); return; }
+      const bt = f.querySelector("[type=submit]"); bt.disabled = true;
+      try { await DB.trocarSenha(a); f.reset(); fecharModal(); toast("Senha trocada ✓ · use a nova no próximo login"); } catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
+      return;
+    }
     if (S.espiar) { toast("👀 Só visualização."); return; }
     if (f.dataset.form === "demanda") {
       const fd = new FormData(f), freq = fd.get("freq") || "uma", id = fd.get("id");
