@@ -6,7 +6,7 @@
     prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 3,
     agendaSemana: { 1: "Online", 2: "Tijuca", 3: "Barra", 4: "Botafogo", 5: "Niterói (1x por mês)" },
     livance: [{ local: "Barra", dia: 3 }, { local: "Botafogo", dia: 4 }], livanceReservaDia: 1,
-    freteCepOrigem: "", fretePacote: { peso: 0.3, altura: 2, largura: 11, comprimento: 16 }
+    freteCepDestino: "22020970", fretePacote: { peso: 0.3, altura: 2, largura: 11, comprimento: 16 }
   }, window.CONSULTORIO || {});
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
@@ -1287,28 +1287,28 @@
   const fmtCep = v => { const c = so(v).slice(0, 8); return c.length > 5 ? c.slice(0, 5) + "-" + c.slice(5) : c; };
   const reais = n => n == null ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   function modalFrete(pid) {
-    const pk = lerLS("livia_frete_pacote", CFG.fretePacote), origem = lerLS("livia_frete_origem", CFG.freteCepOrigem || "");
+    const pk = lerLS("livia_frete_pacote", CFG.fretePacote), destino = lerLS("livia_frete_destino", CFG.freteCepDestino || "");
     abrirModal(`<form class="sh-form" data-form="frete"><div class="sh-b"><div class="form">
       ${picker(pid)}
-      <label>CEP da paciente<input name="cep_destino" inputmode="numeric" autocomplete="off" placeholder="00000-000" required maxlength="9" data-cep/></label>
+      <label>CEP da paciente (de onde ela vai enviar o kit)<input name="cep_paciente" inputmode="numeric" autocomplete="off" placeholder="00000-000" required maxlength="9" data-cep/></label>
       <p class="cep-onde" id="cepOnde"></p>
-      <button type="button" class="lnk frete-mais-bt" data-action="freteMais">${ic("edit", "xs")}Pacote e CEP de saída${origem ? "" : " · falta o CEP de saída"}</button>
-      <div id="freteMais" ${origem ? "hidden" : ""} class="frete-mais">
-        <label>CEP de onde sai o envio<input name="cep_origem" inputmode="numeric" value="${esc(fmtCep(origem))}" placeholder="00000-000" maxlength="9" data-cep/></label>
+      <button type="button" class="lnk frete-mais-bt" data-action="freteMais">${ic("edit", "xs")}Destino: Caixa Postal da Dra. · CEP ${esc(fmtCep(destino))} · pacote</button>
+      <div id="freteMais" ${destino ? "hidden" : ""} class="frete-mais">
+        <label>CEP de destino (Caixa Postal da Dra.)<input name="cep_dest" inputmode="numeric" value="${esc(fmtCep(destino))}" placeholder="00000-000" maxlength="9" data-cep/></label>
         <div class="frete-pk"><label>Peso (kg)<input name="peso" type="number" step="0.01" min="0.01" value="${pk.peso}"/></label><label>Altura (cm)<input name="altura" type="number" min="1" value="${pk.altura}"/></label>
         <label>Largura (cm)<input name="largura" type="number" min="1" value="${pk.largura}"/></label><label>Compr. (cm)<input name="comprimento" type="number" min="1" value="${pk.comprimento}"/></label></div>
         <p class="dica-f">Fica salvo neste aparelho para as próximas vezes.</p>
       </div>
       <div id="freteRes"></div>
-      <p class="dica-f">Para cotar só precisa do CEP. O CEP não fica guardado no app.</p>
+      <p class="dica-f">Calcula quanto a paciente paga para mandar o kit até a Caixa Postal da Dra. Só precisa do CEP dela, e ele não fica guardado no app.</p>
     </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("box", "sm")}Calcular frete</button></div></form>`, "sheet", "Calcular frete");
-    if (matchMedia("(min-width: 641px)").matches) { const c = $("[name=cep_destino]"); if (c) c.focus(); }
+    if (matchMedia("(min-width: 641px)").matches) { const c = $("[name=cep_paciente]"); if (c) c.focus(); }
   }
   // máscara e cidade do CEP (ViaCEP) enquanto digita
   document.addEventListener("input", async e => {
     if (!e.target.matches("[data-cep]")) return;
     const el = e.target, pos = el.value.length; el.value = fmtCep(el.value);
-    if (el.name !== "cep_destino") return;
+    if (el.name !== "cep_paciente") return;
     const onde = $("#cepOnde"), c = so(el.value); if (!onde) return;
     if (c.length !== 8) { onde.textContent = ""; return; }
     onde.textContent = "buscando…";
@@ -1319,19 +1319,19 @@
   async function calcularFrete(f) {
     const fd = new FormData(f), v = Object.fromEntries(fd.entries()), res = $("#freteRes"), b = f.querySelector("[type=submit]");
     if (!DB.frete) { res.innerHTML = `<div class="info">${ic("box", "sm")}<span>O cálculo de frete funciona no site do consultório (conectado ao Supabase).</span></div>`; return; }
-    if (so(v.cep_destino).length !== 8) { toast("O CEP precisa ter 8 números"); return; }
-    if (v.cep_origem !== undefined) { gravarLS("livia_frete_origem", so(v.cep_origem)); gravarLS("livia_frete_pacote", { peso: +v.peso, altura: +v.altura, largura: +v.largura, comprimento: +v.comprimento }); }
+    if (so(v.cep_paciente).length !== 8) { toast("O CEP precisa ter 8 números"); return; }
+    if (v.cep_dest !== undefined) { gravarLS("livia_frete_destino", so(v.cep_dest)); gravarLS("livia_frete_pacote", { peso: +v.peso, altura: +v.altura, largura: +v.largura, comprimento: +v.comprimento }); }
     const pk = lerLS("livia_frete_pacote", CFG.fretePacote);
     b.disabled = true; b.innerHTML = `${ic("box", "sm")}Calculando…`;
     res.innerHTML = `<div class="frete-load"><i></i><i></i><i></i></div>`;
     try {
-      const ops = (await DB.frete({ cep_destino: so(v.cep_destino), cep_origem: lerLS("livia_frete_origem", CFG.freteCepOrigem || ""), ...pk }))
+      const ops = (await DB.frete({ cep_origem: so(v.cep_paciente), cep_destino: lerLS("livia_frete_destino", CFG.freteCepDestino || ""), ...pk }))
         .filter(o => o.preco != null && !o.erro).sort((a, b2) => a.preco - b2.preco);
       if (!ops.length) { res.innerHTML = `<div class="info">${ic("x", "sm")}<span>Nenhuma opção de envio para esse CEP.</span></div>`; return; }
       const rapido = ops.reduce((m, o) => (o.prazo != null && (m == null || o.prazo < m.prazo) ? o : m), null);
       const p = v.paciente_id ? pac(v.paciente_id) : null;
       const linhas = ops.map(o => `• ${o.nome}: ${reais(o.preco)}${o.prazo ? ` (até ${o.prazo} ${plural(o.prazo, "dia útil", "dias úteis")})` : ""}`).join("\n");
-      const texto = `Olá${p ? ", " + primeiroNome(p.nome) : ""}! O frete para o seu CEP fica:\n${linhas}\nQual opção você prefere?`;
+      const texto = `Olá${p ? ", " + primeiroNome(p.nome) : ""}! Para enviar o kit do seu CEP até a Caixa Postal da Dra. Lívia pelos Correios, o frete fica:\n${linhas}\nQual opção você prefere?`;
       S.freteTexto = texto;
       res.innerHTML = `<div class="frete-ops">${ops.map((o, i) => `<div class="fo ${i === 0 ? "barato" : ""}"><div><b>${esc(o.nome)}</b><span>${esc(o.empresa || "")}${o.prazo ? ` · até ${o.prazo} ${plural(o.prazo, "dia útil", "dias úteis")}` : ""}</span></div>
         <div class="fo-p"><b>${reais(o.preco)}</b>${i === 0 ? `<em>mais barato</em>` : o === rapido ? `<em class="rap">mais rápido</em>` : ""}</div></div>`).join("")}</div>

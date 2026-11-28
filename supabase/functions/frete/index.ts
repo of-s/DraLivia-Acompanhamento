@@ -1,6 +1,7 @@
 // Cotação de frete na SuperFrete.
 // O token fica guardado no Supabase (Edge Functions → Secrets → SUPERFRETE_TOKEN), nunca no site.
 // Só as duas contas do consultório podem usar. O CEP da paciente não é guardado em lugar nenhum.
+// Origem = CEP da paciente (ela envia o kit); destino = Caixa Postal da Dra.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const PERMITIDOS = ["livia@consultorio-livia.app", "equipe@consultorio-livia.app"];
@@ -30,8 +31,8 @@ Deno.serve(async (req) => {
 
     const b = await req.json();
     const de = so(b.cep_origem || Deno.env.get("CEP_ORIGEM")), para = so(b.cep_destino);
-    if (de.length !== 8) return json({ erro: "Informe o CEP de onde sai o envio (8 números)." }, 400);
-    if (para.length !== 8) return json({ erro: "O CEP da paciente precisa ter 8 números." }, 400);
+    if (de.length !== 8) return json({ erro: "O CEP da paciente precisa ter 8 números." }, 400);
+    if (para.length !== 8) return json({ erro: "Falta o CEP de destino (Caixa Postal da Dra.)." }, 400);
     const valor = Number(b.valor) || 0;
     const corpo = {
       from: { postal_code: de },
