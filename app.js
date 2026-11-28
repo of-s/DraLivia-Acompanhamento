@@ -23,17 +23,8 @@
   const toDateInput = d => toLocalInput(d).slice(0, 10);
   const fmtData = v => { if (!v) return ""; const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + "T12:00") : new Date(v); return d.toLocaleDateString("pt-BR"); };
   const fmtDH = v => v ? new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-  const fmtCPF = v => { const c = so(v); return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : (v || ""); };
   const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const primeiroNome = n => String(n || "").trim().split(/\s+/)[0] || "";
-  const cpfValido = c => {
-    c = so(c); if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
-    for (let t = 9; t < 11; t++) {
-      let s = 0; for (let i = 0; i < t; i++) s += +c[i] * (t + 1 - i);
-      if (((s * 10) % 11) % 10 !== +c[t]) return false;
-    }
-    return true;
-  };
   const fmtTel = v => { let t = so(v); if (t.length >= 12 && t.startsWith("55")) t = t.slice(2); return t.length === 11 ? t.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3") : t.length === 10 ? t.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3") : (v || ""); };
   const waLink = tel => { let t = so(tel); if (!t) return ""; if (t.length <= 11) t = "55" + t; return "https://wa.me/" + t; };
 
@@ -249,40 +240,34 @@
   }
 
 
-  // Chave de reconhecimento: CPF quando houver; sem CPF, nome + celular.
+  // Chave de reconhecimento: nome + final do celular. O CPF não é lido nem guardado (LGPD).
   const fimTel = t => so(t).slice(-8);
   function analisarImport() {
     const I = S.imp, m = I.map;
     const get = (row, k) => { const v = m[k] >= 0 ? String(row[m[k]] ?? "").trim() : ""; return /^[-–.\s]*$/.test(v) ? "" : v; };
-    const porCpf = new Map(S.pacientes.filter(p => p.cpf).map(p => [p.cpf, p]));
     const porNome = new Map();
-    S.pacientes.filter(p => !p.cpf).forEach(p => { const k = norm(p.nome); porNome.set(k, [...(porNome.get(k) || []), p]); });
+    S.pacientes.forEach(p => { const k = norm(p.nome); porNome.set(k, [...(porNome.get(k) || []), p]); });
     // A base do DS vem sempre inteira: quem já existe é atualizada por cima, nunca duplicada.
-    // Com CPF: pelo CPF. Sem CPF: pelo nome; se houver homônimas, o final do celular desempata.
+    // Pelo nome; se houver homônimas, o final do celular desempata.
     const acharExistente = x => {
-      if (x.cpf && porCpf.has(x.cpf)) return porCpf.get(x.cpf);
       const cands = porNome.get(norm(x.nome)) || [];
       if (cands.length <= 1) return cands[0];
-      return cands.find(p => x.telefone && p.telefone && fimTel(p.telefone) === fimTel(x.telefone)) || cands[0];
+      return cands.find(p => x.telefone && p.telefone && fimTel(p.telefone) === fimTel(x.telefone)) || cands.find(p => !p.telefone && !x.telefone);
     };
-    const vistos = new Map(); const cpfInv = []; let dup = 0, semCpf = 0;
+    const vistos = new Map(); let dup = 0;
     for (const row of I.rows) {
       const nome = get(row, "nome").replace(/\s+/g, " "); if (!nome) continue;
-      let cpf = so(get(row, "cpf"));
-      if (cpf.length >= 8 && cpf.length < 11) cpf = cpf.padStart(11, "0"); // Excel come zeros à esquerda
-      if (cpf.length !== 11) cpf = "";
-      const x = { nome, cpf: cpf || null, telefone: so(get(row, "telefone")) || so(get(row, "telefone2")), email: get(row, "email").toLowerCase() };
-      const k = cpf || "n:" + norm(nome) + "|" + fimTel(x.telefone);
+      const x = { nome, telefone: so(get(row, "telefone")) || so(get(row, "telefone2")), email: get(row, "email").toLowerCase() };
+      const k = norm(nome) + "|" + fimTel(x.telefone);
       if (vistos.has(k)) { const y = vistos.get(k); y.telefone ||= x.telefone; y.email ||= x.email; dup++; continue; }
-      if (!cpf) semCpf++; else if (!cpfValido(cpf)) cpfInv.push(x);
       vistos.set(k, x);
     }
     const novas = [], atualizar = [];
     const usados = new Set(); // cada paciente existente só pode ser atualizada por uma linha do arquivo
     for (const x of vistos.values()) { const ex = acharExistente(x); if (ex && !usados.has(ex.id)) { usados.add(ex.id); x.ex = ex; atualizar.push(x); } else novas.push(x); }
     const all = [...vistos.values()];
-    const preview = all.slice(0, 15).map(x => ({ ...x, sit: (x.ex ? `<span class="badge marca">atualizar</span>` : `<span class="badge ok">nova</span>`) + (x.cpf ? (cpfValido(x.cpf) ? "" : ` <span class="badge alerta">CPF?</span>`) : ` <span class="badge">sem CPF</span>`) }));
-    return { novas, atualizar, semCpf, cpfInv, dup, preview, total: all.length };
+    const preview = all.slice(0, 15).map(x => ({ ...x, sit: x.ex ? `<span class="badge marca">atualizar</span>` : `<span class="badge ok">nova</span>` }));
+    return { novas, atualizar, dup, preview, total: all.length };
   }
 
   async function lerArquivo(file) {
@@ -310,7 +295,7 @@
     const tel = find(/^(celular|whatsapp)$/, /celular|whats/), fixo = find(/^telefone$/, /fone|tel/);
     S.imp = {
       arquivo: file.name, headers, rows: rows.slice(hi + 1),
-      map: { nome: find(/^nome completo$/, /nome|paciente/), cpf: find(/^cpf$/, /cpf/), telefone: tel >= 0 ? tel : fixo, telefone2: tel >= 0 ? fixo : -1, email: find(/^e-?mail$/, /e-?mail/) }
+      map: { nome: find(/^nome completo$/, /nome|paciente/), telefone: tel >= 0 ? tel : fixo, telefone2: tel >= 0 ? fixo : -1, email: find(/^e-?mail$/, /e-?mail/) }
     };
   }
 
@@ -339,7 +324,7 @@
       const [imp] = await DB.inserir("importacoes", [{ arquivo: S.imp.arquivo, em: nowISO(), por: S.eu || null, novas: r.novas.length, atualizadas: r.atualizar.length, total: r.total }]);
       const rows = [...r.novas, ...r.atualizar].map(x => {
         const ex = x.ex || {};
-        return { id: ex.id || uid(), cpf: x.cpf || ex.cpf || null, nome: x.nome, telefone: x.telefone || ex.telefone || null, email: x.email || ex.email || null, importacao_id: ex.id ? (ex.importacao_id || null) : imp.id };
+        return { id: ex.id || uid(), nome: x.nome, telefone: x.telefone || ex.telefone || null, email: x.email || ex.email || null, importacao_id: ex.id ? (ex.importacao_id || null) : imp.id };
       });
       await DB.upsertPacientes(rows, (f, t) => { if (btn) btn.textContent = `Importando ${f} de ${t}...`; });
       S.imp = null; S.tab = "pacientes";
@@ -415,11 +400,8 @@
         return ins("pacotes", rows, `✓ ${n} pacote${n > 1 ? "s" : ""} · ${n * CFG.laminasPorPacote} lâminas`);
       }
       case "paciente": {
-        const cpf = so(v.cpf) || null;
-        if (cpf && cpf.length !== 11) { toast("CPF precisa ter 11 números."); return; }
-        if (cpf && S.pacientes.some(p => p.cpf === cpf && p.id !== v.id)) { toast("Já existe paciente com esse CPF."); return; }
-        const row = { nome: v.nome.trim(), cpf, telefone: so(v.telefone) || null, email: v.email || null, obs: v.obs || null };
-        return acao(async () => { if (v.id) await DB.alterar("pacientes", v.id, row); else await DB.inserir("pacientes", [row]); fecharModal(); if (v.id) modalFicha(v.id); }, cpf && !cpfValido(cpf) ? "Salvo, mas confira o CPF (dígito inválido)" : "✓ Paciente salva");
+        const row = { nome: v.nome.trim(), telefone: so(v.telefone) || null, email: v.email || null, obs: v.obs || null };
+        return acao(async () => { if (v.id) await DB.alterar("pacientes", v.id, row); else await DB.inserir("pacientes", [row]); fecharModal(); if (v.id) modalFicha(v.id); }, "✓ Paciente salva");
       }
       case "responder":
         return acao(async () => { await DB.alterar("tarefas", v.id, { resposta: v.resposta, status: "respondida" }); fim(); }, "✓ Resposta salva · a equipe vai repassar");
@@ -1005,7 +987,7 @@
   function filtrarPacientes(q, lim = 150) {
     const n = norm(q), d = so(q);
     if (!n) return S.pacientes.slice(0, lim);
-    return S.pacientes.filter(p => norm(p.nome).includes(n) || (d.length >= 3 && so(p.cpf).includes(d)) || (d.length >= 4 && so(p.telefone).includes(d))).slice(0, lim);
+    return S.pacientes.filter(p => norm(p.nome).includes(n) || (d.length >= 4 && so(p.telefone).includes(d))).slice(0, lim);
   }
   function situacao(pid) {
     const ts = S.tarefas.filter(t => t.paciente_id === pid && t.status !== "concluida");
@@ -1015,10 +997,10 @@
     const sl = saldoPaciente(pid); if (sl) out.push(`<span class="tag ty ty-pac">${sl} ${plural(sl, "lâmina", "lâminas")}</span>`);
     return out.slice(0, 3).join("");
   }
-  const linhaPac = p => `<div class="row clk" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st"><span>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</span>${situacao(p.id)}</div></div><span class="chev">${ic("seta", "sm")}</span></div>`;
+  const linhaPac = p => `<div class="row clk" data-action="ficha" data-id="${p.id}">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st"><span>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</span>${situacao(p.id)}</div></div><span class="chev">${ic("seta", "sm")}</span></div>`;
   function vPacientes() {
     const temPend = p => S.tarefas.some(t => t.paciente_id === p.id && t.status !== "concluida");
-    const F = { todas: () => true, pend: temPend, pacote: p => saldoPaciente(p.id) > 0 || S.pacotes.some(k => k.paciente_id === p.id), semcpf: p => !p.cpf };
+    const F = { todas: () => true, pend: temPend, pacote: p => saldoPaciente(p.id) > 0 || S.pacotes.some(k => k.paciente_id === p.id) };
     const cont = k => S.pacientes.filter(F[k]).length;
     if (!F[S.f.pac]) S.f.pac = "todas";
     const n = S.pacientes.length;
@@ -1030,36 +1012,36 @@
     if (!n) return `<div class="narrow">${topo}<div class="group" style="margin-top:16px">${vazio("Nenhuma paciente ainda", `<p>Importe a planilha do sistema DS para começar. Leva poucos segundos.</p><button class="btn pri" data-action="nav" data-tab="importar">${ic("upload", "sm")}Importar do DS</button>`, "users", false)}</div></div>`;
     const q = S.busca, nq = norm(q), d = so(q);
     let arr = S.pacientes.filter(F[S.f.pac]);
-    if (nq) arr = arr.filter(p => norm(p.nome).includes(nq) || (d.length >= 3 && so(p.cpf).includes(d)) || (d.length >= 4 && so(p.telefone).includes(d)));
+    if (nq) arr = arr.filter(p => norm(p.nome).includes(nq) || (d.length >= 4 && so(p.telefone).includes(d)));
     const total = arr.length; arr = arr.slice(0, 150);
     let corpo;
-    if (!arr.length) corpo = `<div class="group">${vazio("Ninguém encontrado", "<span>Confira a grafia ou busque pelo CPF.</span>", "search", false)}</div>`;
+    if (!arr.length) corpo = `<div class="group">${vazio("Ninguém encontrado", "<span>Confira a grafia ou busque pelo telefone.</span>", "search", false)}</div>`;
     else {
       let letra = "", h = "";
       arr.forEach(p => { const l = (norm(p.nome)[0] || "#").toUpperCase(); if (!q && l !== letra) { letra = l; h += `<div class="lt">${l}</div>`; } h += linhaPac(p); });
       corpo = `<div class="group">${h}</div>${total > 150 ? `<p class="expl">Mostrando 150 de ${total.toLocaleString("pt-BR")}. Digite o nome para encontrar as outras.</p>` : ""}`;
     }
     return `<div class="narrow">${topo}
-      <div class="busca" style="margin-top:16px">${ic("search")}<input type="search" id="busca" placeholder="Buscar por nome, CPF ou telefone" value="${esc(q)}" autocomplete="off"/></div>
-      ${chips("pac", [["todas", "Todas", n], ["pend", "Com pendência", cont("pend")], ["pacote", "Com pacote", cont("pacote")], ["semcpf", "Sem CPF", cont("semcpf")]])}
+      <div class="busca" style="margin-top:16px">${ic("search")}<input type="search" id="busca" placeholder="Buscar por nome ou telefone" value="${esc(q)}" autocomplete="off"/></div>
+      ${chips("pac", [["todas", "Todas", n], ["pend", "Com pendência", cont("pend")], ["pacote", "Com pacote", cont("pacote")]])}
       ${q ? secT("Resultado", total) : ""}${corpo}</div>`;
   }
 
   /* ---------- Importar ---------- */
   function vImportar() {
     const I = S.imp;
-    let h = `<div class="narrow"><p class="expl">Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram nome, CPF, celular e e-mail. Quem já existe é atualizada, sem duplicar.</p>
+    let h = `<div class="narrow"><p class="expl">Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram só nome, celular e e-mail. O CPF não é importado (LGPD). Quem já existe é atualizada, sem duplicar.</p>
       <label class="drop" id="dropzone"><input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls" hidden/><div class="bol">${ic("upload", "lg")}</div><b>Toque para escolher o arquivo</b><span>ou arraste aqui · .xls, .xlsx ou .csv</span></label>`;
     if (!I) return h + `</div>`;
     const opt = sel => `<option value="-1">(não importar)</option>` + I.headers.map((c, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${esc(c || "coluna " + (i + 1))}</option>`).join("");
     const r = analisarImport();
     h += secT("1 · Confira as colunas", null, `<span class="muted" style="text-transform:none;letter-spacing:0;font-weight:600">${esc(I.arquivo)}</span>`) + `<div class="card"><div class="map">
-      <label>Nome completo<select data-map="nome">${opt(I.map.nome)}</select></label><label>CPF<select data-map="cpf">${opt(I.map.cpf)}</select></label>
+      <label>Nome completo<select data-map="nome">${opt(I.map.nome)}</select></label>
       <label>Celular / WhatsApp<select data-map="telefone">${opt(I.map.telefone)}</select></label><label>Telefone (reserva)<select data-map="telefone2">${opt(I.map.telefone2)}</select></label>
       <label>E-mail<select data-map="email">${opt(I.map.email)}</select></label></div></div>` +
       secT("2 · Resultado", r.total) + `<div class="tags-row"><span class="tag ok">${r.novas.length} ${plural(r.novas.length, "nova", "novas")}</span><span class="tag ty ty-con">${r.atualizar.length} já ${plural(r.atualizar.length, "cadastrada", "cadastradas")}</span>
-        ${r.semCpf ? `<span class="tag">${r.semCpf} sem CPF (por nome + celular)</span>` : ""}${r.cpfInv.length ? `<span class="tag soon">${r.cpfInv.length} CPF com dígito inválido</span>` : ""}${r.dup ? `<span class="tag">${r.dup} repetidas juntadas</span>` : ""}</div>
-      <div class="group">${r.preview.map(x => `<div class="row">${av(x.nome)}<div class="mid"><span class="nm">${esc(x.nome)}</span><div class="st"><span>${x.cpf ? "CPF " + fmtCPF(x.cpf) : "sem CPF"}${x.telefone ? " · " + fmtTel(x.telefone) : ""}</span></div></div><div class="acts">${x.sit.replace(/badge/g, "tag")}</div></div>`).join("")}</div>
+        ${r.dup ? `<span class="tag">${r.dup} repetidas juntadas</span>` : ""}</div>
+      <div class="group">${r.preview.map(x => `<div class="row">${av(x.nome)}<div class="mid"><span class="nm">${esc(x.nome)}</span><div class="st"><span>${x.telefone ? fmtTel(x.telefone) : "sem telefone"}</span></div></div><div class="acts">${x.sit.replace(/badge/g, "tag")}</div></div>`).join("")}</div>
       ${r.total > r.preview.length ? `<p class="expl">Prévia das primeiras ${r.preview.length} de ${r.total.toLocaleString("pt-BR")}.</p>` : ""}
       <div class="page-acts" style="margin-top:14px"><button class="btn pri" data-action="impConfirmar" ${r.novas.length + r.atualizar.length ? "" : "disabled"}>${ic("upload", "sm")}Importar ${(r.novas.length + r.atualizar.length).toLocaleString("pt-BR")} pacientes</button><button class="btn ghost" data-action="impCancelar">Cancelar</button></div></div>`;
     return h;
@@ -1079,8 +1061,8 @@
     const p = pid ? pac(pid) : null;
     const rec = S.recentes.filter(id => id !== pid).map(id => S.pacientes.find(x => x.id === id)).filter(Boolean);
     return `<div class="picker campo"><span class="rot">Paciente</span>
-      ${p ? `<div class="esc">${av(p.nome, "s")}<b>${esc(p.nome)}<small>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</small></b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
-        `<input type="text" class="pick-q" placeholder="Nome ou CPF da paciente" autocomplete="off"/>`}
+      ${p ? `<div class="esc">${av(p.nome, "s")}<b>${esc(p.nome)}<small>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</small></b><button type="button" class="btn ghost sm" data-action="trocarPac">Trocar</button></div>` :
+        `<input type="text" class="pick-q" placeholder="Nome ou telefone da paciente" autocomplete="off"/>`}
       <input type="hidden" name="paciente_id" value="${pid || ""}"/><div class="opts hidden"></div>
 </div>`;
   };
@@ -1163,7 +1145,6 @@
   function formPaciente(p = {}) {
     return form("paciente", `<input type="hidden" name="id" value="${p.id || ""}"/>
       <label>Nome completo<input name="nome" required value="${esc(p.nome || "")}"/></label>
-      <label>CPF<input name="cpf" inputmode="numeric" value="${fmtCPF(p.cpf)}" placeholder="000.000.000-00"/></label>
       <label>Celular / WhatsApp<input name="telefone" inputmode="tel" value="${esc(fmtTel(p.telefone))}" placeholder="(21) 99999-9999"/></label>
       <label>E-mail<input type="email" name="email" value="${esc(p.email || "")}"/></label>
       <label>Observações<textarea name="obs">${esc(p.obs || "")}</textarea></label>`, p.id ? "Salvar alterações" : "Cadastrar paciente");
@@ -1209,7 +1190,7 @@
     ev.sort((a, b) => b.q - a.q);
     const add6 = (t, icon, label, ty) => `<button class="add-i ty-${ty}" data-action="novo" data-tipo="${t}" data-pid="${id}"><span class="bol">${ic(icon, "sm")}</span>${label}</button>`;
     abrirModal(`<div class="sh-b">
-      <div class="ficha-top">${av(p.nome, "xl")}<h2>${esc(p.nome)}</h2><p>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</p>${p.email ? `<p>${esc(p.email)}</p>` : ""}
+      <div class="ficha-top">${av(p.nome, "xl")}<h2>${esc(p.nome)}</h2><p>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</p>${p.email ? `<p>${esc(p.email)}</p>` : ""}
         <div class="ficha-bt">${p.telefone ? `<a class="btn wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}<button class="btn" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div></div>
       ${p.obs ? `<div class="info" style="margin-top:8px">${ic("edit", "sm")}<span style="white-space:pre-wrap">${esc(p.obs)}</span></div>` : ""}
       ${(() => { const cs = ts.filter(t => t.tipo === "acompanhamento").sort((a, b) => (a.status === "concluida") - (b.status === "concluida") || new Date(b.data_ref) - new Date(a.data_ref)).slice(0, 2);
@@ -1252,14 +1233,14 @@
   }
   function abrirPaleta() {
     $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="palette" id="palette" role="dialog" aria-modal="true">
-      <div class="in">${ic("search")}<input id="palQ" placeholder="Nome, CPF ou telefone" autocomplete="off"/></div><div class="res" id="palRes"></div>
+      <div class="in">${ic("search")}<input id="palQ" placeholder="Nome ou telefone" autocomplete="off"/></div><div class="res" id="palRes"></div>
       <div class="rod">Enter abre a ficha · Esc fecha</div></div>`;
     S.palSel = 0; pintarPaleta(""); $("#palQ").focus();
   }
   function pintarPaleta(q) {
     const arr = q.trim() ? filtrarPacientes(q, 8) : S.recentes.map(id => S.pacientes.find(p => p.id === id)).filter(Boolean);
     S.palArr = arr; S.palSel = Math.min(S.palSel, Math.max(0, arr.length - 1));
-    $("#palRes").innerHTML = arr.length ? (q.trim() ? "" : `<div class="sec-t" style="margin:6px 8px">Recentes</div>`) + arr.map((p, i) => `<div class="it ${i === S.palSel ? "sel" : ""}" data-action="ficha" data-id="${p.id}">${av(p.nome, "s")}<div><b>${esc(p.nome)}</b><span>${p.cpf ? "CPF " + fmtCPF(p.cpf) : "sem CPF"}${p.telefone ? " · " + fmtTel(p.telefone) : ""}</span></div></div>`).join("")
+    $("#palRes").innerHTML = arr.length ? (q.trim() ? "" : `<div class="sec-t" style="margin:6px 8px">Recentes</div>`) + arr.map((p, i) => `<div class="it ${i === S.palSel ? "sel" : ""}" data-action="ficha" data-id="${p.id}">${av(p.nome, "s")}<div><b>${esc(p.nome)}</b><span>${p.telefone ? fmtTel(p.telefone) : "sem telefone"}</span></div></div>`).join("")
       : `<div class="expl" style="padding:8px 10px">${q.trim() ? "Ninguém encontrado." : "Digite para buscar entre " + S.pacientes.length.toLocaleString("pt-BR") + " pacientes."}</div>`;
   }
 
@@ -1433,7 +1414,7 @@
     if (el.classList.contains("pick-q")) {
       const box = el.closest(".picker").querySelector(".opts");
       const arr = el.value.trim().length >= 2 ? filtrarPacientes(el.value, 8) : [];
-      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "s")}<span>${esc(p.nome)}</span><small>${p.cpf ? fmtCPF(p.cpf) : fmtTel(p.telefone)}</small></div>`).join("") ||
+      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "s")}<span>${esc(p.nome)}</span><small>${fmtTel(p.telefone)}</small></div>`).join("") ||
         (el.value.trim().length >= 2 ? `<div class="opt" style="cursor:default;color:var(--muted)">Não encontrei. Cadastre em Nova paciente.</div>` : "");
       box.classList.toggle("hidden", !box.innerHTML);
     }

@@ -7,7 +7,6 @@
 create table if not exists public.pacientes (
   id          uuid primary key default gen_random_uuid(),
   nome        text not null,
-  cpf         text unique,                 -- só números, 11 dígitos
   telefone    text,
   email       text,
   obs         text,
@@ -199,3 +198,6 @@ begin
          with check ((select auth.jwt() ->> ''email'') in (''livia@consultorio-livia.app'',''equipe@consultorio-livia.app''))', t);
   end loop;
 end $$;
+
+-- LGPD: o consultório não guarda CPF (a coluna foi removida)
+alter table public.pacientes drop column if exists cpf;
