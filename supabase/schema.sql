@@ -240,3 +240,6 @@ create policy equipe_agenda on public.agenda for all to authenticated
   with check ((select auth.jwt() ->> 'email') in ('livia@consultorio-livia.app','equipe@consultorio-livia.app'));
 grant select, insert, update, delete on public.agenda to authenticated;
 revoke all on public.agenda from anon;
+-- nome da paciente no relatório (para ver quem faltou / quem são); ligação com a ficha quando o nome bate
+alter table public.agenda add column if not exists paciente text;
+alter table public.agenda add column if not exists paciente_id uuid references public.pacientes(id) on delete set null;

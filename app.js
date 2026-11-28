@@ -994,12 +994,16 @@
         if (!dt) return;
         const tipo = col("tipo");
         out.push({ data: `${dt[3]}-${dt[2]}-${dt[1]}`, hora: `${dt[4]}:${dt[5]}`, agendado_em: ag ? new Date(`${ag[3]}-${ag[2]}-${ag[1]}T${ag[4]}:${ag[5]}`).toISOString() : null,
-          tipo, status: col("status") || null, primeiro: /^sim/i.test(col("primeiro")), obs: /bloqueio/i.test(tipo) ? (col("obs") || null) : null });
+          tipo, status: col("status") || null, primeiro: /^sim/i.test(col("primeiro")), obs: /bloqueio/i.test(tipo) ? (col("obs") || null) : null,
+          paciente: /bloqueio/i.test(tipo) ? null : (col("paciente") || null) });
       });
     }
     // unidade: pelo dia da semana; um bloqueio do dia que cite outra unidade (ex.: "Excepcionalmente na BARRA") manda
     const troca = {}; out.filter(r => r.obs).forEach(r => { const u = UNID_RE.find(([, re]) => re.test(r.obs)); if (u) troca[r.data] = u[0]; });
     out.forEach(r => r.unidade = troca[r.data] || unidadeBase(r.data));
+    // liga cada nome à paciente já cadastrada (para abrir a ficha e o WhatsApp); homônimas ficam sem ligação
+    const porNome = new Map(); S.pacientes.forEach(p => { const k = norm(p.nome); porNome.set(k, porNome.has(k) ? null : p.id); });
+    out.forEach(r => { r.paciente_id = r.paciente ? (porNome.get(norm(r.paciente)) || null) : null; });
     return out;
   }
   async function lerRelatorioArquivo(f) {
@@ -1018,6 +1022,32 @@
       S.relPrev = null; S.relMes = de.slice(0, 7);
     }, `✓ Relatório de ${fmtData(de)} a ${fmtData(ate)} importado`);
   }
+  // Toque num número ou barra do relatório: mostra quem são as pacientes
+  function modalRelVer(f) {
+    const at = S.agenda.filter(r => r.data.startsWith(S.relMes) && !/bloqueio/i.test(r.tipo || ""));
+    const [k, ...resto] = String(f).split(":"), v = resto.join(":");
+    const F = { todos: [() => true, "Todos os agendamentos"], ok: [r => /finaliz/i.test(r.status || ""), "Atendidas"], faltas: [r => /faltou/i.test(r.status || ""), "Faltaram"],
+      novas: [r => r.primeiro, "Primeira consulta"], retornos: [r => /retorno/i.test(r.tipo || ""), "Retornos"] };
+    let filtro, titulo;
+    if (F[k]) [filtro, titulo] = F[k];
+    else if (k === "un") { filtro = r => r.unidade === v; titulo = v; }
+    else if (k === "ds") { filtro = r => new Date(r.data + "T12:00").getDay() === +v; titulo = DIAS[+v][0].toUpperCase() + DIAS[+v].slice(1) + "s"; }
+    else if (k === "h") { filtro = r => (r.hora || "").slice(0, 2) + "h" === v; titulo = "Às " + v; }
+    else if (k === "per") { const [de, ate, nome] = v.split("|"); filtro = r => r.data >= de && r.data <= ate; titulo = nome; }
+    else return;
+    const arr = at.filter(filtro).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+    const falta = k === "faltas";
+    const tag = st => /faltou/i.test(st || "") ? `<span class="tag late">faltou</span>` : /finaliz/i.test(st || "") ? `<span class="tag ok">atendida</span>` : st ? `<span class="tag">${esc(st.toLowerCase())}</span>` : "";
+    const linhaR = r => { const p = r.paciente_id && S.pacientes.find(x => x.id === r.paciente_id), nome = p ? p.nome : r.paciente || "(sem nome)", dt = new Date(r.data + "T12:00");
+      const quando = `${DIAS[dt.getDay()].slice(0, 3)} ${ddmm(dt)} · ${r.hora || ""}${r.unidade ? " · " + esc(r.unidade) : ""}`;
+      const msgF = p ? `Olá, ${primeiroNome(p.nome)}! Sentimos sua falta na consulta de ${ddmm(dt)}. Quer remarcar? Posso ver um horário para você.` : "";
+      return `<div class="row ${p ? "clk" : ""}" ${p ? `data-action="ficha" data-id="${p.id}"` : ""}>${av(nome)}<div class="mid"><span class="nm">${esc(nome)}</span><div class="st"><span>${quando}</span>${r.primeiro ? `<span class="tag novo">1ª consulta</span>` : ""}${/retorno/i.test(r.tipo || "") ? `<span class="tag">retorno</span>` : ""}${tag(r.status)}</div></div>
+        ${p && falta && temTel(p) ? `<div class="acts">${waBtn(p, msgF)}</div>` : ""}</div>`; };
+    const semNome = arr.length && !arr.some(r => r.paciente);
+    abrirModal(`<div class="sh-b">${semNome ? `<div class="info">${ic("users", "sm")}<span>Este mês foi importado antes de o app guardar os nomes. Importe o PDF de novo para ver quem são.</span></div>` : ""}
+      ${falta && arr.length ? `<p class="dica-f" style="margin:0 2px 10px">Toque no WhatsApp para chamar a paciente e oferecer remarcar.</p>` : ""}
+      <div class="group">${arr.map(linhaR).join("") || vazio("Ninguém aqui", "", "users", false)}</div></div>`, "sheet", `${esc(titulo)} · ${arr.length}`);
+  }
   function vRelatorio() {
     const P = S.relPrev;
     const subir = `<label class="btn pri rel-subir"><input type="file" id="agendaPdf" accept="application/pdf,.pdf" hidden/>${ic("upload", "sm")}Importar relatório do DS (PDF)</label>`;
@@ -1025,7 +1055,7 @@
       const at = P.linhas.filter(r => !/bloqueio/i.test(r.tipo)), d = P.linhas.map(r => r.data).sort();
       return `<div class="narrow"><div class="group rel-prev"><div class="rel-prev-in">${ic("graf", "lg")}<b>${esc(P.arquivo)}</b><span>${fmtData(d[0])} a ${fmtData(d[d.length - 1])}</span>
         <div class="rel-prev-n"><span><b>${at.length}</b> agendamentos</span><span><b>${at.filter(r => /finaliz/i.test(r.status || "")).length}</b> atendidos</span><span><b>${P.linhas.length - at.length}</b> bloqueios</span></div>
-        <p class="dica-f">Só guardamos data, hora, tipo e situação. Nomes e observações das pacientes não são salvos.${S.agenda.some(x => x.data >= d[0] && x.data <= d[d.length - 1]) ? " Esse período já tinha sido importado: os dados antigos serão trocados por estes." : ""}</p>
+        <p class="dica-f">Guardamos data, hora, tipo, situação e o nome da paciente. Endereços e observações das pacientes não são salvos.${S.agenda.some(x => x.data >= d[0] && x.data <= d[d.length - 1]) ? " Esse período já tinha sido importado: os dados antigos serão trocados por estes." : ""}</p>
         <div class="rel-prev-bts"><button class="btn" data-action="relCancelar">Cancelar</button><button class="btn pri" data-action="relConfirmar">${ic("check", "sm")}Importar</button></div></div></div></div>`;
     }
     const meses = [...new Set(S.agenda.map(r => r.data.slice(0, 7)))].sort().reverse();
@@ -1039,26 +1069,26 @@
     const conta = (arr, f) => arr.reduce((m, r) => { const k = f(r); m[k] = (m[k] || 0) + 1; return m; }, {});
     // barras horizontais: uma cor, a maior em destaque, rótulo e número sempre escritos (cor nunca é a única informação)
     const barras = (pares, total) => { const max = Math.max(1, ...pares.map(p => p[1]));
-      return `<div class="rb">${pares.map(([l, n, sub]) => `<div class="rb-l ${n === max && n > 0 ? "maior" : ""}"><span class="rb-n">${esc(l)}${sub ? `<small>${sub}</small>` : ""}</span><span class="rb-t"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><b>${n}</b><em>${pct(n, total)}%</em></div>`).join("")}</div>`; };
+      return `<div class="rb">${pares.map(([l, n, sub, f]) => `<button class="rb-l ${n === max && n > 0 ? "maior" : ""}" ${n ? `data-action="relVer" data-f="${esc(f || "")}"` : "disabled"}><span class="rb-n">${esc(l)}${sub ? `<small>${sub}</small>` : ""}</span><span class="rb-t"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><b>${n}</b><em>${pct(n, total)}%</em></button>`).join("")}</div>`; };
     const porUn = Object.entries(conta(at, r => r.unidade || "Outro")).sort((a, b) => b[1] - a[1]);
     const ds = conta(at, r => new Date(r.data + "T12:00").getDay());
-    const porDia = [1, 2, 3, 4, 5].map(n => [DIAS[n][0].toUpperCase() + DIAS[n].slice(1), ds[n] || 0, CFG.agendaSemana[n] ? CFG.agendaSemana[n].replace(/\s*\(.*\)/, "") : ""]);
+    const porDia = [1, 2, 3, 4, 5].map(n => [DIAS[n][0].toUpperCase() + DIAS[n].slice(1), ds[n] || 0, CFG.agendaSemana[n] ? CFG.agendaSemana[n].replace(/\s*\(.*\)/, "") : "", "ds:" + n]);
     // semanas do mês (segunda a domingo)
     const semanas = []; const primeiro = new Date(ano, mm - 1, 1), ultimo = new Date(ano, mm, 0);
     for (let x = maisDias(primeiro, -((primeiro.getDay() + 6) % 7)); x <= ultimo; x = maisDias(x, 7)) {
       const ini = x < primeiro ? primeiro : x, fimS = maisDias(x, 6) > ultimo ? ultimo : maisDias(x, 6);
-      semanas.push([`Semana ${semanas.length + 1}`, at.filter(r => r.data >= ymd(ini) && r.data <= ymd(fimS)).length, `${ddmm(ini)} a ${ddmm(fimS)}`]);
+      semanas.push([`Semana ${semanas.length + 1}`, at.filter(r => r.data >= ymd(ini) && r.data <= ymd(fimS)).length, `${ddmm(ini)} a ${ddmm(fimS)}`, `per:${ymd(ini)}|${ymd(fimS)}|Semana ${semanas.length + 1} (${ddmm(ini)} a ${ddmm(fimS)})`]);
     }
     const topSem = semanas.reduce((m, s2) => s2[1] > m[1] ? s2 : m, ["", -1]), topUn = porUn[0] || ["", 0], topDs = porDia.reduce((m, s2) => s2[1] > m[1] ? s2 : m, ["", -1]);
     // dia a dia (colunas)
     const nDias = ultimo.getDate(), cd = conta(at, r => +r.data.slice(8)), maxD = Math.max(1, ...Object.values(cd));
     const blq = doMes.filter(r => /bloqueio/i.test(r.tipo || "") && r.obs);
     const dias = Array.from({ length: nDias }, (_, i) => { const dd = i + 1, n = cd[dd] || 0, dt = new Date(ano, mm - 1, dd), fds = !util(dt), b = blq.find(r => +r.data.slice(8) === dd);
-      return `<div class="rd ${fds ? "fds" : ""} ${n === maxD && n > 0 ? "maior" : ""}" title="${dd}/${String(mm).padStart(2, "0")}: ${n} ${plural(n, "agendamento", "agendamentos")}${b ? " · " + esc(b.obs) : ""}"><span class="rd-n">${n || ""}</span><span class="rd-b" style="height:${(100 * n / maxD).toFixed(1)}%"></span><span class="rd-d">${dd}</span>${b ? `<i class="rd-x" aria-hidden="true"></i>` : ""}</div>`; }).join("");
+      return `<button class="rd ${fds ? "fds" : ""} ${n === maxD && n > 0 ? "maior" : ""}" ${n ? `data-action="relVer" data-f="per:${ymd(dt)}|${ymd(dt)}|${ddmm(dt)}"` : "disabled"} title="${dd}/${String(mm).padStart(2, "0")}: ${n} ${plural(n, "agendamento", "agendamentos")}${b ? " · " + esc(b.obs) : ""}"><span class="rd-n">${n || ""}</span><span class="rd-b" style="height:${(100 * n / maxD).toFixed(1)}%"></span><span class="rd-d">${dd}</span>${b ? `<i class="rd-x" aria-hidden="true"></i>` : ""}</button>`; }).join("");
     const ant = at.filter(r => r.agendado_em).map(r => (new Date(r.data + "T" + (r.hora || "12:00")) - new Date(r.agendado_em)) / D).filter(x => x >= 0);
     const mediaAnt = ant.length ? Math.round(ant.reduce((a, b) => a + b, 0) / ant.length) : null;
     const horas = Object.entries(conta(at, r => (r.hora || "").slice(0, 2) + "h")).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const kpi = (n, l, sub, cls = "") => `<div class="rk ${cls}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+    const kpi = (n, l, sub, cls = "", f = "") => f && n ? `<button class="rk ${cls}" data-action="relVer" data-f="${f}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}<i class="rk-ver">ver ${ic("seta", "xs")}</i></button>` : `<div class="rk ${cls}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
     const blqUnicos = [...new Map(blq.map(r => [r.data + r.obs, r])).values()];
     return `<div class="narrow rel">
       <div class="chips-f rel-top">${meses.map(m => `<button class="cf ${m === S.relMes ? "on" : ""}" data-action="relMes" data-v="${m}">${MESES[+m.slice(5) - 1].slice(0, 3)}/${m.slice(2, 4)}</button>`).join("")}</div>
@@ -1068,12 +1098,13 @@
         <div><span>Unidade que mais atendeu</span><b>${topUn[1] ? `${esc(topUn[0])} · ${topUn[1]}` : "—"}</b><small>${topUn[1] ? pct(topUn[1], at.length) + "% do mês" : ""}</small></div>
         <div><span>Dia da semana mais cheio</span><b>${topDs[1] > 0 ? `${topDs[0]} · ${topDs[1]}` : "—"}</b><small>${topDs[2] || ""}</small></div>
       </div>
-      <div class="rks">${kpi(at.length, "agendamentos")}${kpi(ok.length, "atendidos", pct(ok.length, at.length) + "%")}${kpi(faltas.length, "faltas", pct(faltas.length, at.length) + "%", faltas.length ? "alerta" : "")}${kpi(novas, "primeira consulta", pct(novas, at.length) + "%")}${kpi(retornos, "retornos")}${kpi(mediaAnt == null ? "—" : mediaAnt + "d", "antecedência média", "entre marcar e consultar")}</div>
+      <div class="rks">${kpi(at.length, "agendamentos", "", "", "todos")}${kpi(ok.length, "atendidos", pct(ok.length, at.length) + "%", "", "ok")}${kpi(faltas.length, "faltas", pct(faltas.length, at.length) + "%", faltas.length ? "alerta" : "", "faltas")}${kpi(novas, "primeira consulta", pct(novas, at.length) + "%", "", "novas")}${kpi(retornos, "retornos", "", "", "retornos")}${kpi(mediaAnt == null ? "—" : mediaAnt + "d", "antecedência média", "entre marcar e consultar")}</div>
+      ${at.some(r => r.paciente) ? "" : `<div class="info">${ic("users", "sm")}<span>Este mês foi importado antes de o app guardar os nomes. Importe o PDF deste mês de novo para tocar nos números e ver quem são as pacientes.</span></div>`}
       ${secT("Dia a dia")}<div class="group rel-card"><div class="rdias" role="img" aria-label="Agendamentos por dia do mês">${dias}</div><p class="dica-f">Dias com marca vermelha tiveram bloqueio (feriado, cirurgia…). Fim de semana em cinza.</p></div>
       ${secT("Por semana")}<div class="group rel-card">${barras(semanas, at.length)}</div>
-      ${secT("Por unidade")}<div class="group rel-card">${barras(porUn.map(([u, n]) => [u, n]), at.length)}<p class="dica-f">A unidade vem do dia da semana (seg Online, ter Tijuca, qua Barra, qui Botafogo, sex Niterói). Quando um bloqueio do dia cita outra unidade (ex.: "Excepcionalmente na Barra"), vale a do bloqueio.</p></div>
+      ${secT("Por unidade")}<div class="group rel-card">${barras(porUn.map(([u, n]) => [u, n, "", "un:" + u]), at.length)}<p class="dica-f">A unidade vem do dia da semana (seg Online, ter Tijuca, qua Barra, qui Botafogo, sex Niterói). Quando um bloqueio do dia cita outra unidade (ex.: "Excepcionalmente na Barra"), vale a do bloqueio.</p></div>
       ${secT("Por dia da semana")}<div class="group rel-card">${barras(porDia, at.length)}</div>
-      ${horas.length ? secT("Horários mais procurados") + `<div class="group rel-card rel-horas">${horas.map(([h, n], i) => `<div><b>${h}</b><span>${n} ${plural(n, "agendamento", "agendamentos")}</span>${i === 0 ? `<em>o mais cheio</em>` : ""}</div>`).join("")}</div>` : ""}
+      ${horas.length ? secT("Horários mais procurados") + `<div class="group rel-card rel-horas">${horas.map(([h, n], i) => `<button data-action="relVer" data-f="h:${h}"><b>${h}</b><span>${n} ${plural(n, "agendamento", "agendamentos")}</span>${i === 0 ? `<em>o mais cheio</em>` : ""}</button>`).join("")}</div>` : ""}
       ${blqUnicos.length ? secT("Bloqueios do mês") + `<div class="group rel-card rel-blq">${blqUnicos.map(r => `<div><b>${ddmm(new Date(r.data + "T12:00"))}</b><span>${esc(r.obs)}</span></div>`).join("")}</div>` : ""}
       <div class="page-acts rel-acts">${subir}<button class="btn" data-action="relImprimir">${ic("baixar", "sm")}Salvar em PDF</button></div>
     </div>`;
@@ -1633,7 +1664,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1643,6 +1674,7 @@
       case "rotina": marcarRotina(el); break;
       case "frete": modalFrete(pid || ""); break;
       case "relMes": S.relMes = el.dataset.v; render(true); break;
+      case "relVer": modalRelVer(el.dataset.f); break;
       case "relConfirmar": confirmarRelatorio(); break;
       case "relCancelar": S.relPrev = null; render(true); break;
       case "relImprimir": window.print(); break;
