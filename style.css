@@ -1025,3 +1025,17 @@ img.av-foto { object-fit: cover; border-radius: 50%; padding: 0; }
 .fv > span { font-weight: 800; font-size: 14.5px; }
 .fv label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); margin: 0; }
 .fv input { min-width: 0; width: 100%; height: 44px; }
+
+/* "Esqueci a senha" com autenticador */
+.esqueci { display: block; margin: 10px auto 0; padding: 8px 12px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.esqueci[hidden] { display: none; }
+.rec-qr { display: grid; place-items: center; padding: 12px; margin: 4px auto; width: 220px; max-width: 70vw; aspect-ratio: 1; background: #fff; border-radius: 18px; border: 1px solid var(--line); }
+.rec-qr svg { width: 100%; height: 100%; }
+.rec-chave { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--brand) 40%, var(--line)); background: var(--surface2); cursor: pointer; font: inherit; color: var(--ink); }
+.rec-chave code { font-size: 14px; font-weight: 700; letter-spacing: .04em; word-break: break-all; text-align: left; }
+.rec-chave span { flex: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; color: var(--brand); }
+.rec-cod { text-align: center; font-size: 26px !important; letter-spacing: .35em; font-weight: 800; height: 58px !important; }
+.rec-ok { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 12px 6px; }
+.rec-ok .ic { color: var(--ok); width: 40px; height: 40px; }
+.rec-ok b { font-size: 17px; }
+.rec-ok span { color: var(--muted); font-weight: 600; font-size: 14px; line-height: 1.45; }

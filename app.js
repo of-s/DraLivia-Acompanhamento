@@ -70,6 +70,13 @@
       },
       async sair() { try { localStorage.removeItem("livia_login_em"); } catch (e) { } await sb.auth.signOut(); },
       // cada perfil troca a própria senha; a senha nova não passa por mais ninguém
+      // "Esqueci a senha" com o autenticador (função "senha" do Supabase)
+      async senhaFn(dados) {
+        const { data, error } = await sb.functions.invoke("senha", { body: dados });
+        if (error) { let m = error.message; try { const j = await error.context.json(); m = j.erro || m; } catch (e) { } throw new Error(m); }
+        if (data && data.erro) throw new Error(data.erro);
+        return data;
+      },
       async trocarSenha(nova) { const { error } = await sb.auth.updateUser({ password: nova }); if (error) throw new Error(/weak|short|length|least/i.test(error.message) ? "Senha fraca: use pelo menos 10 caracteres, com letras e números." : /same/i.test(error.message) ? "A senha nova precisa ser diferente da atual." : error.message); },
       async todos(tab) {
         const out = []; const step = 1000;
@@ -1222,7 +1229,7 @@
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
     abrirModal(`<div class="sh-b">${!ehDraDeVerdade() ? (S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${CFG.fotoEquipe || "icones/foto-equipe.jpg"}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização da Dra.</small></span>${ic("seta", "sm")}</button>`
-      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1387,6 +1394,46 @@
     finally { b.disabled = false; b.innerHTML = `${ic("box", "sm")}Calcular de novo`; }
   }
 
+  /* ---------- "Esqueci a senha" com o app autenticador ---------- */
+  async function modalRecuperacao() {
+    abrirModal(`<div class="sh-b"><div class="frete-load"><i></i><i></i><i></i></div></div>`, "sheet", "Esqueci a senha");
+    let ativo = false; try { ativo = (await DB.senhaFn({ acao: "status" })).ativo; } catch (e) { $("#modalCard .sh-b").innerHTML = `<div class="info erro-f">${ic("x", "sm")}<span>${esc(e.message)}</span></div>`; return; }
+    $("#modalCard .sh-b").innerHTML = ativo
+      ? `<div class="rec-ok">${ic("check", "lg")}<b>Ativado para ${esc(S.eu || "")}</b><span>Se esquecer a senha, toque em <b>Esqueci a senha</b> na tela de entrada e use o código do autenticador.</span></div>
+         <button class="btn" data-action="recConfigurar" style="width:100%;margin-top:12px">${ic("reabrir", "sm")}Trocar de celular / configurar de novo</button>`
+      : `<div class="info">${ic("lock", "sm")}<span>Liga o <b>Esqueci a senha</b> da tela de entrada para o perfil <b>${esc(S.eu || "")}</b>. Você cadastra o app no autenticador do celular (o mesmo que usou no GitHub) e, se um dia esquecer a senha, troca com o código de 6 números.</span></div>
+         <button class="btn pri big" data-action="recConfigurar" style="width:100%;margin-top:12px">${ic("lock", "sm")}Começar</button>`;
+  }
+  async function configurarRecuperacao() {
+    const corpo = $("#modalCard .sh-b"); if (!corpo) return;
+    corpo.innerHTML = `<div class="frete-load"><i></i><i></i><i></i></div>`;
+    try {
+      const { segredo, uri } = await DB.senhaFn({ acao: "configurar" });
+      if (!window.qrcode) await carregarScript("vendor/qrcode-generator-1.4.4.js").catch(() => { });
+      let qr = ""; try { const q = qrcode(0, "M"); q.addData(uri); q.make(); qr = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) { }
+      const chave = segredo.replace(/(.{4})/g, "$1 ").trim();
+      corpo.innerHTML = `<form class="form" data-form="recConfirmar">
+        <div class="fp"><b>1</b><span>No celular, abra o <b>Google Authenticator</b> (ou Microsoft Authenticator) e toque em <b>＋</b>.</span></div>
+        ${qr ? `<div class="rec-qr">${qr}</div><p class="dica-f" style="text-align:center">Toque em <b>Ler QR Code</b> e aponte para este quadrado.</p>` : ""}
+        <div class="fp"><b>2</b><span>Está usando o app <b>no próprio celular</b>? Toque em <a class="lnk" href="${esc(uri)}">abrir no autenticador</a>, ou escolha <b>Inserir chave</b> no autenticador e cole esta chave:</span></div>
+        <button type="button" class="rec-chave" data-action="copiarChave" data-k="${segredo}"><code>${chave}</code><span>${ic("check", "xs")}copiar</span></button>
+        <div class="fp"><b>3</b><span>Digite o código de 6 números que apareceu para <b>Consultório Dra. Lívia</b>:</span></div>
+        <input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required class="rec-cod"/>
+        <button class="btn pri big" type="submit">${ic("check", "sm")}Confirmar</button>
+        <p class="dica-f">Não tire foto nem mande esta tela para ninguém: quem tiver a chave consegue gerar os códigos.</p></form>`;
+    } catch (e) { corpo.innerHTML = `<div class="info erro-f">${ic("x", "sm")}<span>${esc(e.message)}</span></div>`; }
+  }
+  function modalEsqueci() {
+    if (!DB.senhaFn) return;
+    const sel = ($("#loginForm [name=perfil]:checked") || {}).value || "";
+    abrirModal(form("esqueci", `<div class="info">${ic("lock", "sm")}<span>Use o código de 6 números do <b>app autenticador</b> (Consultório Dra. Lívia) para criar uma senha nova.</span></div>
+      <div class="campo"><span class="rot">Perfil</span><div class="pills">${[["livia", "Dra. Lívia"], ["equipe", "Equipe"]].map(([v, l]) => `<label class="pill"><input type="radio" name="perfil" value="${v}" ${sel === v ? "checked" : ""}/><span>${l}</span></label>`).join("")}</div></div>
+      <label>Código do autenticador<input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required class="rec-cod"/></label>
+      <label>Senha nova<input type="password" name="nova" autocomplete="new-password" minlength="10" required/></label>
+      <label>Repita a senha nova<input type="password" name="nova2" autocomplete="new-password" minlength="10" required/></label>
+      <p class="dica-f">10 caracteres ou mais, com letras e números. Se o "Esqueci a senha" ainda não foi ativado para esse perfil, peça para quem está logada ativar em Mais.</p>`, "Trocar senha"), "sheet", "Esqueci a senha");
+  }
+
   /* ---------- Toast com desfazer ---------- */
   let toastT;
   function toast(texto, desfazer) {
@@ -1456,6 +1503,10 @@
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
       case "frete": modalFrete(pid || ""); break;
+      case "recuperacao": modalRecuperacao(); break;
+      case "recConfigurar": configurarRecuperacao(); break;
+      case "copiarChave": copiarTexto(el.dataset.k, "Chave copiada ✓ · cole no autenticador"); break;
+      case "esqueci": modalEsqueci(); break;
       case "senha": abrirModal(form("senha", `<div class="info">${ic("lock", "sm")}<span>Troca a senha do perfil <b>${esc(S.eu || "")}</b>. Use pelo menos 10 caracteres, misturando letras, números e um símbolo. Ex.: uma frase como <i>Lamina-Botafogo-2026!</i></span></div>
         <label>Senha nova<input type="password" name="nova" autocomplete="new-password" minlength="10" required/></label>
         <label>Repita a senha nova<input type="password" name="nova2" autocomplete="new-password" minlength="10" required/></label>
@@ -1586,6 +1637,26 @@
     const f = e.target.closest("form[data-form]");
     if (!f) return;
     if (f.dataset.form === "frete") { calcularFrete(f); return; }
+    if (f.dataset.form === "recConfirmar") {
+      const bt = f.querySelector("[type=submit]"); bt.disabled = true;
+      try { await DB.senhaFn({ acao: "confirmar", codigo: new FormData(f).get("codigo") }); fecharModal(); toast("Pronto ✓ · \"Esqueci a senha\" ativado para " + (S.eu || "este perfil")); }
+      catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
+      return;
+    }
+    if (f.dataset.form === "esqueci") {
+      const fd = new FormData(f), a = fd.get("nova") || "", b2 = fd.get("nova2") || "", perfil = fd.get("perfil");
+      if (!perfil) { toast("Escolha Dra. Lívia ou Equipe"); return; }
+      if (so(fd.get("codigo")).length !== 6) { toast("O código tem 6 números"); return; }
+      if (a.length < 10 || !/[a-zA-Z]/.test(a) || !/\d/.test(a)) { toast("Senha nova: 10 caracteres ou mais, com letras e números"); return; }
+      if (a !== b2) { toast("As duas senhas não estão iguais"); return; }
+      const bt = f.querySelector("[type=submit]"); bt.disabled = true;
+      try {
+        await DB.senhaFn({ acao: "redefinir", perfil, codigo: so(fd.get("codigo")), nova: a });
+        fecharModal(); const r = $(`#loginForm [name=perfil][value=${perfil}]`); if (r) r.checked = true; $("#senhaBox").classList.remove("hidden");
+        $("#loginSenha").value = ""; $("#loginSenha").focus(); toast("Senha trocada ✓ · entre com a senha nova");
+      } catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
+      return;
+    }
     if (f.dataset.form === "senha") {
       const fd = new FormData(f), a = fd.get("nova") || "", b2 = fd.get("nova2") || "";
       if (a.length < 10) { toast("Use pelo menos 10 caracteres"); return; }
@@ -1766,6 +1837,7 @@
     let ult = ""; try { ult = localStorage.getItem("livia_perfil") || ""; } catch (e) { }
     const r = ult && $(`#loginForm [name=perfil][value=${ult}]`); if (r) { r.checked = true; $("#senhaBox").classList.remove("hidden"); }
     if (MODO === "demo") $("#loginSenha").value = "demo";
+    const eb = $("#esqueciBt"); if (eb) eb.hidden = MODO !== "supabase";
   }
   document.addEventListener("change", e => {
     if (e.target.name === "perfil") { $("#senhaBox").classList.remove("hidden"); $("#loginErro").textContent = ""; setTimeout(() => $("#loginSenha").focus(), 50); }

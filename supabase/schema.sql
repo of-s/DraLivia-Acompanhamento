@@ -201,3 +201,18 @@ end $$;
 
 -- LGPD: o consultório não guarda CPF (a coluna foi removida)
 alter table public.pacientes drop column if exists cpf;
+
+-- "ESQUECI A SENHA" COM AUTENTICADOR: o segredo de cada perfil fica aqui e só a função "senha" lê
+create table if not exists public.recuperacao (
+  perfil        text primary key check (perfil in ('livia','equipe')),
+  user_id       uuid not null,
+  segredo       text not null,
+  ativo         boolean not null default false,
+  tentativas    int not null default 0,
+  bloqueado_ate timestamptz,
+  ultimo_passo  bigint,
+  atualizado_em timestamptz not null default now()
+);
+alter table public.recuperacao enable row level security;
+revoke all on public.recuperacao from anon, authenticated;
+grant select, insert, update, delete on public.recuperacao to service_role;
