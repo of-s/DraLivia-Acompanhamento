@@ -600,12 +600,32 @@
     document.body.classList.toggle("espiando", !!S.espiar);
     v.innerHTML = (S.espiar ? `<div class="espiar-bar"><span><b>👀 Vendo como a Dra. Lívia</b><small>só visualizar, nada é alterado</small></span><button class="btn sm" data-action="sairEspiar">Voltar ao meu</button></div>` : "") + (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
-    if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); } else window.scrollTo(0, y);
+    $("#top").classList.toggle("seq", !!S.entrar);
+    if (S.entrar) { contarAnimado(v); window.scrollTo(0, 0); surgir(v); } else window.scrollTo(0, y);
     S.entrar = false;
     // em Pacientes: no computador a busca já abre pronta para digitar
     if (S.tab === "pacientes" && (S.focoBusca || (v.classList.contains("entrar") && matchMedia("(min-width: 960px)").matches))) { const i = $("#busca"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     const alvo = S.aberto && S.aberto.foco && $(`#view [data-exp="${S.aberto.id}"] input:not([type=hidden]):not([type=checkbox]), #view [data-exp="${S.aberto.id}"] textarea`);
     if (alvo) { alvo.focus(); S.aberto.foco = false; }
+  }
+  // 9 · Blocos que surgem: só quando se entra numa tela (atualizações ao vivo não piscam)
+  let olhoSurge;
+  function surgir(root) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    if (olhoSurge) olhoSurge.disconnect();
+    const alvos = root.querySelectorAll(".h2-res, .rot-card, .rapido, .cats, .group, .rt-g > *, .rt-add, .dem, .frete-ops > *, .semana, .sqs > *, .page-acts, .chips-f, .expl, .busca, .pac-hero, .vazio, .sec-t, .espiar-bar, .dica-sw");
+    let lote = 0, loteT = 0;
+    olhoSurge = new IntersectionObserver(ents => {
+      const agora = performance.now(); if (agora - loteT > 120) { lote = 0; loteT = agora; }
+      ents.forEach(e => {
+        if (!e.isIntersecting) return;
+        const el = e.target; olhoSurge.unobserve(el);
+        el.style.setProperty("--d", Math.min(lote++, 8) * 0.07 + "s"); el.classList.add("vis");
+        // depois de aparecer, volta ao normal (o deslizar das linhas usa transform)
+        setTimeout(() => { el.classList.remove("surge", "vis"); el.style.removeProperty("--d"); }, 1800);
+      });
+    }, { rootMargin: "0px 0px -6% 0px" });
+    alvos.forEach(el => { if (el.closest(".surge")) return; el.classList.add("surge"); olhoSurge.observe(el); });
   }
   function contarAnimado(root) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1071,6 +1091,10 @@
   function abrirModal(html, tipo = "sheet", titulo = "") {
     $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="sheet ${tipo === "page" ? "page" : ""}" role="dialog" aria-modal="true" id="modalCard">
       <div class="sh-h"><h2>${titulo}</h2><button class="icon-btn" data-action="fechar" aria-label="Fechar">${ic("x")}</button></div>${html}</div>`;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const b = $("#modalCard .sh-b"), base = b && (b.querySelector(":scope > .form") || b.querySelector(":scope > .group") || b);
+      if (base) [...base.children].slice(0, 12).forEach((el, i) => { el.style.setProperty("--d", (0.12 + i * 0.05) + "s"); el.classList.add("item-sobe"); });
+    }
     const f = $("#modalCard .sh-b").querySelector("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=date]),textarea");
     if (f && tipo !== "page" && matchMedia("(min-width: 641px)").matches) f.focus();
   }
@@ -1762,6 +1786,15 @@
       if (d >= LIM) { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { } f.querySelector(".foco-ok").click(); }
       else if (d <= -LIM && f.querySelector(".foco-pula")) pularFoco();
     });
+  })();
+
+  // 26 · Voltar ao topo: aparece depois de rolar bastante
+  (() => {
+    const bt = document.createElement("button"); bt.className = "topo-bt"; bt.setAttribute("aria-label", "Voltar ao topo"); bt.innerHTML = ic("seta");
+    bt.onclick = () => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    document.body.appendChild(bt);
+    let pend = false;
+    window.addEventListener("scroll", () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; bt.classList.toggle("on", window.scrollY > 700 && !$("#app").classList.contains("hidden")); }); }, { passive: true });
   })();
 
   // Puxar a tela para baixo para atualizar
