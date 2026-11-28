@@ -988,3 +988,31 @@ img.av-foto { object-fit: cover; border-radius: 50%; padding: 0; }
 .tel-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 14px; background: var(--surface2); }
 .tel-box > span { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 14px; color: var(--ink2); }
 .tel-box .ic { color: #1FA855; }
+
+/* ================= Frete (SuperFrete) ================= */
+.cep-onde { margin: -4px 2px 0; min-height: 18px; font-size: 13px; font-weight: 700; color: var(--ok); display: flex; align-items: center; gap: 5px; }
+.frete-mais-bt { align-self: flex-start; }
+.frete-mais { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--surface2); }
+.frete-mais[hidden] { display: none; }
+.frete-pk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.frete-load { display: flex; justify-content: center; gap: 6px; padding: 18px; }
+.frete-load i { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); animation: fretePulo .9s infinite ease-in-out; }
+.frete-load i:nth-child(2) { animation-delay: .15s; } .frete-load i:nth-child(3) { animation-delay: .3s; }
+@keyframes fretePulo { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-7px); opacity: 1; } }
+.frete-ops { display: flex; flex-direction: column; gap: 8px; }
+.fo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); animation: focoChega .4s cubic-bezier(.2,.9,.3,1.2) both; }
+.fo:nth-child(2) { animation-delay: .06s; } .fo:nth-child(3) { animation-delay: .12s; } .fo:nth-child(4) { animation-delay: .18s; }
+.fo > div:first-child { display: flex; flex-direction: column; min-width: 0; }
+.fo b { font-size: 15.5px; font-weight: 800; }
+.fo span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.fo-p { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.fo-p b { font-size: 18px; }
+.fo-p em { font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--ok); }
+.fo-p em.rap { color: var(--t-con); }
+.fo.barato { border-color: var(--ok); background: var(--ok-bg); }
+.frete-msg { margin-top: 10px; padding: 12px; border-radius: 16px; background: var(--surface2); }
+.frete-msg pre { margin: 0 0 10px; white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink2); }
+.frete-bts { display: flex; gap: 8px; flex-wrap: wrap; }
+.frete-bts .btn { flex: 1; justify-content: center; }
+.erro-f { color: var(--late); }
+.frete-mais input { background: var(--surface); }
