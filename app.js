@@ -6,7 +6,7 @@
     prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 3,
     agendaSemana: { 1: "Online", 2: "Tijuca", 3: "Barra", 4: "Botafogo", 5: "Niterói (1x por mês)" },
     livance: [{ local: "Barra", dia: 3 }, { local: "Botafogo", dia: 4 }], livanceReservaDia: 1,
-    freteCepDestino: "22020970", fretePacote: { peso: 0.3, altura: 2, largura: 11, comprimento: 16 }
+    freteModo: "atalho", freteUrl: "https://web.superfrete.com/", freteCepDestino: "22020970", fretePacote: { peso: 0.3, altura: 2, largura: 11, comprimento: 16 }
   }, window.CONSULTORIO || {});
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
@@ -1287,6 +1287,7 @@
   const fmtCep = v => { const c = so(v).slice(0, 8); return c.length > 5 ? c.slice(0, 5) + "-" + c.slice(5) : c; };
   const reais = n => n == null ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   function modalFrete(pid) {
+    if (CFG.freteModo !== "api") return modalFreteAtalho(pid);
     const pk = lerLS("livia_frete_pacote", CFG.fretePacote), destino = lerLS("livia_frete_destino", CFG.freteCepDestino || "");
     abrirModal(`<form class="sh-form" data-form="frete"><div class="sh-b"><div class="form">
       ${picker(pid)}
@@ -1304,6 +1305,39 @@
     </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("box", "sm")}Calcular frete</button></div></form>`, "sheet", "Calcular frete");
     if (matchMedia("(min-width: 641px)").matches) { const c = $("[name=cep_paciente]"); if (c) c.focus(); }
   }
+  // Atalho (sem token da SuperFrete): copia o CEP, abre a calculadora da SuperFrete e monta a mensagem com os valores digitados
+  const SERV_FRETE = [["mini", "Mini Envios"], ["pac", "PAC"], ["sedex", "SEDEX"]];
+  function modalFreteAtalho(pid) {
+    const pk = lerLS("livia_frete_pacote", CFG.fretePacote), destino = fmtCep(CFG.freteCepDestino || "");
+    abrirModal(`<form class="sh-form" data-form="frete"><div class="sh-b"><div class="form">
+      ${picker(pid)}
+      <label>CEP da paciente (de onde ela vai enviar o kit)<input name="cep_paciente" inputmode="numeric" autocomplete="off" placeholder="00000-000" required maxlength="9" data-cep/></label>
+      <p class="cep-onde" id="cepOnde"></p>
+      <div class="frete-passos">
+        <div class="fp"><b>1</b><span>Toque no botão roxo: o CEP da paciente é copiado e a SuperFrete abre. Vá em <b>Calcular</b>.</span></div>
+        <div class="fp"><b>2</b><span>Origem: cole o CEP da paciente. Destino: <button type="button" class="lnk" data-action="copiarCep" data-cep="${so(destino)}">${destino} ${ic("check", "xs")}copiar</button> (Caixa Postal da Dra.). Pacote: ${String(pk.peso).replace(".", ",")} kg · ${pk.comprimento}×${pk.largura}×${pk.altura} cm.</span></div>
+        <div class="fp"><b>3</b><span>Volte aqui e digite os valores que apareceram:</span></div>
+      </div>
+      <div class="frete-val">${SERV_FRETE.map(([k, l]) => `<div class="fv"><span>${l}</span><label>R$<input name="p_${k}" inputmode="decimal" placeholder="0,00" data-fv/></label><label>dias<input name="d_${k}" inputmode="numeric" placeholder="—" data-fv/></label></div>`).join("")}</div>
+      <div id="freteRes"></div>
+      <p class="dica-f">O CEP da paciente não fica guardado no app.</p>
+    </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("box", "sm")}Copiar CEP e abrir a SuperFrete</button></div></form>`, "sheet", "Calcular frete");
+  }
+  function mensagemFrete(f) {
+    const fd = new FormData(f), p = fd.get("paciente_id") ? pac(fd.get("paciente_id")) : null;
+    const num = v => { const n = parseFloat(String(v || "").replace(/\./g, "").replace(",", ".")); return isNaN(n) ? null : n; };
+    const ops = SERV_FRETE.map(([k, l]) => ({ nome: l, preco: num(fd.get("p_" + k)), prazo: parseInt(fd.get("d_" + k)) || null })).filter(o => o.preco != null);
+    const res = $("#freteRes"); if (!res) return;
+    if (!ops.length) { res.innerHTML = ""; return; }
+    const linhas = ops.map(o => `• ${o.nome}: ${reais(o.preco)}${o.prazo ? ` (até ${o.prazo} ${plural(o.prazo, "dia útil", "dias úteis")})` : ""}`).join("\n");
+    const texto = `Olá${p ? ", " + primeiroNome(p.nome) : ""}! Para enviar o kit do seu CEP até a Caixa Postal da Dra. Lívia pelos Correios, o frete fica:\n${linhas}\nQual opção você prefere?`;
+    S.freteTexto = texto;
+    res.innerHTML = `<div class="frete-msg"><pre>${esc(texto)}</pre><div class="frete-bts"><button type="button" class="btn" data-action="copiarFrete">${ic("check", "sm")}Copiar mensagem</button>
+      ${p && temTel(p) ? `<a class="btn wa" href="${waTexto(p.telefone, texto)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div></div>`;
+  }
+  document.addEventListener("input", e => { if (e.target.matches("[data-fv]")) mensagemFrete(e.target.form); });
+  async function copiarTexto(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); return true; } catch (e) { return false; } }
+
   // máscara e cidade do CEP (ViaCEP) enquanto digita
   document.addEventListener("input", async e => {
     if (!e.target.matches("[data-cep]")) return;
@@ -1317,6 +1351,14 @@
     catch (er) { onde.textContent = ""; }
   });
   async function calcularFrete(f) {
+    if (CFG.freteModo !== "api") {
+      const cep = so(new FormData(f).get("cep_paciente"));
+      if (cep.length !== 8) { toast("O CEP precisa ter 8 números"); return; }
+      window.open(CFG.freteUrl, "_blank", "noopener"); // abre no mesmo toque (o navegador não bloqueia)
+      if (!(await copiarTexto(fmtCep(cep), "CEP " + fmtCep(cep) + " copiado ✓ · cole na SuperFrete"))) toast("Abra a SuperFrete e digite o CEP " + fmtCep(cep));
+      const i = f.querySelector("[data-fv]"); if (i) setTimeout(() => i.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+      return;
+    }
     const fd = new FormData(f), v = Object.fromEntries(fd.entries()), res = $("#freteRes"), b = f.querySelector("[type=submit]");
     if (!DB.frete) { res.innerHTML = `<div class="info">${ic("box", "sm")}<span>O cálculo de frete funciona no site do consultório (conectado ao Supabase).</span></div>`; return; }
     if (so(v.cep_paciente).length !== 8) { toast("O CEP precisa ter 8 números"); return; }
@@ -1403,7 +1445,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "frete", "freteMais", "copiarFrete"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "frete", "freteMais", "copiarFrete", "copiarCep"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1412,6 +1454,7 @@
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
       case "frete": modalFrete(pid || ""); break;
+      case "copiarCep": copiarTexto(fmtCep(el.dataset.cep), "CEP " + fmtCep(el.dataset.cep) + " copiado ✓"); break;
       case "copiarFrete": try { await navigator.clipboard.writeText(S.freteTexto || ""); toast("Mensagem copiada ✓"); } catch (er) { toast("Não deu para copiar"); } break;
       case "freteMais": { const d = $("#freteMais"); d.hidden = !d.hidden; break; }
       case "trocarTel": { const c = el.closest(".tel-oculto"); c.innerHTML = `<label>Novo celular / WhatsApp<input name="telefone" inputmode="tel" placeholder="(21) 99999-9999" autocomplete="off" required/></label>`; c.querySelector("input").focus(); break; }
@@ -1482,6 +1525,7 @@
     const f = pk.closest("form"); usarRecente(id);
     pk.outerHTML = picker(id);
     const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(id);
+    if (f.dataset.form === "frete" && CFG.freteModo !== "api") mensagemFrete(f);
   }
 
   document.addEventListener("input", e => {

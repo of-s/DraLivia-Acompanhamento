@@ -1016,3 +1016,12 @@ img.av-foto { object-fit: cover; border-radius: 50%; padding: 0; }
 .frete-bts .btn { flex: 1; justify-content: center; }
 .erro-f { color: var(--late); }
 .frete-mais input { background: var(--surface); }
+.frete-passos { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface2); }
+.fp { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+.fp > b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-size: 12.5px; }
+.fp .lnk { display: inline-flex; font-weight: 800; color: var(--brand); }
+.frete-val { display: flex; flex-direction: column; gap: 8px; }
+.fv { display: grid; grid-template-columns: 1fr 1.1fr .8fr; gap: 8px; align-items: center; }
+.fv > span { font-weight: 800; font-size: 14.5px; }
+.fv label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); margin: 0; }
+.fv input { min-width: 0; width: 100%; height: 44px; }
