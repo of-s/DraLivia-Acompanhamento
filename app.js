@@ -11,7 +11,7 @@
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
   const H = 3600e3, D = 24 * H;
-  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas"];
+  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda"];
 
   /* ================= utilidades ================= */
   const $ = (s, el = document) => el.querySelector(s);
@@ -166,7 +166,7 @@
      Pacientes ficam agrupadas em 16 documentos (cabe o cadastro todo do DS);
      pacotes, lâminas e tarefas são um documento cada. */
   function artDB(db, userNs) {
-    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map(), rotina: new Map(), demandas: new Map() };
+    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map(), rotina: new Map(), demandas: new Map(), agenda: new Map() };
     const buckets = new Map(), NB = 16;
     let euId = null; if (userNs) userNs.id().then(v => euId = v).catch(() => { });
     const bucketOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return "b" + String(Math.abs(h) % NB).padStart(2, "0"); };
@@ -193,7 +193,7 @@
           snap.docs.forEach(d => { const rows = { ...((d.data() || {}).rows || {}) }; Object.defineProperty(rows, "__existe", { value: true }); buckets.set(d.id, rows); Object.values(rows).forEach(r => r && r.id && cache.pacientes.set(r.id, r)); });
           vistos.add("pacientes"); aviso(snap.metadata);
         }, onError);
-        ["pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas"].forEach(t => db.collection(t).onSnapshot(snap => {
+        ["pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda"].forEach(t => db.collection(t).onSnapshot(snap => {
           cache[t].clear(); snap.docs.forEach(d => cache[t].set(d.id, { ...d.data(), id: d.id }));
           vistos.add(t); aviso(snap.metadata);
         }, onError));
@@ -239,7 +239,7 @@
   }
 
   /* ================= estado ================= */
-  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], rotina: [], demandas: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
+  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], rotina: [], demandas: [], agenda: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
   const pac = id => S.pacientes.find(p => p.id === id) || { nome: "(paciente removida)" };
   const abertas = tipo => S.tarefas.filter(t => t.tipo === tipo && t.status !== "concluida");
   const porPrazo = (a, b) => new Date(a.prazo || 8.64e15) - new Date(b.prazo || 8.64e15);
@@ -445,6 +445,7 @@
 
   /* ================= interface ================= */
   const ICONS = {
+    graf: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
     baixar: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15"/>',
     lista: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.3 1.3L7.3 4.8M3.5 12l1.3 1.3 2.5-2.5M3.5 18l1.3 1.3 2.5-2.5"/>',
@@ -570,17 +571,17 @@
   }
 
   /* ---------- casca: menu lateral, barra inferior, topo ---------- */
-  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia", demandas: "Pedidos para a equipe" };
+  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia", demandas: "Pedidos para a equipe", relatorio: "Relatório de consultas" };
   function renderCasca() {
     const c = contagens();
     const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
     const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
-    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("demandas", "send") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + `<div class="nav-sep"></div>` + item("pacientes", "users");
+    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("demandas", "send") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + item("relatorio", "graf") + `<div class="nav-sep"></div>` + item("pacientes", "users");
     $("#sideEu").innerHTML = `<img class="av s av-foto" src="${fotoEu()}" alt=""/><div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
     const maisN = c.duvidas.n + c.retornos.n;
     $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
-      `<button class="${["retornos", "duvidas", "pacotes", "rotina", "demandas"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
+      `<button class="${["retornos", "duvidas", "pacotes", "rotina", "demandas", "relatorio"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
     const nAv = avisos().length, hr = new Date().getHours();
     const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
     $("#top").innerHTML = `<div class="tt">${titulo}</div>
@@ -596,7 +597,7 @@
     S.pendRender = false;
     renderCasca();
     const v = $("#view"), y = window.scrollY;
-    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas }[S.tab];
+    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas, relatorio: vRelatorio }[S.tab];
     document.body.classList.toggle("espiando", !!S.espiar);
     v.innerHTML = (S.espiar ? `<div class="espiar-bar"><span><b>👀 Vendo como a Dra. Lívia</b><small>só visualizar, nada é alterado</small></span><button class="btn sm" data-action="sairEspiar">Voltar ao meu</button></div>` : "") + (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
@@ -836,6 +837,7 @@
     });
     // o que tem hora certa vem primeiro
     out.sort((a, b) => (b.urgente ? 1 : 0) - (a.urgente ? 1 : 0));
+    if (ymd(d) === diaDoMes(d, 1)) t("Financeiro", "agenda-mes", "Importar o relatório de agenda do mês passado", "DS → relatório da agenda em PDF → Mais → Relatório de consultas", { vai: ["relatorio"] });
     if (ymd(d) === diaDoMes(d, 1)) t("Financeiro", "backup", "Baixar a cópia de segurança do app", "Mais → Cópia de segurança · guarde a planilha num lugar seguro");
     t("Financeiro", "notas", "Lançar as notas fiscais na planilha do contador", "quem pagou para o CNPJ, por link ou no cartão", { forte: true });
     t("Financeiro", "cobrar", "Cobrar pagamentos pendentes", "", { n: () => acPagar().length, vai: ["consultas", "consultas", "pagar"] });
@@ -963,6 +965,119 @@
     if (e.target.name !== "freq") return;
     document.querySelectorAll("[data-freq-box]").forEach(b => b.hidden = b.dataset.freqBox !== e.target.value);
   });
+
+  /* ---------- Relatório de consultas (agenda do DS em PDF) ---------- */
+  // Do PDF só guardamos data, hora, tipo, status e se é a 1ª consulta. Nome e observação da paciente não são lidos.
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const UNID_RE = [["Barra", /barra/i], ["Botafogo", /botafogo/i], ["Tijuca", /tijuca/i], ["Niterói", /niter[oó]i/i], ["Online", /online/i]];
+  const unidadeBase = d => { const v = CFG.agendaSemana[new Date(d + "T12:00").getDay()] || ""; return v.replace(/\s*\(.*\)/, "") || "Outro"; };
+  async function lerAgendaPDF(buf) {
+    if (!window.pdfjsLib) await carregarScript("vendor/pdfjs/pdf.min.js");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdfjs/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise, out = [];
+    for (let pn = 1; pn <= pdf.numPages; pn++) {
+      const tc = await (await pdf.getPage(pn)).getTextContent();
+      const it = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str.trim(), x: i.transform[4], y: i.transform[5] }));
+      const H = k => it.find(i => norm(i.s).startsWith(k)), Eq = k => it.find(i => norm(i.s) === k);
+      const cab = [["medico", H("medico")], ["paciente", H("paciente")], ["data", H("data e")], ["agendado", H("agendado")], ["tipo", Eq("tipo")], ["tipos", Eq("tipos")], ["convenio", H("convenio")], ["status", H("status")], ["primeiro", H("primeiro")], ["obs", Eq("obs")]].filter(c => c[1]);
+      if (cab.length < 6) continue;
+      const yCab = Math.min(...cab.map(c => c[1].y)), cols = cab.map(([k, i]) => ({ k, x: i.x })).sort((a, b) => a.x - b.x);
+      const colDe = x => { let c = cols[0].k; for (const k of cols) if (x >= k.x - 3) c = k.k; return c; };
+      const fim = (it.find(i => /^valor total/i.test(i.s)) || { y: -1 }).y;
+      const corpo = it.filter(i => i.y < yCab - 4 && i.y > fim + 2).map(i => ({ ...i, c: colDe(i.x) }));
+      const anc = corpo.filter(i => i.c === "data" && /^\d{2}\/\d{2}\/\d{4}$/.test(i.s)).sort((a, b) => b.y - a.y);
+      anc.forEach((a, k) => {
+        const topo = a.y + 3, base = k + 1 < anc.length ? anc[k + 1].y + 3 : -Infinity;
+        const da = corpo.filter(i => i.y <= topo && i.y > base).sort((p, q) => q.y - p.y || p.x - q.x);
+        const col = c => da.filter(i => i.c === c).map(i => i.s).join(" ").replace(/\s+/g, " ").trim();
+        const dt = col("data").match(/(\d{2})\/(\d{2})\/(\d{4})\s*(\d{2}):(\d{2})/), ag = col("agendado").match(/(\d{2})\/(\d{2})\/(\d{4})\s*(\d{2}):(\d{2})/);
+        if (!dt) return;
+        const tipo = col("tipo");
+        out.push({ data: `${dt[3]}-${dt[2]}-${dt[1]}`, hora: `${dt[4]}:${dt[5]}`, agendado_em: ag ? new Date(`${ag[3]}-${ag[2]}-${ag[1]}T${ag[4]}:${ag[5]}`).toISOString() : null,
+          tipo, status: col("status") || null, primeiro: /^sim/i.test(col("primeiro")), obs: /bloqueio/i.test(tipo) ? (col("obs") || null) : null });
+      });
+    }
+    // unidade: pelo dia da semana; um bloqueio do dia que cite outra unidade (ex.: "Excepcionalmente na BARRA") manda
+    const troca = {}; out.filter(r => r.obs).forEach(r => { const u = UNID_RE.find(([, re]) => re.test(r.obs)); if (u) troca[r.data] = u[0]; });
+    out.forEach(r => r.unidade = troca[r.data] || unidadeBase(r.data));
+    return out;
+  }
+  async function lerRelatorioArquivo(f) {
+    if (!/\.pdf$/i.test(f.name)) { toast("Escolha o PDF do relatório de agenda do DS"); return; }
+    toast("Lendo o relatório…");
+    try { const linhas = await lerAgendaPDF(await f.arrayBuffer()); if (!linhas.length) throw new Error("não achei a tabela da agenda neste PDF");
+      S.relPrev = { arquivo: f.name, linhas }; render(true); }
+    catch (e) { toast("⚠️ Não consegui ler: " + e.message); }
+  }
+  async function confirmarRelatorio() {
+    const P = S.relPrev; if (!P) return;
+    const datas = P.linhas.map(r => r.data).sort(), de = datas[0], ate = datas[datas.length - 1];
+    await acao(async () => {
+      for (const r of S.agenda.filter(x => x.data >= de && x.data <= ate)) await DB.excluir("agenda", r.id); // reimportar o mesmo período substitui, nunca duplica
+      for (let i = 0; i < P.linhas.length; i += 200) await DB.inserir("agenda", P.linhas.slice(i, i + 200).map(r => ({ ...r, arquivo: P.arquivo })));
+      S.relPrev = null; S.relMes = de.slice(0, 7);
+    }, `✓ Relatório de ${fmtData(de)} a ${fmtData(ate)} importado`);
+  }
+  function vRelatorio() {
+    const P = S.relPrev;
+    const subir = `<label class="btn pri rel-subir"><input type="file" id="agendaPdf" accept="application/pdf,.pdf" hidden/>${ic("upload", "sm")}Importar relatório do DS (PDF)</label>`;
+    if (P) {
+      const at = P.linhas.filter(r => !/bloqueio/i.test(r.tipo)), d = P.linhas.map(r => r.data).sort();
+      return `<div class="narrow"><div class="group rel-prev"><div class="rel-prev-in">${ic("graf", "lg")}<b>${esc(P.arquivo)}</b><span>${fmtData(d[0])} a ${fmtData(d[d.length - 1])}</span>
+        <div class="rel-prev-n"><span><b>${at.length}</b> agendamentos</span><span><b>${at.filter(r => /finaliz/i.test(r.status || "")).length}</b> atendidos</span><span><b>${P.linhas.length - at.length}</b> bloqueios</span></div>
+        <p class="dica-f">Só guardamos data, hora, tipo e situação. Nomes e observações das pacientes não são salvos.${S.agenda.some(x => x.data >= d[0] && x.data <= d[d.length - 1]) ? " Esse período já tinha sido importado: os dados antigos serão trocados por estes." : ""}</p>
+        <div class="rel-prev-bts"><button class="btn" data-action="relCancelar">Cancelar</button><button class="btn pri" data-action="relConfirmar">${ic("check", "sm")}Importar</button></div></div></div></div>`;
+    }
+    const meses = [...new Set(S.agenda.map(r => r.data.slice(0, 7)))].sort().reverse();
+    if (!meses.length) return `<div class="narrow"><div class="group">${vazio("Nenhum relatório ainda", `<span>No DS, gere o relatório da agenda do mês e salve em PDF. Depois toque no botão abaixo.</span>`, "graf", false)}</div><div class="page-acts" style="justify-content:center">${subir}</div></div>`;
+    if (!meses.includes(S.relMes)) S.relMes = meses[0];
+    const [ano, mm] = S.relMes.split("-").map(Number);
+    const doMes = S.agenda.filter(r => r.data.startsWith(S.relMes)), at = doMes.filter(r => !/bloqueio/i.test(r.tipo || ""));
+    const ok = at.filter(r => /finaliz/i.test(r.status || "")), faltas = at.filter(r => /faltou/i.test(r.status || ""));
+    const novas = at.filter(r => r.primeiro).length, retornos = at.filter(r => /retorno/i.test(r.tipo || "")).length;
+    const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+    const conta = (arr, f) => arr.reduce((m, r) => { const k = f(r); m[k] = (m[k] || 0) + 1; return m; }, {});
+    // barras horizontais: uma cor, a maior em destaque, rótulo e número sempre escritos (cor nunca é a única informação)
+    const barras = (pares, total) => { const max = Math.max(1, ...pares.map(p => p[1]));
+      return `<div class="rb">${pares.map(([l, n, sub]) => `<div class="rb-l ${n === max && n > 0 ? "maior" : ""}"><span class="rb-n">${esc(l)}${sub ? `<small>${sub}</small>` : ""}</span><span class="rb-t"><i style="width:${(100 * n / max).toFixed(1)}%"></i></span><b>${n}</b><em>${pct(n, total)}%</em></div>`).join("")}</div>`; };
+    const porUn = Object.entries(conta(at, r => r.unidade || "Outro")).sort((a, b) => b[1] - a[1]);
+    const ds = conta(at, r => new Date(r.data + "T12:00").getDay());
+    const porDia = [1, 2, 3, 4, 5].map(n => [DIAS[n][0].toUpperCase() + DIAS[n].slice(1), ds[n] || 0, CFG.agendaSemana[n] ? CFG.agendaSemana[n].replace(/\s*\(.*\)/, "") : ""]);
+    // semanas do mês (segunda a domingo)
+    const semanas = []; const primeiro = new Date(ano, mm - 1, 1), ultimo = new Date(ano, mm, 0);
+    for (let x = maisDias(primeiro, -((primeiro.getDay() + 6) % 7)); x <= ultimo; x = maisDias(x, 7)) {
+      const ini = x < primeiro ? primeiro : x, fimS = maisDias(x, 6) > ultimo ? ultimo : maisDias(x, 6);
+      semanas.push([`Semana ${semanas.length + 1}`, at.filter(r => r.data >= ymd(ini) && r.data <= ymd(fimS)).length, `${ddmm(ini)} a ${ddmm(fimS)}`]);
+    }
+    const topSem = semanas.reduce((m, s2) => s2[1] > m[1] ? s2 : m, ["", -1]), topUn = porUn[0] || ["", 0], topDs = porDia.reduce((m, s2) => s2[1] > m[1] ? s2 : m, ["", -1]);
+    // dia a dia (colunas)
+    const nDias = ultimo.getDate(), cd = conta(at, r => +r.data.slice(8)), maxD = Math.max(1, ...Object.values(cd));
+    const blq = doMes.filter(r => /bloqueio/i.test(r.tipo || "") && r.obs);
+    const dias = Array.from({ length: nDias }, (_, i) => { const dd = i + 1, n = cd[dd] || 0, dt = new Date(ano, mm - 1, dd), fds = !util(dt), b = blq.find(r => +r.data.slice(8) === dd);
+      return `<div class="rd ${fds ? "fds" : ""} ${n === maxD && n > 0 ? "maior" : ""}" title="${dd}/${String(mm).padStart(2, "0")}: ${n} ${plural(n, "agendamento", "agendamentos")}${b ? " · " + esc(b.obs) : ""}"><span class="rd-n">${n || ""}</span><span class="rd-b" style="height:${(100 * n / maxD).toFixed(1)}%"></span><span class="rd-d">${dd}</span>${b ? `<i class="rd-x" aria-hidden="true"></i>` : ""}</div>`; }).join("");
+    const ant = at.filter(r => r.agendado_em).map(r => (new Date(r.data + "T" + (r.hora || "12:00")) - new Date(r.agendado_em)) / D).filter(x => x >= 0);
+    const mediaAnt = ant.length ? Math.round(ant.reduce((a, b) => a + b, 0) / ant.length) : null;
+    const horas = Object.entries(conta(at, r => (r.hora || "").slice(0, 2) + "h")).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const kpi = (n, l, sub, cls = "") => `<div class="rk ${cls}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+    const blqUnicos = [...new Map(blq.map(r => [r.data + r.obs, r])).values()];
+    return `<div class="narrow rel">
+      <div class="chips-f rel-top">${meses.map(m => `<button class="cf ${m === S.relMes ? "on" : ""}" data-action="relMes" data-v="${m}">${MESES[+m.slice(5) - 1].slice(0, 3)}/${m.slice(2, 4)}</button>`).join("")}</div>
+      <h2 class="rel-h">${MESES[mm - 1][0].toUpperCase() + MESES[mm - 1].slice(1)} de ${ano}</h2>
+      <div class="rel-dest">
+        <div><span>Semana que mais bombou</span><b>${topSem[1] > 0 ? `${topSem[0]} · ${topSem[1]}` : "—"}</b><small>${topSem[2] || ""}</small></div>
+        <div><span>Unidade que mais atendeu</span><b>${topUn[1] ? `${esc(topUn[0])} · ${topUn[1]}` : "—"}</b><small>${topUn[1] ? pct(topUn[1], at.length) + "% do mês" : ""}</small></div>
+        <div><span>Dia da semana mais cheio</span><b>${topDs[1] > 0 ? `${topDs[0]} · ${topDs[1]}` : "—"}</b><small>${topDs[2] || ""}</small></div>
+      </div>
+      <div class="rks">${kpi(at.length, "agendamentos")}${kpi(ok.length, "atendidos", pct(ok.length, at.length) + "%")}${kpi(faltas.length, "faltas", pct(faltas.length, at.length) + "%", faltas.length ? "alerta" : "")}${kpi(novas, "primeira consulta", pct(novas, at.length) + "%")}${kpi(retornos, "retornos")}${kpi(mediaAnt == null ? "—" : mediaAnt + "d", "antecedência média", "entre marcar e consultar")}</div>
+      ${secT("Dia a dia")}<div class="group rel-card"><div class="rdias" role="img" aria-label="Agendamentos por dia do mês">${dias}</div><p class="dica-f">Dias com marca vermelha tiveram bloqueio (feriado, cirurgia…). Fim de semana em cinza.</p></div>
+      ${secT("Por semana")}<div class="group rel-card">${barras(semanas, at.length)}</div>
+      ${secT("Por unidade")}<div class="group rel-card">${barras(porUn.map(([u, n]) => [u, n]), at.length)}<p class="dica-f">A unidade vem do dia da semana (seg Online, ter Tijuca, qua Barra, qui Botafogo, sex Niterói). Quando um bloqueio do dia cita outra unidade (ex.: "Excepcionalmente na Barra"), vale a do bloqueio.</p></div>
+      ${secT("Por dia da semana")}<div class="group rel-card">${barras(porDia, at.length)}</div>
+      ${horas.length ? secT("Horários mais procurados") + `<div class="group rel-card rel-horas">${horas.map(([h, n], i) => `<div><b>${h}</b><span>${n} ${plural(n, "agendamento", "agendamentos")}</span>${i === 0 ? `<em>o mais cheio</em>` : ""}</div>`).join("")}</div>` : ""}
+      ${blqUnicos.length ? secT("Bloqueios do mês") + `<div class="group rel-card rel-blq">${blqUnicos.map(r => `<div><b>${ddmm(new Date(r.data + "T12:00"))}</b><span>${esc(r.obs)}</span></div>`).join("")}</div>` : ""}
+      <div class="page-acts rel-acts">${subir}<button class="btn" data-action="relImprimir">${ic("baixar", "sm")}Salvar em PDF</button></div>
+    </div>`;
+  }
 
   /* ---------- Retornos ---------- */
   function vRetornos() {
@@ -1253,7 +1368,7 @@
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
     abrirModal(`<div class="sh-b">${!ehDraDeVerdade() ? (S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${CFG.fotoEquipe || "icones/foto-equipe.jpg"}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização da Dra.</small></span>${ic("seta", "sm")}</button>`
-      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+      : `<button class="espiar-mais" data-action="espiar"><img src="${CFG.fotoDra || "icones/foto-dra.jpg"}" alt=""/><span><b>Ver o perfil da Dra.</b><small>${(n => n ? `${n} ${plural(n, "pendência", "pendências")} com ela agora` : "nada pendente com ela agora")(fb().length + dvDra().length)} · só visualizar</small></span>${ic("seta", "sm")}</button>`) : ""}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1518,7 +1633,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "frete", "freteMais", "copiarFrete", "copiarCep"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1527,6 +1642,10 @@
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
       case "frete": modalFrete(pid || ""); break;
+      case "relMes": S.relMes = el.dataset.v; render(true); break;
+      case "relConfirmar": confirmarRelatorio(); break;
+      case "relCancelar": S.relPrev = null; render(true); break;
+      case "relImprimir": window.print(); break;
       case "recuperacao": modalRecuperacao(); break;
       case "recConfigurar": configurarRecuperacao(); break;
       case "copiarChave": copiarTexto(el.dataset.k, "Chave copiada ✓ · cole no autenticador"); break;
@@ -1641,6 +1760,7 @@
 
   document.addEventListener("change", async e => {
     if (e.target.id === "arquivo" && e.target.files[0]) await abrirArquivo(e.target.files[0]);
+    if (e.target.id === "agendaPdf" && e.target.files[0]) { await lerRelatorioArquivo(e.target.files[0]); e.target.value = ""; }
     if (e.target.dataset.map) { S.imp.map[e.target.dataset.map] = +e.target.value; render(true); }
   });
   async function abrirArquivo(f) { try { await lerArquivo(f); S.entrar = true; render(true); } catch (err) { console.error(err); toast("⚠️ Não consegui ler o arquivo: " + err.message); } }

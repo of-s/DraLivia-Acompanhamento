@@ -216,3 +216,27 @@ create table if not exists public.recuperacao (
 alter table public.recuperacao enable row level security;
 revoke all on public.recuperacao from anon, authenticated;
 grant select, insert, update, delete on public.recuperacao to service_role;
+
+-- AGENDA IMPORTADA DO RELATÓRIO DO DS (só para os gráficos; sem nome e sem observação de paciente)
+create table if not exists public.agenda (
+  id          uuid primary key default gen_random_uuid(),
+  data        date not null,
+  hora        text,
+  agendado_em timestamptz,
+  tipo        text,
+  status      text,
+  primeiro    boolean not null default false,
+  unidade     text,
+  obs         text,       -- só de bloqueios (feriado, cirurgia, unidade excepcional)
+  arquivo     text,
+  criado_em   timestamptz not null default now(),
+  criado_por  text default (auth.jwt() ->> 'email')
+);
+create index if not exists agenda_data_idx on public.agenda (data);
+alter table public.agenda enable row level security;
+drop policy if exists equipe_agenda on public.agenda;
+create policy equipe_agenda on public.agenda for all to authenticated
+  using ((select auth.jwt() ->> 'email') in ('livia@consultorio-livia.app','equipe@consultorio-livia.app'))
+  with check ((select auth.jwt() ->> 'email') in ('livia@consultorio-livia.app','equipe@consultorio-livia.app'));
+grant select, insert, update, delete on public.agenda to authenticated;
+revoke all on public.agenda from anon;
