@@ -562,6 +562,7 @@
       fb().filter(t => estado(t) !== "ok").forEach(t => a.push(t));
       dvDra().filter(t => Date.now() - new Date(t.data_ref) < D || estado(t) !== "ok").forEach(t => a.push(t));
     } else {
+      acPagar().forEach(t => a.push(t)); // pendência de pagamento: sempre avisa, com o que falta
       acAg().filter(t => infoLam(t) && Date.now() - infoLam(t) < 2 * D).forEach(t => a.push(t));
       acAg().filter(atrasada).forEach(t => a.includes(t) || a.push(t));
     }
@@ -814,7 +815,7 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Rotina do dia (checklist da secretária) ---------- */
@@ -865,6 +866,33 @@
     const todas = [...ontem, ...demandasDoDia(hoje), ...fixas, ...extras];
     const feitas = todas.filter(x => feitoEm(x.dia, x.chave)).length;
     return { todas, feitas, faltam: todas.length - feitas, dia };
+  }
+  // Pendências de pagamento novas: a equipe vê na hora, com o que está faltando
+  const lerVistas = () => { try { return JSON.parse(localStorage.getItem("livia_pend_vistas") || "[]"); } catch (e) { return []; } };
+  const chavePend = t => t.id + ":" + t.pagamento;
+  function alertaPendencias() {
+    const vistas = lerVistas(), novas = acPagar().filter(t => !vistas.includes(chavePend(t)));
+    if (!novas.length) return "";
+    const pedirAviso = "Notification" in window && Notification.permission === "default";
+    return `<section class="alerta-pag"><div class="ap-top">${ic("pag", "sm")}<b>${novas.length === 1 ? "Nova pendência de pagamento" : novas.length + " pendências de pagamento novas"}</b></div>
+      ${novas.map(t => { const p = pac(t.paciente_id), quem = t.lamina_info_por === "dra" ? "pela Dra." : t.lamina_info_por === "equipe" ? "pela equipe" : "";
+        return `<div class="ap-it"><button class="ap-nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
+          <div class="ap-falta">${esc(PAG[t.pagamento] || "Pagamento pendente")}</div>
+          <small>${laminaEm(t) ? "lâmina chegou " + dm(laminaEm(t)) : ""}${t.lamina_info_em ? ` · registrado ${quem ? quem + " " : ""}${quandoCurto(t.lamina_info_em)}` : ""}</small>
+          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" href="${waTexto(p.telefone, msg(t.pagamento, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
+      ${pedirAviso ? `<button class="lnk ap-notif" data-action="ativarAvisos">${ic("sino", "xs")}Avisar também com notificação neste aparelho</button>` : ""}</section>`;
+  }
+  // quando chega uma pendência nova ao vivo (a Dra. registrou agora), avisa na hora
+  function avisarNovasPendencias() {
+    if (ehDra()) return;
+    const atuais = acPagar(), conhecidas = S.pendConhecidas;
+    S.pendConhecidas = new Set(atuais.map(chavePend));
+    if (!conhecidas) return; // primeira carga: só aprende
+    const novas = atuais.filter(t => !conhecidas.has(chavePend(t)));
+    if (!novas.length) return;
+    const t = novas[0], txt = `💳 ${primeiroNome(pac(t.paciente_id).nome)}: ${(PAG[t.pagamento] || "pagamento pendente").toLowerCase()}${novas.length > 1 ? ` (+${novas.length - 1})` : ""}`;
+    toast(txt); try { navigator.vibrate && navigator.vibrate([30, 60, 30]); } catch (e) { }
+    try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Pendência de pagamento", { body: txt.replace("💳 ", ""), icon: "icones/icone-192.png", tag: "pend-" + t.id }); } catch (e) { }
   }
   function cartaoRotina() {
     const r = rotinaHoje(); if (!r.todas.length) return "";
@@ -1430,7 +1458,7 @@
   }
   function abrirAvisos() {
     const a = avisos();
-    abrirModal(`<div class="sh-b">${a.length ? `<p class="expl" style="margin-top:0">${ehDra() ? "Retornos e dúvidas que pedem sua atenção." : "Lâminas que a Dra. registrou, respostas para repassar e consultas fora do prazo."}</p>${grupo(a)}` : vazio("Nenhum aviso", "<span>Quando a Dra. registrar uma lâmina ou responder uma dúvida, aparece aqui.</span>", "sino")}</div>`, "sheet", "Avisos");
+    abrirModal(`<div class="sh-b">${a.length ? `<p class="expl" style="margin-top:0">${ehDra() ? "Retornos e dúvidas que pedem sua atenção." : "Pagamentos pendentes (com o que falta), lâminas que a Dra. registrou e consultas fora do prazo."}</p>${grupo(a)}` : vazio("Nenhum aviso", "<span>Quando a Dra. registrar uma lâmina ou responder uma dúvida, aparece aqui.</span>", "sino")}</div>`, "sheet", "Avisos");
   }
   function abrirPaleta() {
     $("#camada").innerHTML = `<div class="overlay" data-action="fechar"></div><div class="palette" id="palette" role="dialog" aria-modal="true">
@@ -1682,6 +1710,8 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "pendVista": { const v2 = lerVistas(); v2.push(el.dataset.k); try { localStorage.setItem("livia_pend_vistas", JSON.stringify(v2.slice(-300))); } catch (er) { } const sec = el.closest(".ap-it"); if (sec) { sec.classList.add("saindo-ap"); setTimeout(() => render(true), 300); } else render(true); break; }
+      case "ativarAvisos": try { Notification.requestPermission().then(r => { toast(r === "granted" ? "Avisos ligados neste aparelho ✓" : "Avisos não liberados no aparelho"); render(true); }); } catch (er) { toast("Este aparelho não aceita avisos do site"); } break;
       case "frete": modalFrete(pid || ""); break;
       case "relMes": S.relMes = el.dataset.v; render(true); break;
       case "relVer": modalRelVer(el.dataset.f); break;
@@ -2057,13 +2087,13 @@
       DB.assinar(ok => {
         if (!ok) return;
         const primeira = !pronto; if (primeira) { pronto = true; clearTimeout(lento); }
-        clearTimeout(t); t = setTimeout(async () => { await carregar(); if (primeira) S.entrar = true; if (!(S.tab === "importar" && S.imp)) render(primeira); }, 60);
+        clearTimeout(t); t = setTimeout(async () => { await carregar(); avisarNovasPendencias(); if (primeira) S.entrar = true; if (!(S.tab === "importar" && S.imp)) render(primeira); }, 60);
       }, e => { clearTimeout(lento); $("#view").innerHTML = `<div class="group">${vazio("Sem acesso aos dados", `<span>Peça a quem compartilhou esta página acesso de Colaborador. (${esc(e && e.code || "erro")})</span>`, "user", false)}</div>`; });
     } else {
-      try { await carregar(); S.entrar = true; render(true); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
+      try { await carregar(); avisarNovasPendencias(); S.entrar = true; render(true); } catch (e) { $("#view").innerHTML = `<p class="erro">Erro ao carregar: ${esc(e.message)}</p>`; }
       if (MODO === "supabase") {
         // ao vivo: o que a Dra. ou a equipe marcar aparece aqui sozinho
-        const recarregar = async () => { if (S.tab === "importar" && S.imp) return; try { await carregar(); render(); } catch (e) { } };
+        const recarregar = async () => { if (S.tab === "importar" && S.imp) return; try { await carregar(); avisarNovasPendencias(); render(); } catch (e) { } };
         try { DB.aoVivo(recarregar); } catch (e) { console.warn(e); }
         // ao voltar para o app (celular), atualiza
         document.addEventListener("visibilitychange", () => { if (!document.hidden) recarregar(); });
