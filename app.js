@@ -403,8 +403,9 @@
         };
         if (t0) {
           const antes = { lamina_em: t0.lamina_em ?? null, prazo: t0.prazo ?? null, pacote_id: t0.pacote_id ?? null, lamina_info_em: t0.lamina_info_em ?? null, lamina_info_por: t0.lamina_info_por ?? null };
-          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...info }),
-            `✓ Lâmina de ${nome} ligada à consulta paga${t0.pago_em ? " em " + fmtData(t0.pago_em).slice(0, 5) : ""} · foi para Agendar`,
+          const pg0 = v.pagamento && v.pagamento !== "pago" ? v.pagamento : null; antes.pagamento = t0.pagamento ?? null;
+          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: pg0 ? null : prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...(pg0 ? { pagamento: pg0 } : {}), ...info }),
+            pg0 ? `✓ Lâmina de ${nome} registrada · ${PAG[pg0].toLowerCase()} (foi para Pagamentos)` : `✓ Lâmina de ${nome} ligada à consulta paga${t0.pago_em ? " em " + fmtData(t0.pago_em).slice(0, 5) : ""} · foi para Agendar`,
             () => DB.alterar("tarefas", tId, antes));
         }
         const pg = v.pagamento || "pago";
@@ -435,6 +436,11 @@
         } else {
           if (v.pago_em) { patch.pago_em = new Date(v.pago_em + "T12:00").toISOString(); patch.data_ref = patch.pago_em; }
           if (v.lamina_em) { patch.lamina_em = v.lamina_em; if (etapa(t) === "agendar") patch.prazo = new Date(new Date(v.lamina_em + "T12:00").getTime() + CFG.prazoAgendarDias * D).toISOString(); }
+          if (v.pagamento && v.pagamento !== (t.pagamento || "pago")) {
+            patch.pagamento = v.pagamento;
+            if (v.pagamento === "pago") { patch.pago_em = patch.pago_em || t.pago_em || agora.toISOString(); patch.prazo = new Date(new Date((v.lamina_em || laminaEm(t)) + "T12:00").getTime() + CFG.prazoAgendarDias * D).toISOString(); }
+            else patch.prazo = null;
+          }
         }
         return acao(async () => { await DB.alterar("tarefas", v.id, patch); fim(); }, "✓ Alterações salvas");
       }
@@ -691,6 +697,7 @@
         if (aberto) { const k = pacoteLivre(t.paciente_id);
           extra = `<div class="exp" data-exp="${t.id}"><form class="inline-f" data-form="chegou"><input type="hidden" name="vincular" value="${t.id}"/>
             <label>A lâmina chegou em<input type="date" name="lamina_em" value="${toDateInput(new Date())}" required/></label>
+            <label>Pagamento<select name="pagamento"><option value="pago">Está pago</option><option value="pendente_complemento">${PAG.pendente_complemento}</option><option value="pendente_lamina">${PAG.pendente_lamina}</option><option value="pendente_consulta">${PAG.pendente_consulta}</option></select></label>
             <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${cancelar}
             ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(t.paciente_id)})</label>` : ""}</form></div>`; }
       } else if (et === "pagar") {
@@ -1305,6 +1312,7 @@
     } else {
       titulo = "Editar consulta paga";
       if (t.pago_em) corpo += `<label>Data do pagamento<input type="date" name="pago_em" value="${toDateInput(t.pago_em)}" required/></label>`;
+      if (laminaEm(t) && t.status !== "concluida") corpo += `<label>Situação do pagamento<select name="pagamento">${[["pago", "Pago"], ["pendente_lamina", PAG.pendente_lamina], ["pendente_consulta", PAG.pendente_consulta], ["pendente_complemento", PAG.pendente_complemento]].map(([k, l]) => `<option value="${k}" ${(t.pagamento || "pago") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
       if (laminaEm(t)) corpo += `<label>A lâmina chegou em<input type="date" name="lamina_em" value="${laminaEm(t)}" required/></label>
         ${t.status !== "concluida" ? `<button type="button" class="btn voltar-lam" data-action="voltarLamina" data-id="${t.id}">${ic("reabrir", "sm")}A lâmina não chegou · voltar para Aguardando lâmina</button>
         <p class="hint">Use se marcou "Lâmina chegou" por engano. A consulta paga continua guardada.</p>` : ""}`;
@@ -1326,8 +1334,10 @@
     const esp = abertas("acompanhamento").find(t => t.paciente_id === pid && etapa(t) === "aguardando");
     const k = pacoteLivre(pid);
     const pacote = k ? `<label class="check"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(pid)})</label>` : "";
-    if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="info ok">${ic("check", "sm")}<span>Consulta já paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. Ao registrar, a lâmina fica <b>ligada a essa consulta</b>, ela vai para <b>Agendar</b> e a equipe é avisada com o dia e a hora.</span></div>${pacote}`;
     const op = (v, t, sub, on) => `<label class="opcao"><input type="radio" name="pagamento" value="${v}" ${on ? "checked" : ""}/><span><b>${t}</b><small>${sub}</small></span></label>`;
+    if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="info ok">${ic("check", "sm")}<span>Consulta paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. A lâmina fica <b>ligada a essa consulta</b>.</span></div>
+      <div class="campo"><span class="rot">Pagamento ok?</span><div class="opcoes">${op("pago", "Sim, está pago", "Vai direto para Agendar", true)}
+      ${op("pendente_complemento", "Falta complementar", "O prazo da consulta paga venceu")}${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não vale mais a consulta paga")}</div></div>${pacote}`;
     return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Já pagou a consulta", "Vai direto para Agendar", true)}
       ${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não pagou nem a lâmina nem a consulta")}
       ${op("pendente_complemento", "Falta complementar", "Pagou a lâmina, mas o prazo venceu")}</div></div>${pacote}`;
