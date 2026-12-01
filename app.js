@@ -3,7 +3,7 @@
 (() => {
   const CFG = Object.assign({
     nome: "Dra. Lívia", supabaseUrl: "", supabaseAnonKey: "",
-    prazoFeedbackHoras: 72, prazoDuvidaHoras: 48, prazoAgendarDias: 7, laminasPorPacote: 3,
+    prazoFeedbackHoras: 72, prazoDuvidaHoras: 72, prazoAgendarDias: 7, laminasPorPacote: 3,
     agendaSemana: { 1: "Online", 2: "Tijuca", 3: "Barra", 4: "Botafogo", 5: "Niterói (1x por mês)" },
     livance: [{ local: "Barra", dia: 3 }, { local: "Botafogo", dia: 4 }], livanceReservaDia: 1,
     freteModo: "atalho", freteUrl: "https://web.superfrete.com/", freteCepDestino: "22020970", fretePacote: { peso: 0.3, altura: 2, largura: 11, comprimento: 16 }
@@ -507,7 +507,7 @@
     feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
     consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
     resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}",
-    duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui.\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de no mínimo 72 horas úteis. 💜",
+    duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui.\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de até 72 horas úteis. 💜",
     pendente_lamina: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para seguirmos com a análise, falta o pagamento da lâmina. Posso te enviar os dados?",
     pendente_consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para agendarmos sua consulta, falta o pagamento da consulta. Posso te enviar os dados?",
     pendente_complemento: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Como o prazo da consulta anterior venceu, falta o complemento para uma nova consulta. Posso te enviar os dados?"

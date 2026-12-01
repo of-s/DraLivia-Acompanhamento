@@ -12,7 +12,7 @@ window.CONSULTORIO = {
 
   // Prazos (ajuste se a rotina mudar)
   prazoFeedbackHoras: 72,   // feedback ao paciente
-  prazoDuvidaHoras: 48,     // retorno da Dra. sobre dúvidas
+  prazoDuvidaHoras: 72,     // retorno da Dra. sobre dúvidas
   prazoAgendarDias: 7,      // agendar a consulta depois que a lâmina chega
   laminasPorPacote: 3,      // cada pacote tem 3 lâminas
 
