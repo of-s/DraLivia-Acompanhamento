@@ -1195,3 +1195,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .ma-bts { display: flex; flex-direction: column; gap: 8px; }
 .ma-bts .btn { justify-content: center; }
 .espiando .foco-acts .btn.wa { width: auto; padding: 0 18px; gap: 8px; }
+.espiando .ap-bts [data-action="pendVista"], .espiando .ap-notif, .espiando .rt-chk { pointer-events: none; } .espiando .ap-bts [data-action="pendVista"], .espiando .ap-notif { display: none; }
