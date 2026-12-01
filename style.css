@@ -1162,3 +1162,13 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 
 /* a lista de nomes sempre por cima dos campos de baixo */
 .picker .opts { z-index: 50; }
+
+/* Situação do pagamento em destaque, ao lado do nome */
+.nm-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.pag-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; background: var(--t-pag); color: #fff; font-weight: 800; font-size: 14px; line-height: 1.2; white-space: nowrap; box-shadow: 0 6px 14px -8px var(--t-pag); }
+.pag-badge .ic { color: inherit; }
+.pag-banner { display: flex; align-items: center; gap: 10px; margin-top: -4px; padding: 14px 16px; border-radius: 16px; background: var(--t-pag); color: #fff; font-size: 18px; box-shadow: 0 12px 24px -16px var(--t-pag); }
+.pag-banner b { font-weight: 800; }
+.pag-banner.ok { background: var(--ok); box-shadow: none; }
+:root[data-theme="dark"] .pag-badge, :root[data-theme="dark"] .pag-banner { color: #1a1206; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pag-badge, :root:not([data-theme="light"]) .pag-banner { color: #1a1206; } }

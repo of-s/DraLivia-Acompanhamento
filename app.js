@@ -702,7 +702,7 @@
             <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${cancelar}
             ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(t.paciente_id)})</label>` : ""}</form></div>`; }
       } else if (et === "pagar") {
-        st = `<span class="k">${PAG[t.pagamento]}</span><span>${txtLamina(t)}</span>`;
+        st = `<span>${txtLamina(t)}</span>`;
         acts = wa(msg(t.pagamento, p)) + acao("Pagou", "pago", "check", true);
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "agendar") {
@@ -721,7 +721,7 @@
     if (!aberto) st += `<button class="lnk" data-action="editarTarefa" data-id="${t.id}" aria-label="Editar">${ic("edit", "xs")}editar</button>`;
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
     return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
-      <div class="mid"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button><div class="st">${st}</div></div>
+      <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}</div><div class="st">${st}</div></div>
       <div class="acts">${acts}</div>${extra}</div>`;
   }
 
@@ -995,6 +995,12 @@
       <div class="page-acts"><button class="btn pri" data-action="demanda">${ic("send", "sm")}Novo pedido</button></div>
       ${arr.length ? `<div class="rt-g">${arr.map(linhaD).join("")}</div>` : `<div class="group">${vazio("Nenhum pedido ainda", "<span>Crie um pedido e ele aparece na rotina da equipe.</span>", "send", false)}</div>`}</div>`;
   }
+  // no editar, o destaque do pagamento acompanha a escolha
+  document.addEventListener("change", e => {
+    if (!e.target.matches("[data-pag-sel]")) return;
+    const b = $("[data-pag-banner]"); if (!b) return; const v = e.target.value, ok = v === "pago";
+    b.classList.toggle("ok", ok); b.innerHTML = `${ic(ok ? "check" : "pag", "sm")}<b>${ok ? "Pagamento ok" : PAG[v]}</b>`;
+  });
   // mostrar só o bloco da frequência escolhida
   document.addEventListener("change", e => {
     if (e.target.name !== "freq") return;
@@ -1340,7 +1346,7 @@
     } else {
       titulo = "Editar consulta paga";
       if (t.pago_em) corpo += `<label>Data do pagamento<input type="date" name="pago_em" value="${toDateInput(t.pago_em)}" required/></label>`;
-      if (laminaEm(t) && t.status !== "concluida") corpo += `<label>Situação do pagamento<select name="pagamento">${[["pago", "Pago"], ["pendente_lamina", PAG.pendente_lamina], ["pendente_consulta", PAG.pendente_consulta], ["pendente_complemento", PAG.pendente_complemento]].map(([k, l]) => `<option value="${k}" ${(t.pagamento || "pago") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+      if (laminaEm(t) && t.status !== "concluida") corpo += `<div class="pag-banner ${pendente(t) ? "" : "ok"}" data-pag-banner>${ic(pendente(t) ? "pag" : "check", "sm")}<b>${pendente(t) ? PAG[t.pagamento] : "Pagamento ok"}</b></div><label>Situação do pagamento<select name="pagamento" data-pag-sel>${[["pago", "Pago"], ["pendente_lamina", PAG.pendente_lamina], ["pendente_consulta", PAG.pendente_consulta], ["pendente_complemento", PAG.pendente_complemento]].map(([k, l]) => `<option value="${k}" ${(t.pagamento || "pago") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
       if (laminaEm(t)) corpo += `<label>A lâmina chegou em<input type="date" name="lamina_em" value="${laminaEm(t)}" required/></label>
         ${t.status !== "concluida" ? `<button type="button" class="btn voltar-lam" data-action="voltarLamina" data-id="${t.id}">${ic("reabrir", "sm")}A lâmina não chegou · voltar para Aguardando lâmina</button>
         <p class="hint">Use se marcou "Lâmina chegou" por engano. A consulta paga continua guardada.</p>` : ""}`;
