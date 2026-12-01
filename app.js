@@ -1656,11 +1656,11 @@
   const propostaTxt = t => { if (!t.proposta_data) return "dia a combinar"; const d = new Date(t.proposta_data + "T12:00");
     return `${DIAS[d.getDay()].slice(0, 3)} ${ddmm(d)}${t.proposta_hora ? " · " + t.proposta_hora : ""}${t.proposta_local ? " · " + t.proposta_local : ""}`; };
   const localDoDia = d => (CFG.agendaSemana[d.getDay()] || "Online").replace(/\s*\(.*\)/, "");
-  function msgAgendamento(data, hora, local) {
+  function msgAgendamento(data, hora, local, nome) {
     const h = new Date().getHours(), saud = h < 12 ? "bom dia" : h < 18 ? "boa tarde" : "boa noite";
-    return `Olá, ${saud}.\n\nEstou entrando em contato para agendar sua consulta de acompanhamento com a Dra. Lívia.\n\nA doutora disponibilizou esse horário e me pediu para te agendar.\n\n📅 *Data:* ${data}\n⏰ *Horário:* ${hora}\n${/online/i.test(local) ? "💻" : "📍"} *${local}*\n\nPoderia, por gentileza, me confirmar se consegue realizar a consulta? 😊`;
+    return `Olá${nome ? ", " + nome : ""}, ${saud}.\n\nEstou entrando em contato para agendar sua consulta de acompanhamento com a Dra. Lívia.\n\nA doutora disponibilizou esse horário e me pediu para te agendar.\n\n📅 *Data:* ${data}\n⏰ *Horário:* ${hora}\n${/online/i.test(local) ? "💻" : "📍"} *${local}*\n\nPoderia, por gentileza, me confirmar se consegue realizar a consulta? 😊`;
   }
-  const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", fd.get("hora") || "", fd.get("local") || ""); };
+  const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"), t = S.tarefas.find(x => x.id === fd.get("id")); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", fd.get("hora") || "", fd.get("local") || "", t ? primeiroNome(pac(t.paciente_id).nome) : ""); };
   function modalMsgAgendar(id) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
     const dias = []; let x = util(new Date()) ? new Date() : proxUtil(new Date());
