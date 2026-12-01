@@ -1196,3 +1196,18 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .ma-bts .btn { justify-content: center; }
 .espiando .foco-acts .btn.wa { width: auto; padding: 0 18px; gap: 8px; }
 .espiando .ap-bts [data-action="pendVista"], .espiando .ap-notif, .espiando .rt-chk { pointer-events: none; } .espiando .ap-bts [data-action="pendVista"], .espiando .ap-notif { display: none; }
+
+/* Dois botões de WhatsApp: ver a conversa (verde claro) e mandar o agendamento (verde forte) */
+.btn.wa-ver { background: #E4F6EA; color: #13803F; border: 1.5px solid #9fd9b3; }
+.btn.wa-ver .ic { color: #1FA855; }
+.btn.wa-ag { background: #1FA855; color: #fff; border: 0; }
+.btn.wa-ag .ic { color: #fff; }
+:root[data-theme="dark"] .btn.wa-ver { background: #173026; color: #6FD39E; border-color: #2c5a41; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.wa-ver { background: #173026; color: #6FD39E; border-color: #2c5a41; } }
+.foco-acts.dois-wa { flex-wrap: wrap; }
+.foco-acts.dois-wa .foco-ok { flex-basis: 100%; }
+.foco-acts .foco-wa2 { flex: 1; min-height: 50px; border-radius: 16px; justify-content: center; gap: 7px; font-weight: 800; font-size: 15px; }
+.foco-acts.dois-wa .foco-pula { flex: none; }
+.ma-hh { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; }
+.ma-mm { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.foco-acts .foco-wa2 { padding: 0 12px; white-space: nowrap; min-width: 0; }

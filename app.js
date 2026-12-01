@@ -711,7 +711,7 @@
           ? `<span class="k">Aguardando confirmação</span><span>proposto: ${propostaTxt(t)}</span><span>· enviada ${quandoCurto(t.msg_enviada_em)}</span>`
           : `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
         // a mensagem leva dia, hora e unidade; o horário fica no sistema de agendamento, aqui só se informa
-        acts = `<button class="btn wa ic-only" data-action="msgAgendar" data-id="${t.id}" title="Mensagem de agendamento" aria-label="Mensagem de agendamento">${ic("wa")}</button>` + acao("Agendada", "agendada", "check", true);
+        acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` : "") + `<button class="btn wa-ag ic-only" data-action="msgAgendar" data-id="${t.id}" title="Mensagem de agendamento" aria-label="Mensagem de agendamento">${ic("cal")}</button>` + acao("Agendada", "agendada", "check", true);
       } else {
         // agendada: o acompanhamento segue no sistema de agendamento; "reabrir" volta para Agendar
         st = t.so_lamina ? `<span class="k">Lâmina paga · acompanhamento</span><span>${quandoCurto(t.concluida_em)}</span>` : `<span class="k">Agendada</span><span>${quandoCurto(agendadaEm(t) || t.concluida_em)}</span>`;
@@ -779,14 +779,14 @@
     let foco = "";
     if (atual) {
       const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
-      const wa = S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? `<button class="btn wa ic-only foco-wa" data-action="msgAgendar" data-id="${atual.id}" aria-label="Mensagem de agendamento">${ic("wa")}</button>`
+      const wa = S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? (p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a>` : "") + `<button class="btn wa-ag foco-wa2" data-action="msgAgendar" data-id="${atual.id}">${ic("cal", "sm")}Agendar</button>`
         : p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
       const novoFoco = S.focoAnt !== atual.id; S.focoAnt = atual.id;
       foco = `<section class="foco ty-${ps.ty} ${atrasada(atual) ? "late" : ""} ${novoFoco ? "chega" : ""} ${fila.length > 1 ? "pilha" : ""}" data-foco="${atual.id}">
         <div class="foco-top"><span class="foco-k">${ic(ICO_TY[ps.ty], "sm")}${ps.k}</span><span class="foco-n">${i + 1} de ${fila.length}</span></div>
         <button class="foco-pac" data-action="ficha" data-id="${atual.paciente_id}">${avaDe(atual, p)}<span><b>${esc(p.nome)}</b><small>${ps.sub}</small></span>${ic("seta", "sm")}</button>
         ${tagPrazo(atual) ? `<div class="foco-tag">${tagPrazo(atual)}</div>` : ""}${atual.descricao ? `<p class="foco-txt">${esc(atual.descricao)}</p>` : ""}
-        <div class="foco-acts"><button class="acao cheia foco-ok" data-action="${ps.act}" data-id="${atual.id}">${ic("check", "sm")}${ps.rot}</button>${wa}${fila.length > 1 ? `<button class="btn ghost foco-pula" data-action="pular" data-id="${atual.id}">Depois${ic("seta", "sm")}</button>` : ""}</div>
+        <div class="foco-acts ${ps.waAcao && !S.espiar ? "dois-wa" : ""}"><button class="acao cheia foco-ok" data-action="${ps.act}" data-id="${atual.id}">${ic("check", "sm")}${ps.rot}</button>${wa}${fila.length > 1 ? `<button class="btn ghost foco-pula" data-action="pular" data-id="${atual.id}">Depois${ic("seta", "sm")}</button>` : ""}</div>
         ${fila.length > 1 ? `<div class="foco-dica">deslize → resolver · ← deixar para depois</div>` : ""}</section>`;
     } else {
       foco = `<section class="foco vazio-f"><div class="ilu">${ic("check", "lg")}</div><b>Nada esperando você</b><span>Quando algo chegar, aparece aqui.</span></section>`;
@@ -1663,19 +1663,21 @@
     const h = new Date().getHours(), saud = h < 12 ? "bom dia" : h < 18 ? "boa tarde" : "boa noite";
     return `Olá${nome ? ", " + nome : ""}, ${saud}.\n\nEstou entrando em contato para agendar sua consulta de acompanhamento com a Dra. Lívia.\n\nA doutora disponibilizou esse horário e me pediu para te agendar.\n\n📅 *Data:* ${data}\n⏰ *Horário:* ${hora}\n${/online/i.test(local) ? "💻" : "📍"} *${local}*\n\nPoderia, por gentileza, me confirmar se consegue realizar a consulta? 😊`;
   }
-  const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"), t = S.tarefas.find(x => x.id === fd.get("id")); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", fd.get("hora") || "", fd.get("local") || "", t ? primeiroNome(pac(t.paciente_id).nome) : ""); };
+  const horaMsgAg = fd => fd.get("hh") ? `${fd.get("hh")}:${fd.get("mm") || "00"}` : "";
+  const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"), t = S.tarefas.find(x => x.id === fd.get("id")); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", horaMsgAg(fd), fd.get("local") || "", t ? primeiroNome(pac(t.paciente_id).nome) : ""); };
   function modalMsgAgendar(id) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
     const dias = []; let x = util(new Date()) ? new Date() : proxUtil(new Date());
     while (dias.length < 10) { dias.push(x); x = proxUtil(x); }
     const dSel = t.proposta_data || ymd(dias[0]), hSel = t.proposta_hora || "09:00", lSel = t.proposta_local || localDoDia(new Date(dSel + "T12:00"));
     const locais = [...new Set([...Object.values(CFG.agendaSemana).map(v => v.replace(/\s*\(.*\)/, "")), "Online"])];
-    const horas = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+    const [hh0, mm0] = hSel.split(":"), hhSel = hh0.padStart(2, "0"), mmSel = String(Math.min(50, Math.round(+mm0 / 10) * 10)).padStart(2, "0");
+    const HH = ["07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"], MM = ["00", "10", "20", "30", "40", "50"];
     abrirModal(`<form class="sh-form" data-form="msgAg"><input type="hidden" name="id" value="${t.id}"/><div class="sh-b"><div class="form">
       <div class="ma-pac">${av(p.nome, "s")}<b>${esc(p.nome)}</b></div>
       <div class="campo"><span class="rot">Dia</span><div class="ma-dias">${dias.map(d => `<label class="ma-ch"><input type="radio" name="dia" value="${ymd(d)}" ${ymd(d) === dSel ? "checked" : ""}/><span><b>${DIAS[d.getDay()].slice(0, 3)} ${ddmm(d)}</b><small>${esc(localDoDia(d))}</small></span></label>`).join("")}</div></div>
-      <div class="campo"><span class="rot">Horário</span><div class="ma-horas">${horas.map(h => `<label class="ma-ch"><input type="radio" name="hora" value="${h}" ${h === hSel ? "checked" : ""}/><span><b>${h}</b></span></label>`).join("")}
-        <label class="ma-outro">outro<input type="time" data-hora-livre value="${horas.includes(hSel) ? "" : hSel}"/></label></div></div>
+      <div class="campo"><span class="rot">Hora</span><div class="ma-hh">${HH.map(h => `<label class="ma-ch"><input type="radio" name="hh" value="${h}" ${h === hhSel ? "checked" : ""}/><span><b>${h}h</b></span></label>`).join("")}</div></div>
+      <div class="campo"><span class="rot">Minutos</span><div class="ma-mm">${MM.map(m => `<label class="ma-ch"><input type="radio" name="mm" value="${m}" ${m === mmSel ? "checked" : ""}/><span><b>:${m}</b></span></label>`).join("")}</div></div>
       <label>Onde<select name="local">${locais.map(l => `<option ${l === lSel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       <div class="ma-prev"><pre id="maPrev"></pre></div>
     </div></div><div class="sh-f ma-bts">${temTel(p) ? `<a class="btn pri big" id="maEnviar" data-marca-msg target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}
@@ -1697,7 +1699,7 @@
   });
   async function marcarMsgEnviada(f) {
     const fd = new FormData(f), id = fd.get("id"), t = S.tarefas.find(x => x.id === id); if (!t) return;
-    const patch = { msg_enviada_em: nowISO(), proposta_data: fd.get("dia") || null, proposta_hora: fd.get("hora") || null, proposta_local: fd.get("local") || null };
+    const patch = { msg_enviada_em: nowISO(), proposta_data: fd.get("dia") || null, proposta_hora: horaMsgAg(fd) || null, proposta_local: fd.get("local") || null };
     try { await DB.alterar("tarefas", id, patch); fecharModal(); await carregar(); render(true); toast(`Mensagem enviada ✓ · quando ${primeiroNome(pac(t.paciente_id).nome)} confirmar, toque em Agendada`); }
     catch (e) { toast("⚠️ " + e.message); }
   }
