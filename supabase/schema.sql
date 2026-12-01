@@ -243,3 +243,8 @@ revoke all on public.agenda from anon;
 -- nome da paciente no relatório (para ver quem faltou / quem são); ligação com a ficha quando o nome bate
 alter table public.agenda add column if not exists paciente text;
 alter table public.agenda add column if not exists paciente_id uuid references public.pacientes(id) on delete set null;
+-- mensagem de agendamento enviada no WhatsApp (dia, hora e unidade propostos)
+alter table public.tarefas add column if not exists msg_enviada_em timestamptz;
+alter table public.tarefas add column if not exists proposta_data date;
+alter table public.tarefas add column if not exists proposta_hora text;
+alter table public.tarefas add column if not exists proposta_local text;

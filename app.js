@@ -706,9 +706,11 @@
         acts = wa(msg(t.pagamento, p)) + acao("Pagou", "pago", "check", true);
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "agendar") {
-        st = `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
-        // o horário fica no sistema de agendamento do consultório; aqui só se informa que foi agendada
-        acts = wa(msg("consulta", p)) + acao("Agendada", "agendada", "check", true);
+        st = t.msg_enviada_em
+          ? `<span class="k">Aguardando confirmação</span><span>proposto: ${propostaTxt(t)}</span><span>· enviada ${quandoCurto(t.msg_enviada_em)}</span>`
+          : `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
+        // a mensagem leva dia, hora e unidade; o horário fica no sistema de agendamento, aqui só se informa
+        acts = `<button class="btn wa ic-only" data-action="msgAgendar" data-id="${t.id}" title="Mensagem de agendamento" aria-label="Mensagem de agendamento">${ic("wa")}</button>` + acao("Agendada", "agendada", "check", true);
       } else {
         // agendada: o acompanhamento segue no sistema de agendamento; "reabrir" volta para Agendar
         st = `<span class="k">Agendada</span><span>${quandoCurto(agendadaEm(t) || t.concluida_em)}</span>`;
@@ -721,7 +723,7 @@
     if (!aberto) st += `<button class="lnk" data-action="editarTarefa" data-id="${t.id}" aria-label="Editar">${ic("edit", "xs")}editar</button>`;
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
     return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
-      <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}</div><div class="st">${st}</div></div>
+      <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}${t.tipo === "acompanhamento" && t.msg_enviada_em && etapa(t) === "agendar" ? `<span class="msg-badge">${ic("wa", "xs")}Mensagem enviada</span>` : ""}</div><div class="st">${st}</div></div>
       <div class="acts">${acts}</div>${extra}</div>`;
   }
 
@@ -752,7 +754,8 @@
     if (t.tipo === "feedback") return { ty: "ret", k: "Dar retorno", sub: `pediu ${quandoCurto(t.data_ref)}`, rot: "Retorno feito", act: "concluir", wa: "" };
     if (t.tipo === "duvida") return { ty: "duv", k: "Responder dúvida", sub: `avisada ${quandoCurto(t.data_ref)}`, rot: "Respondida", act: "concluir", wa: "" };
     if (et === "pagar") return { ty: "pag", k: PAG[t.pagamento] || "Pagamento pendente", sub: txtLamina(t), rot: "Pagou", act: "pago", wa: msg(t.pagamento, p) };
-    return { ty: "con", k: "Marcar consulta", sub: `${txtLamina(t)}${t.pago_em ? " · paga " + dm(t.pago_em) : ""}`, rot: "Agendada", act: "agendada", wa: msg("consulta", p) };
+    if (t.msg_enviada_em) return { ty: "con", k: "Aguardando confirmação", sub: `mensagem enviada ${quandoCurto(t.msg_enviada_em)} · ${propostaTxt(t)}`, rot: "Agendada", act: "agendada", waAcao: true };
+    return { ty: "con", k: "Marcar consulta", sub: `${txtLamina(t)}${t.pago_em ? " · paga " + dm(t.pago_em) : ""}`, rot: "Agendada", act: "agendada", waAcao: true };
   }
   const ICO_TY = { ret: "ret", duv: "duv", pag: "pag", con: "cal", lam: "hour" };
   function vHoje() {
@@ -775,7 +778,8 @@
     let foco = "";
     if (atual) {
       const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
-      const wa = p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
+      const wa = ps.waAcao ? `<button class="btn wa ic-only foco-wa" data-action="msgAgendar" data-id="${atual.id}" aria-label="Mensagem de agendamento">${ic("wa")}</button>`
+        : p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
       const novoFoco = S.focoAnt !== atual.id; S.focoAnt = atual.id;
       foco = `<section class="foco ty-${ps.ty} ${atrasada(atual) ? "late" : ""} ${novoFoco ? "chega" : ""} ${fila.length > 1 ? "pilha" : ""}" data-foco="${atual.id}">
         <div class="foco-top"><span class="foco-k">${ic(ICO_TY[ps.ty], "sm")}${ps.k}</span><span class="foco-n">${i + 1} de ${fila.length}</span></div>
@@ -1648,6 +1652,55 @@
       <p class="dica-f">10 caracteres ou mais, com letras e números. Se o "Esqueci a senha" ainda não foi ativado para esse perfil, peça para quem está logada ativar em Mais.</p>`, "Trocar senha"), "sheet", "Esqueci a senha");
   }
 
+  /* ---------- Mensagem de agendamento (WhatsApp) ---------- */
+  const propostaTxt = t => { if (!t.proposta_data) return "dia a combinar"; const d = new Date(t.proposta_data + "T12:00");
+    return `${DIAS[d.getDay()].slice(0, 3)} ${ddmm(d)}${t.proposta_hora ? " · " + t.proposta_hora : ""}${t.proposta_local ? " · " + t.proposta_local : ""}`; };
+  const localDoDia = d => (CFG.agendaSemana[d.getDay()] || "Online").replace(/\s*\(.*\)/, "");
+  function msgAgendamento(data, hora, local) {
+    const h = new Date().getHours(), saud = h < 12 ? "bom dia" : h < 18 ? "boa tarde" : "boa noite";
+    return `Olá, ${saud}.\n\nEstou entrando em contato para agendar sua consulta de acompanhamento com a Dra. Lívia.\n\nA doutora disponibilizou esse horário e me pediu para te agendar.\n\n📅 *Data:* ${data}\n⏰ *Horário:* ${hora}\n${/online/i.test(local) ? "💻" : "📍"} *${local}*\n\nPoderia, por gentileza, me confirmar se consegue realizar a consulta? 😊`;
+  }
+  const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", fd.get("hora") || "", fd.get("local") || ""); };
+  function modalMsgAgendar(id) {
+    const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
+    const dias = []; let x = util(new Date()) ? new Date() : proxUtil(new Date());
+    while (dias.length < 10) { dias.push(x); x = proxUtil(x); }
+    const dSel = t.proposta_data || ymd(dias[0]), hSel = t.proposta_hora || "09:00", lSel = t.proposta_local || localDoDia(new Date(dSel + "T12:00"));
+    const locais = [...new Set([...Object.values(CFG.agendaSemana).map(v => v.replace(/\s*\(.*\)/, "")), "Online"])];
+    const horas = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+    abrirModal(`<form class="sh-form" data-form="msgAg"><input type="hidden" name="id" value="${t.id}"/><div class="sh-b"><div class="form">
+      <div class="ma-pac">${av(p.nome, "s")}<b>${esc(p.nome)}</b></div>
+      <div class="campo"><span class="rot">Dia</span><div class="ma-dias">${dias.map(d => `<label class="ma-ch"><input type="radio" name="dia" value="${ymd(d)}" ${ymd(d) === dSel ? "checked" : ""}/><span><b>${DIAS[d.getDay()].slice(0, 3)} ${ddmm(d)}</b><small>${esc(localDoDia(d))}</small></span></label>`).join("")}</div></div>
+      <div class="campo"><span class="rot">Horário</span><div class="ma-horas">${horas.map(h => `<label class="ma-ch"><input type="radio" name="hora" value="${h}" ${h === hSel ? "checked" : ""}/><span><b>${h}</b></span></label>`).join("")}
+        <label class="ma-outro">outro<input type="time" data-hora-livre value="${horas.includes(hSel) ? "" : hSel}"/></label></div></div>
+      <label>Onde<select name="local">${locais.map(l => `<option ${l === lSel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <div class="ma-prev"><pre id="maPrev"></pre></div>
+    </div></div><div class="sh-f ma-bts">${temTel(p) ? `<a class="btn pri big" id="maEnviar" data-marca-msg target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}
+      <button type="button" class="btn ${temTel(p) ? "" : "pri big"}" data-action="copiarMsgAg">${ic("check", "sm")}Copiar mensagem</button></div></form>`, "sheet", "Mensagem de agendamento");
+    atualizarMsgAg();
+  }
+  function atualizarMsgAg() {
+    const f = $("#modalCard form[data-form=msgAg]"); if (!f) return;
+    const t = S.tarefas.find(x => x.id === f.querySelector("[name=id]").value), txt = textoMsgAg(f);
+    $("#maPrev").textContent = txt;
+    const a = $("#maEnviar"); if (a && t) a.href = waTexto(pac(t.paciente_id).telefone, txt);
+  }
+  document.addEventListener("change", e => {
+    const f = e.target.closest && e.target.closest("form[data-form=msgAg]"); if (!f) return;
+    if (e.target.name === "dia") { const l = f.querySelector("[name=local]"); if (l) l.value = localDoDia(new Date(e.target.value + "T12:00")); }
+    if (e.target.matches("[data-hora-livre]") && e.target.value) { f.querySelectorAll("[name=hora]").forEach(r => r.checked = false);
+      let o = f.querySelector("[name=hora][data-livre]"); if (!o) { o = document.createElement("input"); o.type = "radio"; o.name = "hora"; o.hidden = true; o.dataset.livre = "1"; f.appendChild(o); } o.value = e.target.value; o.checked = true; }
+    atualizarMsgAg();
+  });
+  async function marcarMsgEnviada(f) {
+    const fd = new FormData(f), id = fd.get("id"), t = S.tarefas.find(x => x.id === id); if (!t) return;
+    const patch = { msg_enviada_em: nowISO(), proposta_data: fd.get("dia") || null, proposta_hora: fd.get("hora") || null, proposta_local: fd.get("local") || null };
+    try { await DB.alterar("tarefas", id, patch); fecharModal(); await carregar(); render(true); toast(`Mensagem enviada ✓ · quando ${primeiroNome(pac(t.paciente_id).nome)} confirmar, toque em Agendada`); }
+    catch (e) { toast("⚠️ " + e.message); }
+  }
+  // "Enviar no WhatsApp": abre o WhatsApp (o link segue normal) e marca como enviada
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-marca-msg]"); if (a) { atualizarMsgAg(); setTimeout(() => marcarMsgEnviada(a.closest("form")), 50); } }, true);
+
   /* ---------- Toast com desfazer ---------- */
   let toastT;
   function toast(texto, desfazer) {
@@ -1716,6 +1769,9 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "msgAgendar": modalMsgAgendar(id); break;
+      case "copiarMsgAg": { const f = el.closest("form"); copiarTexto(textoMsgAg(f), "Mensagem copiada ✓ · cole no WhatsApp"); marcarMsgEnviada(f); break; }
+      case "msgDia": case "msgHora": break;
       case "pendVista": { const v2 = lerVistas(); v2.push(el.dataset.k); try { localStorage.setItem("livia_pend_vistas", JSON.stringify(v2.slice(-300))); } catch (er) { } const sec = el.closest(".ap-it"); if (sec) { sec.classList.add("saindo-ap"); setTimeout(() => render(true), 300); } else render(true); break; }
       case "ativarAvisos": try { Notification.requestPermission().then(r => { toast(r === "granted" ? "Avisos ligados neste aparelho ✓" : "Avisos não liberados no aparelho"); render(true); }); } catch (er) { toast("Este aparelho não aceita avisos do site"); } break;
       case "frete": modalFrete(pid || ""); break;
