@@ -507,7 +507,7 @@
     feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
     consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
     resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}",
-    duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui.\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de no mínimo 24 horas úteis. 💜",
+    duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui.\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de no mínimo 72 horas úteis. 💜",
     pendente_lamina: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para seguirmos com a análise, falta o pagamento da lâmina. Posso te enviar os dados?",
     pendente_consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para agendarmos sua consulta, falta o pagamento da consulta. Posso te enviar os dados?",
     pendente_complemento: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Como o prazo da consulta anterior venceu, falta o complemento para uma nova consulta. Posso te enviar os dados?"
