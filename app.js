@@ -410,8 +410,8 @@
         }
         const pg = v.pagamento || "pago";
         let novoId = null;
-        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", pagamento: pg, pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: pg === "pago" ? prazoAg : null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
-          pg === "pago" ? `✓ Lâmina de ${nome} registrada · a equipe já pode agendar` : `✓ Lâmina de ${nome} registrada · pagamento pendente`,
+        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
+          pg === "pago" ? `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar` : `✓ Lâmina de ${nome} registrada · ${PAG[pg].toLowerCase()}`,
           () => novoId ? DB.excluir("tarefas", novoId) : null);
       }
       case "pacote": {
@@ -713,7 +713,7 @@
         acts = `<button class="btn wa ic-only" data-action="msgAgendar" data-id="${t.id}" title="Mensagem de agendamento" aria-label="Mensagem de agendamento">${ic("wa")}</button>` + acao("Agendada", "agendada", "check", true);
       } else {
         // agendada: o acompanhamento segue no sistema de agendamento; "reabrir" volta para Agendar
-        st = `<span class="k">Agendada</span><span>${quandoCurto(agendadaEm(t) || t.concluida_em)}</span>`;
+        st = t.so_lamina ? `<span class="k">Lâmina paga · acompanhamento</span><span>${quandoCurto(t.concluida_em)}</span>` : `<span class="k">Agendada</span><span>${quandoCurto(agendadaEm(t) || t.concluida_em)}</span>`;
         acts = acao("Reabrir", "reabrir", "reabrir");
       }
     }
@@ -1168,7 +1168,7 @@
   /* ---------- Consultas ---------- */
   function vConsultas() {
     // "Agendadas" é só histórico: depois de agendada, o acompanhamento segue no sistema de agendamento
-    const agendadas = S.tarefas.filter(t => t.tipo === "acompanhamento" && (t.status === "concluida" || t.status === "agendada")).sort((a, b) => new Date(agendadaEm(b) || b.concluida_em) - new Date(agendadaEm(a) || a.concluida_em)).slice(0, 40);
+    const agendadas = S.tarefas.filter(t => t.tipo === "acompanhamento" && !t.so_lamina && (t.status === "concluida" || t.status === "agendada")).sort((a, b) => new Date(agendadaEm(b) || b.concluida_em) - new Date(agendadaEm(a) || a.concluida_em)).slice(0, 40);
     const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: agendadas };
     if (!E[S.f.consultas]) S.f.consultas = E.agendar.length ? "agendar" : E.pagar.length ? "pagar" : "aguardando";
     const k = S.f.consultas;
@@ -1376,9 +1376,9 @@
     if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="info ok">${ic("check", "sm")}<span>Consulta paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. A lâmina fica <b>ligada a essa consulta</b>.</span></div>
       <div class="campo"><span class="rot">Pagamento ok?</span><div class="opcoes">${op("pago", "Sim, está pago", "Vai direto para Agendar", true)}
       ${op("pendente_complemento", "Falta complementar", "O prazo da consulta paga venceu")}${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não vale mais a consulta paga")}</div></div>${pacote}`;
-    return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Já pagou a consulta", "Vai direto para Agendar", true)}
-      ${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não pagou nem a lâmina nem a consulta")}
-      ${op("pendente_complemento", "Falta complementar", "Pagou a lâmina, mas o prazo venceu")}</div></div>${pacote}`;
+    return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Está pago · dentro do acompanhamento", "Não precisa agendar consulta", true)}
+      ${op("pendente_lamina", "Falta pagar a lâmina", "Depois de pagar, encerra (sem consulta)")}${op("pendente_complemento", "Falta complementar", "Depois de pagar, vai para Agendar")}
+      ${op("pendente_consulta", "Falta pagar nova consulta", "Depois de pagar, vai para Agendar")}</div></div>${pacote}`;
   }
   function formPaciente(p = {}) {
     return form("paciente", `<input type="hidden" name="id" value="${p.id || ""}"/>
@@ -1834,10 +1834,15 @@
       }
       case "reabrir": await acao(async () => {
         const st = t.tipo === "duvida" ? "aguardando_dra" : "aberta";
-        if (t.tipo === "acompanhamento") { await DB.alterar("tarefas", id, { agendada_em: null, data_consulta: null }); }
+        if (t.tipo === "acompanhamento") { await DB.alterar("tarefas", id, t.so_lamina ? { so_lamina: false, pagamento: "pendente_lamina", pago_em: null } : { agendada_em: null, data_consulta: null }); }
         await DB.alterar("tarefas", id, { status: st, concluida_em: null }); if (fichaId) modalFicha(fichaId);
       }, "Reaberto"); break;
-      case "pago": marcar(id, el, { pagamento: "pago", pago_em: nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }, `Pagamento de ${primeiroNome(pac(t.paciente_id).nome)} confirmado ✓ · já pode agendar`); break;
+      case "pago": {
+        const nomeP = primeiroNome(pac(t.paciente_id).nome);
+        // lâmina de quem está no acompanhamento (sem consulta para marcar): pagou, encerrou
+        if (t.pagamento === "pendente_lamina" && !t.pago_em) { marcar(id, el, { pagamento: "pago", pago_em: nowISO(), status: "concluida", concluida_em: nowISO(), so_lamina: true, prazo: null }, `Lâmina de ${nomeP} paga ✓ · não precisa agendar`); break; }
+        marcar(id, el, { pagamento: "pago", pago_em: t.pago_em || nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }, `Pagamento de ${nomeP} confirmado ✓ · já pode agendar`); break;
+      }
       case "usarLamina": { const k = pacoteLivre(id); if (!k) break; await acao(async () => { await DB.inserir("laminas", [{ paciente_id: id, pacote_id: k.id, enviada_em: toDateInput(new Date()), recebida_em: toDateInput(new Date()), rastreio: null, obs: "uso manual" }]); }, `✓ 1 lâmina usada · restam ${saldoPaciente(id) - 1}`); break; }
       case "passo": { const f = el.closest("form"), i = f.querySelector("[name=n]"), n = Math.max(1, (+i.value || 1) + (+el.dataset.d)); i.value = n;
         f.querySelector("[data-lam]").textContent = `${n * CFG.laminasPorPacote} lâminas`; f.querySelector("[data-pac]").textContent = `${n} ${plural(n, "pacote", "pacotes")}`; break; }
@@ -2089,7 +2094,7 @@
     const resolvidos = dias.map(d => S.tarefas.filter(t => noDia(t.concluida_em, d)).length + S.tarefas.filter(t => noDia(t.lamina_info_em, d)).length);
     const retornos = S.tarefas.filter(t => t.tipo === "feedback" && t.status === "concluida" && semana(t.concluida_em));
     const laminas = S.tarefas.filter(t => semana(t.lamina_info_em || null)).length;
-    const agendadas = S.tarefas.filter(t => t.tipo === "acompanhamento" && t.status === "concluida" && semana(agendadaEm(t) || t.concluida_em)).length;
+    const agendadas = S.tarefas.filter(t => t.tipo === "acompanhamento" && !t.so_lamina && t.status === "concluida" && semana(agendadaEm(t) || t.concluida_em)).length;
     const medio = retornos.length ? Math.round(retornos.reduce((s, t) => s + (new Date(t.concluida_em) - new Date(t.data_ref)), 0) / retornos.length / H) : null;
     const max = Math.max(1, ...resolvidos), W = 300, Hh = 110, bw = 26, gap = (W - bw * 7) / 6, base = 92;
     const barras = resolvidos.map((v, i) => { const h = v ? Math.max(6, (v / max) * 76) : 0, x = i * (bw + gap), hoje = i === 6;

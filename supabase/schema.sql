@@ -248,3 +248,4 @@ alter table public.tarefas add column if not exists msg_enviada_em timestamptz;
 alter table public.tarefas add column if not exists proposta_data date;
 alter table public.tarefas add column if not exists proposta_hora text;
 alter table public.tarefas add column if not exists proposta_local text;
+alter table public.tarefas add column if not exists so_lamina boolean not null default false; -- lâmina paga dentro do acompanhamento: não vai para Agendar
