@@ -379,7 +379,8 @@
         return ins("tarefas", [{ paciente_id: pid, tipo, status: "aberta", descricao: v.descricao || "", data_ref: ref.toISOString(), prazo: new Date(lim).toISOString() }], `✓ Retorno cadastrado · a Dra. tem até ${fmtDH(lim)}`);
       }
       case "duvida":
-        return ins("tarefas", [{ paciente_id: pid, tipo, status: "aguardando_dra", descricao: v.descricao, data_ref: agora.toISOString(), prazo: new Date(agora.getTime() + CFG.prazoDuvidaHoras * H).toISOString() }], "✓ Dra. avisada · a dúvida está na lista dela");
+        // depois de cadastrar, oferece a mensagem de "recebemos sua dúvida" para a paciente
+        return acao(async () => { await DB.inserir("tarefas", [{ paciente_id: pid, tipo, status: "aguardando_dra", descricao: v.descricao, data_ref: agora.toISOString(), prazo: new Date(agora.getTime() + CFG.prazoDuvidaHoras * H).toISOString() }]); fim(); setTimeout(() => avisarDuvidaRecebida(pid), 350); }, "✓ Dúvida cadastrada · a Dra. foi avisada");
       case "pagou": {
         if (abertas("acompanhamento").some(t => t.paciente_id === pid && etapa(t) === "aguardando")) { toast("Essa paciente já está aguardando a lâmina."); return; }
         const d = new Date(v.pago_em + "T12:00").toISOString();
@@ -506,6 +507,7 @@
     feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
     consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
     resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}",
+    duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui. A Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de no mínimo 24 horas úteis. 💜",
     pendente_lamina: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para seguirmos com a análise, falta o pagamento da lâmina. Posso te enviar os dados?",
     pendente_consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para agendarmos sua consulta, falta o pagamento da consulta. Posso te enviar os dados?",
     pendente_complemento: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Como o prazo da consulta anterior venceu, falta o complemento para uma nova consulta. Posso te enviar os dados?"
@@ -681,7 +683,7 @@
       const desc = t.descricao ? `<div class="txt">${esc(t.descricao)}</div>` : "";
       if (t.status !== "concluida") {
         st = `<span class="k">Dúvida</span><span>avisada ${quandoCurto(t.data_ref)}</span>${tagPrazo(t)}`;
-        acts = wa("") + acao("Respondida", "concluir", "check", true);
+        acts = wa(ehDra() ? "" : msg("duvida_recebida", p)) + acao("Respondida", "concluir", "check", true);
       } else {
         st = `<span class="k">Dúvida respondida</span><span>${fmtData(t.concluida_em)}</span>`;
         acts = acao("Reabrir", "reabrir", "reabrir");
@@ -1705,6 +1707,19 @@
   }
   // "Enviar no WhatsApp": abre o WhatsApp (o link segue normal) e marca como enviada
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-marca-msg]"); if (a) { atualizarMsgAg(); setTimeout(() => marcarMsgEnviada(a.closest("form")), 50); } }, true);
+
+  // Mensagem para a paciente: a dúvida foi registrada e a Dra. responde depois
+  function avisarDuvidaRecebida(pid) {
+    const p = pac(pid); if (!p || !p.nome) return;
+    const txt = msg("duvida_recebida", p); S.freteTexto = txt;
+    abrirModal(`<div class="sh-b"><div class="ma-pac">${av(p.nome, "s")}<b>${esc(p.nome)}</b></div>
+      <p class="dica-f" style="margin:10px 2px">Avise a paciente que a dúvida foi registrada:</p>
+      <div class="ma-prev"><pre>${esc(txt)}</pre></div></div>
+      <div class="sh-f ma-bts">${temTel(p) ? `<a class="btn pri big" href="${waTexto(p.telefone, txt)}" target="_blank" rel="noopener" data-fecha-depois>${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}
+      <button type="button" class="btn ${temTel(p) ? "" : "pri big"}" data-action="copiarFrete">${ic("check", "sm")}Copiar mensagem</button>
+      <button type="button" class="btn ghost" data-action="fechar">Agora não</button></div>`, "sheet", "Dúvida cadastrada ✓");
+  }
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("a[data-fecha-depois]")) setTimeout(fecharModal, 300); }, true);
 
   /* ---------- Toast com desfazer ---------- */
   let toastT;
