@@ -961,7 +961,7 @@ img.av-foto { object-fit: cover; border-radius: 50%; padding: 0; }
 .espiar-bar > span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
 .espiar-bar small { color: var(--muted); font-weight: 600; font-size: 12.5px; }
 .espiar-bar .btn { flex: none; }
-.espiando .foco-acts, .espiando .foco-dica, .espiando .rapido, .espiando .acts .acao, .espiando .lnk[data-action="editarTarefa"], .espiando .side-new, .espiando .page-acts, .espiando .rt-add { display: none !important; }
+.espiando .foco-ok, .espiando .foco-pula, .espiando .foco-dica, .espiando .rapido, .espiando .acts .acao, .espiando .lnk[data-action="editarTarefa"], .espiando .side-new, .espiando .page-acts, .espiando .rt-add { display: none !important; }
 .espiando .h2 .sec-t:has(+ .rapido) { display: none; }
 .espiando .eu-foto { box-shadow: 0 0 0 2px var(--t-con), var(--shadow-sm); }
 .espiar-mais { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--brand) 30%, var(--line)); background: var(--brand-tint); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
@@ -1194,3 +1194,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ma-prev { background: #173026; } :root:not([data-theme="light"]) .ma-prev pre { color: #d7f5e3; } }
 .ma-bts { display: flex; flex-direction: column; gap: 8px; }
 .ma-bts .btn { justify-content: center; }
+.espiando .foco-acts .btn.wa { width: auto; padding: 0 18px; gap: 8px; }

@@ -778,7 +778,7 @@
     let foco = "";
     if (atual) {
       const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
-      const wa = ps.waAcao ? `<button class="btn wa ic-only foco-wa" data-action="msgAgendar" data-id="${atual.id}" aria-label="Mensagem de agendamento">${ic("wa")}</button>`
+      const wa = S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? `<button class="btn wa ic-only foco-wa" data-action="msgAgendar" data-id="${atual.id}" aria-label="Mensagem de agendamento">${ic("wa")}</button>`
         : p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
       const novoFoco = S.focoAnt !== atual.id; S.focoAnt = atual.id;
       foco = `<section class="foco ty-${ps.ty} ${atrasada(atual) ? "late" : ""} ${novoFoco ? "chega" : ""} ${fila.length > 1 ? "pilha" : ""}" data-foco="${atual.id}">
