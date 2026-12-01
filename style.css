@@ -349,7 +349,7 @@ textarea { min-height: 96px; resize: vertical; }
 .info.prazo > span { flex: 1 1 200px; }
 .ajuste { display: grid; gap: 10px; animation: subir .3s both; }
 
-.picker { position: relative; }
+.picker { position: relative; z-index: 20; }
 .picker .opts { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 4; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 6px; max-height: 280px; overflow: auto; }
 .picker .opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; cursor: pointer; font-size: 14.5px; font-weight: 600; color: var(--ink); }
 .picker .opt:hover, .picker .opt.sel { background: var(--brand-tint); }
@@ -1052,7 +1052,7 @@ img.av-foto { object-fit: cover; border-radius: 50%; padding: 0; }
 
 /* 23 · Janela que sobe: a janela entra de baixo e os itens aparecem um a um */
 @keyframes itemSobe { from { opacity: 0; transform: translateY(16px); } }
-.item-sobe { animation: itemSobe .8s var(--suave) both; animation-delay: var(--d, 0s); }
+.item-sobe { animation: itemSobe .8s var(--suave) backwards; animation-delay: var(--d, 0s); }
 .sheet { animation-duration: .6s !important; animation-timing-function: var(--suave) !important; }
 
 /* 26 · Voltar ao topo */
@@ -1159,3 +1159,6 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .ap-it small { display: block; color: var(--muted); font-weight: 600; font-size: 12.5px; }
 .ap-bts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .ap-notif { margin-top: 6px; display: inline-flex; align-items: center; gap: 5px; }
+
+/* a lista de nomes sempre por cima dos campos de baixo */
+.picker .opts { z-index: 50; }
