@@ -1211,3 +1211,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .ma-hh { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; }
 .ma-mm { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .foco-acts .foco-wa2 { padding: 0 12px; white-space: nowrap; min-width: 0; }
+.sh-h { z-index: 30; background: var(--surface); }
