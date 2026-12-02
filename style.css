@@ -1362,3 +1362,7 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .nf-c-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nf-c-acts .msg-tog { margin: 0; }
 .nf-c-mais { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 800; color: var(--c, #5E2F5A); background: var(--soon-bg); color: var(--soon); border-radius: 9px; padding: 4px 10px; cursor: pointer; }
+.baixar-op { display: grid; gap: 10px; }
+.baixar-op .btn.big { justify-content: flex-start; gap: 14px; padding: 16px 18px; height: auto; text-align: left; }
+.baixar-op .btn.big span { display: flex; flex-direction: column; }
+.baixar-op .btn.big small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
