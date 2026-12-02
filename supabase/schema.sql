@@ -255,3 +255,4 @@ alter table public.tarefas add column if not exists comentarios jsonb not null d
 -- depois do pagamento: lâmina → a Dra. dá o retorno da análise; consulta/complemento → a Dra. libera a data e a equipe agenda
 alter table public.tarefas add column if not exists analise_pendente boolean not null default false;
 alter table public.tarefas add column if not exists liberada_em timestamptz;
+-- notas fiscais: ver migração notas_fiscais_e_contador (tabela notas + conta contador@consultorio-livia.app)

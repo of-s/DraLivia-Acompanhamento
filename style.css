@@ -1283,3 +1283,47 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .nota-ed { width: 100%; border-radius: 12px; border: 1.5px solid var(--brand); padding: 9px 11px; font: inherit; font-size: 14px; background: var(--surface); color: var(--ink); }
 .tag.dra-tag { background: var(--t-ret-bg); color: var(--t-ret); font-weight: 800; }
 .so-leitor { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* ================= Notas fiscais ================= */
+.quem { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nf-proc { display: flex; flex-direction: column; gap: 6px; }
+.nf-proc .ma-ch span { align-items: flex-start; text-align: left; min-height: 0; padding: 9px 12px; }
+.nf-proc .ma-ch b { font-size: 13px; }
+.nf-sec { font-size: 12px; font-weight: 800; color: var(--brand); text-transform: uppercase; letter-spacing: .05em; margin: 12px 2px 4px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.nf-sec small { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 600; }
+.two { display: flex; gap: 8px; } .two > label { flex: 1; min-width: 0; }
+.nf-kit[hidden], .nf-pag[hidden] { display: none; }
+.nf-pag { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--brand-tint); }
+.nf-sw { font-weight: 800; }
+.warn-nf { background: var(--late-bg); border: 1.5px solid color-mix(in srgb, var(--late) 35%, transparent); border-radius: 14px; padding: 10px 12px; font-size: 13px; font-weight: 600; line-height: 1.45; }
+.warn-nf b { color: var(--late); }
+.ok-t { color: var(--ok); font-weight: 800; }
+#nfHist .small, .warn-nf .small { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.nf-hist { display: flex; flex-direction: column; gap: 6px; }
+.nf-h { display: grid; grid-template-columns: 90px 86px 1fr auto; gap: 8px; align-items: center; padding: 9px 12px; border-radius: 12px; border: 0; background: var(--surface2); font: inherit; font-size: 12.5px; color: var(--ink2); text-align: left; cursor: pointer; }
+.nf-h b { color: var(--ink); }
+.nf-top { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; }
+.nf-top .busca { flex: 1; margin: 0; }
+.nf-row.nf-ok { opacity: .85; }
+.nf-cab { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.nf-cab b { font-size: 19px; }
+.nf-cab span:not(.tag) { color: var(--muted); font-weight: 600; font-size: 13px; }
+.nf-cab .tag { align-self: flex-start; }
+.nf-box { background: var(--surface2); border-radius: 14px; padding: 2px 12px; }
+.nf-f { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.nf-f:last-child { border-bottom: 0; }
+.nf-f span { color: var(--muted); font-weight: 700; font-size: 12px; min-width: 96px; }
+.nf-f b { flex: 1; font-weight: 700; word-break: break-word; }
+.nf-cp { flex: none; border: 1.5px solid color-mix(in srgb, var(--t-duv) 40%, transparent); background: transparent; color: var(--t-duv); border-radius: 9px; padding: 3px 9px; font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.nf-desc { background: var(--t-duv-bg); border-radius: 14px; padding: 12px; font-size: 13.5px; line-height: 1.5; }
+.nf-desc > div { text-align: right; margin-top: 8px; }
+.nf-emit { display: flex; gap: 8px; margin-top: 14px; }
+.nf-emit input { flex: 1; min-width: 0; height: 50px; font-size: 17px; font-weight: 700; }
+.alerta-nf { margin-bottom: 14px; padding: 12px 14px; border-radius: 20px; background: var(--late-bg); border: 1.5px solid color-mix(in srgb, var(--late) 35%, transparent); }
+.alerta-nf .ap-top { width: 100%; background: none; border: 0; padding: 0; font: inherit; color: var(--late); text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.alerta-nf .ap-top b { flex: 1; }
+.alerta-nf .ap-seta { transform: none; }
+.alerta-nf p { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.modo-contador .tabbar { grid-template-columns: repeat(3, 1fr); }
+.modo-contador .side-new, .modo-contador .searchbar { display: none !important; }
+.nf-row .nf-pr{display:block;text-align:left;white-space:normal}

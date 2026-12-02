@@ -11,7 +11,7 @@
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
   const H = 3600e3, D = 24 * H;
-  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda"];
+  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda", "notas"];
 
   /* ================= utilidades ================= */
   const $ = (s, el = document) => el.querySelector(s);
@@ -47,9 +47,9 @@
   /* ================= camada de dados ================= */
   let DB;
 
-  const PERFIS = { livia: "livia@consultorio-livia.app", equipe: "equipe@consultorio-livia.app" };
+  const PERFIS = { livia: "livia@consultorio-livia.app", equipe: "equipe@consultorio-livia.app", contador: "contador@consultorio-livia.app" };
   const LOGIN_DIAS = 10;
-  const nomeDe = u => (u.user_metadata && u.user_metadata.nome) || (String(u.email).startsWith("livia") ? "Dra. Lívia" : "Equipe");
+  const nomeDe = u => (u.user_metadata && u.user_metadata.nome) || (String(u.email).startsWith("livia") ? "Dra. Lívia" : String(u.email).startsWith("contador") ? "Contador" : "Equipe");
   function supaDB() {
     const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
     const ck = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
@@ -62,10 +62,10 @@
         return nomeDe(data.session.user);
       },
       async entrar(perfil, senha) {
-        const email = PERFIS[perfil]; if (!email) throw new Error("Toque em Dra. Lívia ou Equipe.");
+        const email = PERFIS[perfil]; if (!email) throw new Error("Toque em Dra. Lívia, Equipe ou Contador.");
         const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
         if (error) throw new Error(/invalid/i.test(error.message) ? "Senha incorreta. Tente de novo." : "Não foi possível entrar. Confira a internet.");
-        try { localStorage.setItem("livia_login_em", String(Date.now())); localStorage.setItem("livia_perfil", perfil); localStorage.setItem("livia_visao", perfil === "livia" ? "dra" : "equipe"); } catch (e) { }
+        try { localStorage.setItem("livia_login_em", String(Date.now())); localStorage.setItem("livia_perfil", perfil); localStorage.setItem("livia_visao", perfil === "livia" ? "dra" : perfil === "contador" ? "contador" : "equipe"); } catch (e) { }
         return nomeDe(data.user);
       },
       async sair() { try { localStorage.removeItem("livia_login_em"); } catch (e) { } await sb.auth.signOut(); },
@@ -114,7 +114,7 @@
       aoVivo(cb) {
         let t; const avisa = () => { clearTimeout(t); t = setTimeout(cb, 500); };
         const ch = sb.channel("consultorio-ao-vivo");
-        ["tarefas", "pacotes", "laminas", "importacoes", "rotina", "demandas"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
+        ["tarefas", "pacotes", "laminas", "importacoes", "rotina", "demandas", "notas"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
         ch.subscribe();
       }
     };
@@ -167,7 +167,7 @@
      Pacientes ficam agrupadas em 16 documentos (cabe o cadastro todo do DS);
      pacotes, lâminas e tarefas são um documento cada. */
   function artDB(db, userNs) {
-    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map(), rotina: new Map(), demandas: new Map(), agenda: new Map() };
+    const cache = { pacientes: new Map(), pacotes: new Map(), laminas: new Map(), tarefas: new Map(), importacoes: new Map(), rotina: new Map(), demandas: new Map(), agenda: new Map(), notas: new Map() };
     const buckets = new Map(), NB = 16;
     let euId = null; if (userNs) userNs.id().then(v => euId = v).catch(() => { });
     const bucketOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return "b" + String(Math.abs(h) % NB).padStart(2, "0"); };
@@ -194,7 +194,7 @@
           snap.docs.forEach(d => { const rows = { ...((d.data() || {}).rows || {}) }; Object.defineProperty(rows, "__existe", { value: true }); buckets.set(d.id, rows); Object.values(rows).forEach(r => r && r.id && cache.pacientes.set(r.id, r)); });
           vistos.add("pacientes"); aviso(snap.metadata);
         }, onError);
-        ["pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda"].forEach(t => db.collection(t).onSnapshot(snap => {
+        ["pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda", "notas"].forEach(t => db.collection(t).onSnapshot(snap => {
           cache[t].clear(); snap.docs.forEach(d => cache[t].set(d.id, { ...d.data(), id: d.id }));
           vistos.add(t); aviso(snap.metadata);
         }, onError));
@@ -240,7 +240,7 @@
   }
 
   /* ================= estado ================= */
-  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], rotina: [], demandas: [], agenda: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
+  const S = { pacientes: [], pacotes: [], laminas: [], tarefas: [], importacoes: [], rotina: [], demandas: [], agenda: [], notas: [], tab: "hoje", busca: "", verConcluidas: false, imp: null };
   const pac = id => S.pacientes.find(p => p.id === id) || { nome: "(paciente removida)" };
   const abertas = tipo => S.tarefas.filter(t => t.tipo === tipo && t.status !== "concluida");
   const porPrazo = (a, b) => new Date(a.prazo || 8.64e15) - new Date(b.prazo || 8.64e15);
@@ -457,6 +457,7 @@
 
   /* ================= interface ================= */
   const ICONS = {
+    nf: '<path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19M10 12h6M10 15.5h6"/>',
     graf: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
     baixar: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15"/>',
@@ -560,6 +561,7 @@
   // (no site o perfil vem do login; na página do Claude dá para escolher em Mais)
   // Equipe pode espiar o perfil da Dra. (só visualizar, nada muda)
   // S.espiar = "dra" (equipe vendo a Dra.) ou "equipe" (Dra. vendo a equipe): só visualizar
+  const ehContador = () => /contador/i.test(S.eu || "") || S.visao === "contador";
   const ehDra = () => S.espiar ? S.espiar === "dra" : ehDraDeVerdade();
   const ehDraDeVerdade = () => MODO === "supabase" ? /l[ií]via/i.test(S.eu || "") : S.visao ? S.visao === "dra" : /l[ií]via/i.test(S.eu || "");
   // quem pode informar que a lâmina chegou: no site, só quem entrou como Dra. Lívia (o banco também confere)
@@ -595,17 +597,18 @@
   }
 
   /* ---------- casca: menu lateral, barra inferior, topo ---------- */
-  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia", demandas: "Pedidos para a equipe", relatorio: "Relatório de consultas" };
+  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia", demandas: "Pedidos para a equipe", relatorio: "Relatório de consultas", notas: "Notas fiscais" };
   function renderCasca() {
+    if (ehContador()) return cascaContador();
     const c = contagens();
     const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
     const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
-    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("demandas", "send") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + item("relatorio", "graf") + `<div class="nav-sep"></div>` + item("pacientes", "users");
+    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("demandas", "send") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + item("notas", "nf") + item("relatorio", "graf") + `<div class="nav-sep"></div>` + item("pacientes", "users");
     $("#sideEu").innerHTML = `<img class="av s av-foto" src="${fotoEu()}" alt=""/><div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
     const maisN = c.duvidas.n + c.retornos.n;
     $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
-      `<button class="${["retornos", "duvidas", "pacotes", "rotina", "demandas", "relatorio"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
+      `<button class="${["retornos", "duvidas", "pacotes", "rotina", "demandas", "relatorio", "notas"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
     const nAv = avisos().length, hr = new Date().getHours();
     const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
     $("#top").innerHTML = `<div class="tt">${titulo}</div>
@@ -621,7 +624,7 @@
     S.pendRender = false;
     renderCasca();
     const v = $("#view"), y = window.scrollY;
-    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas, relatorio: vRelatorio }[S.tab];
+    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas, relatorio: vRelatorio, notas: vNotas }[S.tab];
     document.body.classList.toggle("espiando", !!S.espiar);
     v.innerHTML = (S.espiar ? `<div class="espiar-bar"><span><b>👀 Vendo como ${S.espiar === "dra" ? "a Dra. Lívia" : "a Equipe"}</b><small>só visualizar, nada é alterado</small></span><button class="btn sm" data-action="sairEspiar">Voltar ao meu</button></div>` : "") + (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
@@ -855,7 +858,7 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Rotina do dia (checklist da secretária) ---------- */
@@ -1215,6 +1218,156 @@
     </div>`;
   }
 
+  /* ================= Notas fiscais (equipe pede · contador emite) ================= */
+  const NF_PROC = ["Consulta Ginecológica", "Consulta Ginecológica (Telemedicina)", "Consulta Ginecológica + Disponibilização de kit Coleta", "Consulta Ginecológica (Exame Microscópico do Conteúdo Vaginal)",
+    "Consulta Ginecológica (Acompanhamento Ginecológico com Avaliação Microscópica do Conteúdo Vaginal)", "Análise Microscópica do Conteúdo Vaginal", "Sinal para Agendamento de Consulta"];
+  const NF_FIXO = { codigo: "04.01.01 / 001", nbs: "1.2301.22.00", local: "Rio de Janeiro / RJ", prestador: "Horovitz Strougo Serviços Médicos Ltda · CNPJ 40.018.416/0001-51" };
+  const fmtCPF = v => { const c = so(v); return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : (v || ""); };
+  const fmtTelNF = v => { let t = so(v); if (t.length >= 12 && t.startsWith("55")) t = t.slice(2); return t.length === 11 ? t.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3") : t.length === 10 ? t.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3") : (v || ""); };
+  const reaisNF = n => n == null || n === "" ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const dataBR = d => d ? new Date(d + (String(d).length === 10 ? "T12:00" : "")).toLocaleDateString("pt-BR") : "";
+  // o que falta para a nota poder ir para o contador
+  const faltaNF = n => [[so(n.cpf).length === 11, "CPF"], [so(n.cep).length === 8, "CEP"], [!!n.rua, "rua"], [!!n.numero, "número"], [!!n.bairro, "bairro"], [!!n.cidade, "cidade"], [!!n.uf, "UF"], [!!n.data_consulta, "data da consulta"], [n.valor != null && n.valor !== "", "valor"],
+    [!n.pagador_nome || so(n.pagador_cpf).length === 11, "CPF de quem pagou"]].filter(x => !x[0]).map(x => x[1]);
+  const nfFaltam = () => S.notas.filter(n => n.status === "pendente" && faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
+  const nfPendentes = () => S.notas.filter(n => n.status === "pendente" && !faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
+  const nfEmitidas = () => S.notas.filter(n => n.status === "emitida").sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || ""));
+  // prazo: 48 horas úteis (2 dias úteis) a partir do pedido
+  const prazoNF = n => { let d = new Date(n.pedida_em || Date.now()), k = 0; while (k < 2) { d = new Date(d.getTime() + D); if (util(d)) k++; } return d; };
+  const tagPrazoNF = n => { const lim = prazoNF(n), r = lim - Date.now();
+    return r < 0 ? `<span class="tag late"><span class="p"></span>atrasada · venceu ${quandoCurto(lim.toISOString())}</span>` : r < D ? `<span class="tag soon">vence ${quandoCurto(lim.toISOString())}</span>` : `<span class="tag">prazo ${dm(lim.toISOString())}</span>`; };
+  function descricaoNF(n) {
+    let t = `Serviços Médicos prestados pela Dra. Livia Bermanzon Horovitz (CRM 52.104301-3) Referente: ${n.procedimento}, realizada na data ${dataBR(n.data_consulta)}. Serviços Médicos prestados pelos próprios sócios no exercício da profissão regulamentada por legislação federal, isento da retenção de INSS.`;
+    if (/kit/i.test(n.procedimento) && n.valor_kit) t += ` Material utilizado: Kit Coleta ${reaisNF(n.valor_kit)}.`;
+    if (n.pagador_nome) t += ` Pagamento feito por ${n.pagador_nome}, inscrito(a) no CPF ${fmtCPF(n.pagador_cpf)}. Informação em conformidade com o art. 73 da IN RFB 1.500/2014.`;
+    return t;
+  }
+  const enderecoNF = n => [n.rua && `${n.rua}${n.numero ? ", " + n.numero : ""}${n.complemento ? ", " + n.complemento : ""}`, n.bairro].filter(Boolean).join(", ");
+  const ultimaNF = pid => S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""))[0];
+
+  function modalPedirNota(pid, id) {
+    const n0 = id ? S.notas.find(x => x.id === id) : null; pid = n0 ? n0.paciente_id : pid;
+    const p = pid ? pac(pid) : null, ult = !n0 && pid ? ultimaNF(pid) : null, base = n0 || ult || {};
+    const val = k => esc(base[k] == null ? "" : base[k]);
+    const v = n0 || {};
+    abrirModal(`<form class="sh-form" data-form="pedirNota">${n0 ? `<input type="hidden" name="id" value="${n0.id}"/>` : ""}<div class="sh-b"><div class="form">
+      ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><div class="ma-pac">${av(n0.nome, "s")}<b>${esc(n0.nome)}</b></div>` : picker(pid)}
+      <div id="nfHist">${pid && !n0 ? histNF(pid) : ""}</div>
+      <div class="campo"><span class="rot">Procedimento (nome oficial da NF)</span><div class="nf-proc">${NF_PROC.map((x, i) => `<label class="ma-ch"><input type="radio" name="procedimento" value="${esc(x)}" ${(v.procedimento || (n0 ? "" : base.procedimento) || NF_PROC[0]) === x ? "checked" : ""}/><span><b>${esc(x)}</b></span></label>`).join("")}</div></div>
+      <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta<input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
+      <label class="nf-kit" ${/kit/i.test(v.procedimento || "") ? "" : "hidden"}>Valor do kit coleta (R$)<input name="valor_kit" inputmode="decimal" value="${v.valor_kit != null ? String(v.valor_kit).replace(".", ",") : ""}" placeholder="250,00"/></label>
+      <div class="nf-sec">Dados para a nota ${ult && !n0 ? `<small>vieram do pedido de ${dm(ult.pedida_em)} · confira</small>` : ""}</div>
+      <label>CPF<input name="cpf" inputmode="numeric" value="${esc(fmtCPF(base.cpf || ""))}" placeholder="000.000.000-00" autocomplete="off"/></label>
+      <div class="two"><label>Telefone<input name="telefone" inputmode="tel" value="${esc(fmtTelNF(base.telefone || (p && p.telefone) || ""))}"/></label><label>E-mail<input name="email" type="email" value="${val("email") || esc((p && p.email) || "")}"/></label></div>
+      <label>CEP<input name="cep" inputmode="numeric" value="${esc(fmtCep(base.cep || ""))}" placeholder="00000-000" maxlength="9" data-cep data-cep-nf/></label><p class="cep-onde" id="cepNF"></p>
+      <label>Rua<input name="rua" value="${val("rua")}"/></label>
+      <div class="two"><label>Número<input name="numero" value="${val("numero")}"/></label><label>Complemento<input name="complemento" value="${val("complemento")}" placeholder="ap, bloco…"/></label></div>
+      <label>Bairro<input name="bairro" value="${val("bairro")}"/></label>
+      <div class="two"><label>Cidade<input name="cidade" value="${val("cidade")}"/></label><label style="max-width:90px">UF<input name="uf" maxlength="2" value="${val("uf")}"/></label></div>
+      <label class="check nf-sw"><input type="checkbox" name="outro" ${v.pagador_nome ? "checked" : ""}/>Outra pessoa pagou</label>
+      <div class="nf-pag" ${v.pagador_nome ? "" : "hidden"}><label>Nome de quem pagou<input name="pagador_nome" value="${esc(v.pagador_nome || "")}"/></label><label>CPF de quem pagou<input name="pagador_cpf" inputmode="numeric" value="${esc(fmtCPF(v.pagador_cpf || ""))}"/></label></div>
+      <label>Observação (opcional)<input name="obs" value="${esc(v.obs || "")}" placeholder="Ex.: nota no nome da mãe"/></label>
+      ${n0 ? `<div style="text-align:center"><button type="button" class="btn sm ghost danger" data-action="excluirNota" data-id="${n0.id}">${ic("trash", "sm")}Excluir pedido</button></div>` : ""}
+    </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}${n0 ? "Salvar" : "Enviar para o contador"}</button></div></form>`, "sheet", n0 ? "Editar pedido de nota" : "Pedir nota fiscal");
+  }
+  // último pedido e aviso de repetição
+  function histNF(pid) {
+    const arr = S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""));
+    if (!arr.length) return "";
+    const u = arr[0], dias = Math.floor((Date.now() - new Date(u.pedida_em)) / D), rec = dias <= 30;
+    return `<div class="${rec ? "warn-nf" : "info"}">${rec ? `<b>⚠️ Pedido de nota há ${dias <= 0 ? "menos de 1 dia" : dias + " " + plural(dias, "dia", "dias")}</b><br>` : "📋 Último pedido: "}${dataBR((u.pedida_em || "").slice(0, 10))} · ${esc(u.procedimento)} · ${reaisNF(u.valor)} · ${u.status === "emitida" ? `<span class="ok-t">NF ${esc(u.numero_nf || "")} emitida</span>` : "pendente"}${rec ? "<br>Confira antes de pedir de novo." : ""}
+      ${arr.length > 1 ? `<div class="small">Anteriores: ${arr.slice(1, 4).map(n => `${dm(n.pedida_em)}${n.numero_nf ? " (NF " + esc(n.numero_nf) + ")" : ""}`).join(" · ")}</div>` : ""}</div>`;
+  }
+  // lista de notas na ficha da paciente
+  function notasDaPaciente(pid) {
+    const arr = S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""));
+    if (!arr.length) return "";
+    return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(n.numero_nf || "") : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(n.valor)}</span></button>`).join("")}</div>`;
+  }
+  function linhaNF(n) {
+    const falta = faltaNF(n);
+    return `<button class="row clk nf-row ${n.status === "emitida" ? "nf-ok" : ""}" data-action="verNota" data-id="${n.id}">${av(n.nome)}<span class="mid"><span class="nm">${esc(n.nome)}</span>
+      <span class="st nf-pr">${esc(n.procedimento)}</span><span class="st">${reaisNF(n.valor)} · ${dataBR(n.data_consulta)}</span>
+      <span class="st">${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} · ${dm(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}${n.pagador_nome ? `<span class="tag">pago por outra pessoa</span>` : ""}</span></span><span class="chev">${ic("seta", "sm")}</span></button>`;
+  }
+  function vNotas() {
+    const cont = ehContador(), F = nfFaltam(), P = nfPendentes(), E = nfEmitidas();
+    const abas = cont ? [["emitir", "Para emitir", P.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "Faltam dados", F.length], ["emitidas", "Emitidas", null]];
+    if (!abas.some(a => a[0] === S.f.nf)) S.f.nf = !cont && F.length && !P.length ? "faltam" : "emitir";
+    const k = S.f.nf, q = norm(S.f.nfBusca || "");
+    let arr = k === "emitir" ? P : k === "faltam" ? F : E;
+    if (q) arr = arr.filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q));
+    const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis).",
+      faltam: "Estes pedidos ainda não foram para o contador: complete os dados que faltam.", emitidas: "Notas já emitidas, com o número." };
+    return `<div class="narrow">${cont ? "" : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
+      ${chips("nf", abas)}
+      <div class="nf-top"><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="Buscar nome ou nº da nota" value="${esc(S.f.nfBusca || "")}" autocomplete="off"/></div>
+      <button class="btn" data-action="baixarNF">${ic("baixar", "sm")}Baixar planilha</button></div>
+      <p class="expl">${TXT[k]}</p>
+      ${arr.length ? `<div class="group">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nenhum pedido com dados faltando" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
+  }
+  const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
+  function modalNota(id) {
+    const n = S.notas.find(x => x.id === id); if (!n) return;
+    const falta = faltaNF(n), desc = descricaoNF(n), cont = ehContador();
+    abrirModal(`<div class="sh-b"><div class="nf-cab"><b>${esc(n.nome)}</b><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
+        ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} emitida ${quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
+      <div class="nf-sec">Tomador</div><div class="nf-box">${campoNF("Nome", n.nome)}${campoNF("CPF", fmtCPF(n.cpf))}${campoNF("Telefone", fmtTelNF(n.telefone))}${campoNF("E-mail", n.email)}${campoNF("CEP", fmtCep(n.cep || ""))}${campoNF("Endereço", enderecoNF(n))}${campoNF("Município / UF", [n.cidade, n.uf].filter(Boolean).join(" / "), false)}</div>
+      <div class="nf-sec">Serviço</div><div class="nf-box">${campoNF("Cód. tributação", NF_FIXO.codigo)}${campoNF("Código NBS", NF_FIXO.nbs)}${campoNF("Local", NF_FIXO.local, false)}${campoNF("Valor", reaisNF(n.valor))}${campoNF("Data consulta", dataBR(n.data_consulta), false)}</div>
+      <div class="nf-sec">Descrição do serviço</div><div class="nf-desc">${esc(desc)}<div><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(desc)}">copiar descrição</button></div></div>
+      ${n.obs ? `<div class="info">${ic("duv", "sm")}<span>${esc(n.obs)}</span></div>` : ""}
+      ${n.status === "pendente" && !falta.length ? `<form class="nf-emit" data-form="emitirNF"><input type="hidden" name="id" value="${n.id}"/><input name="numero_nf" inputmode="numeric" placeholder="Nº da NF" required autocomplete="off"/><button class="btn pri" type="submit">${ic("check", "sm")}Emitida</button></form>` : ""}
+      ${n.status === "emitida" ? `<button class="lnk" data-action="desfazerNF" data-id="${n.id}">${ic("reabrir", "xs")}voltar para "para emitir"</button>` : ""}
+      ${!cont ? `<div style="text-align:center;margin-top:10px"><button class="btn sm" data-action="editarNota" data-id="${n.id}">${ic("edit", "sm")}Editar pedido</button></div>` : ""}
+      <p class="dica-f" style="margin-top:12px">Prestador: ${NF_FIXO.prestador}</p></div>`, "sheet", "Nota fiscal");
+  }
+  async function baixarNF() {
+    try {
+      if (!window.XLSX) await carregarScript("vendor/xlsx-0.18.5.full.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"));
+      const linha = n => ({ "Data da consulta": dataBR(n.data_consulta), Paciente: n.nome, CPF: fmtCPF(n.cpf), Procedimento: n.procedimento, Valor: n.valor != null ? Number(n.valor) : "", Status: n.status === "emitida" ? "Emitida" : faltaNF(n).length ? "Pendente: falta " + faltaNF(n).join(", ") : "Pendente",
+        "Nº NF": n.numero_nf || "", "NF em nome de / Pagador": n.pagador_nome ? `${n.pagador_nome} (CPF ${fmtCPF(n.pagador_cpf)})` : "", Telefone: fmtTelNF(n.telefone), "E-mail": n.email || "", CEP: fmtCep(n.cep || ""), Endereço: enderecoNF(n), Cidade: n.cidade || "", UF: n.uf || "",
+        "Descrição do serviço": descricaoNF(n), Observações: n.obs || "", "Pedida em": n.pedida_em ? new Date(n.pedida_em).toLocaleString("pt-BR") : "", "Lançado por": n.pedida_por || "" });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...nfPendentes(), ...nfFaltam()].map(linha).concat([]).length ? [...nfPendentes(), ...nfFaltam()].map(linha) : [{ Paciente: "Nada pendente" }]), "Para emitir");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(nfEmitidas().map(linha).length ? nfEmitidas().map(linha) : [{ Paciente: "Nenhuma emitida" }]), "Emitidas");
+      XLSX.writeFile(wb, `notas-fiscais-${ymd(new Date())}.xlsx`); toast("Planilha baixada ✓");
+    } catch (e) { toast("⚠️ " + e.message); }
+  }
+  // casca do contador: só Notas fiscais
+  function cascaContador() {
+    S.tab = "notas";
+    $("#sidenav").innerHTML = `<button class="nav-i on" data-action="nav" data-tab="notas">${ic("nf")}Notas fiscais${nfPendentes().length ? `<span class="n">${nfPendentes().length}</span>` : ""}</button>`;
+    $("#sideEu").innerHTML = `<span class="av s" style="background:#1E7F78">CT</span><div style="flex:1;min-width:0"><div>Contador</div><small>Notas fiscais</small></div><button class="btn ghost sm" data-action="sair">Sair</button>`;
+    $("#tabbar").innerHTML = `<button class="on" data-action="nav" data-tab="notas">${ic("nf")}<span>Notas</span>${nfPendentes().length ? `<span class="bdg">${nfPendentes().length}</span>` : ""}</button><button data-action="senha">${ic("lock")}<span>Senha</span></button><button data-action="sair">${ic("x")}<span>Sair</span></button>`;
+    $("#top").innerHTML = `<div class="tt"><div class="sub">Dra. Lívia Horovitz</div><h1>Notas fiscais</h1></div>`;
+    document.body.classList.add("modo-contador");
+  }
+  // aviso na tela Hoje da equipe: pedidos de nota sem dados completos
+  function alertaNF() {
+    const arr = nfFaltam(); if (!arr.length) return "";
+    return `<section class="alerta-nf"><button class="ap-top" data-action="tile" data-tab="notas" data-k="nf" data-v="faltam">${ic("nf", "sm")}<b>${arr.length === 1 ? "1 nota fiscal" : arr.length + " notas fiscais"} sem dados completos</b><span class="ap-seta">${ic("seta", "sm")}</span></button>
+      <p>${arr.slice(0, 3).map(n => `${esc(primeiroNome(n.nome))} (falta ${faltaNF(n).slice(0, 2).join(", ")})`).join(" · ")}${arr.length > 3 ? ` +${arr.length - 3}` : ""}. Complete para seguir para o contador.</p></section>`;
+  }
+
+  document.addEventListener("change", e => {
+    const f = e.target.closest && e.target.closest("form[data-form=pedirNota]"); if (!f) return;
+    if (e.target.name === "procedimento") { const k = f.querySelector(".nf-kit"); if (k) k.hidden = !/kit/i.test(e.target.value); }
+    if (e.target.name === "outro") { const k = f.querySelector(".nf-pag"); if (k) k.hidden = !e.target.checked; }
+  });
+  document.addEventListener("input", async e => {
+    if (e.target.id === "nfBusca") { S.f.nfBusca = e.target.value; const pos = e.target.selectionStart; render(true); const i = $("#nfBusca"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } return; }
+    if (!e.target.matches("[data-cep-nf]")) return;
+    const c = so(e.target.value), f = e.target.closest("form"), onde = $("#cepNF"); if (c.length !== 8 || !f) { if (onde) onde.textContent = ""; return; }
+    if (onde) onde.textContent = "buscando…";
+    try { const r = await (await fetch(`https://viacep.com.br/ws/${c}/json/`)).json(); if (so(e.target.value) !== c) return;
+      if (r.erro) { if (onde) onde.innerHTML = `<span class="sem-tel">CEP não encontrado, confira</span>`; return; }
+      const set = (n, v) => { const i = f.querySelector(`[name=${n}]`); if (i && v && !i.value) i.value = v; };
+      set("rua", r.logradouro); set("bairro", r.bairro); set("cidade", r.localidade); set("uf", r.uf);
+      if (onde) onde.innerHTML = `${ic("check", "xs")}${esc([r.bairro, r.localidade + "/" + r.uf].filter(Boolean).join(", "))}`;
+      const nm = f.querySelector("[name=numero]"); if (nm && !nm.value) nm.focus();
+    } catch (er) { if (onde) onde.textContent = ""; }
+  });
+
   /* ---------- Retornos ---------- */
   function vRetornos() {
     const f = fb(), feitos = S.tarefas.filter(t => t.tipo === "feedback" && t.status === "concluida").sort((a, b) => new Date(b.concluida_em) - new Date(a.concluida_em)).slice(0, 40);
@@ -1371,7 +1524,7 @@
       return abrirModal(`<div class="sh-b"><div class="novo-grid">
         ${op("feedback", "ret", "Pediu retorno", "A Dra. tem 72h", "ret")}${op("duvida", "duv", "Dúvida", "Avisar a Dra.", "duv")}
         ${op("pagou", "pag", "Pagou consulta", "Aguarda a lâmina", "pag")}${souDra() ? op("chegou", "lam", "Lâmina chegou", "Vai para agendar", "lam") : ""}
-        ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`, "pac")}${op("paciente", "user", "Nova paciente", "Cadastro rápido", "con")}</div></div>`, "sheet", "O que aconteceu?");
+        ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`, "pac")}${op("paciente", "user", "Nova paciente", "Cadastro rápido", "con")}<button class="novo-i ty-pag" data-action="pedirNota"><span class="bol">${ic("nf")}</span><b>Pedir nota fiscal</b><span>Vai para o contador</span></button></div></div>`, "sheet", "O que aconteceu?");
     }
     const M = {
       feedback: ["Pediu retorno", () => form("feedback", `${picker(pid)}
@@ -1495,7 +1648,7 @@
       ${(() => { const cs = ts.filter(t => t.tipo === "acompanhamento").sort((a, b) => (a.status === "concluida") - (b.status === "concluida") || new Date(b.data_ref) - new Date(a.data_ref)).slice(0, 2);
         return cs.length ? secT("Jornada da consulta") + cs.map(jornada).join("") : ""; })()}
       ${secT("Agora", agora.length || null)}${agora.length ? `<div class="agora">${agora.map(([ty, icon, t, s]) => `<div class="it ty-${ty}"><span class="bol">${ic(icon, "sm")}</span><div><b>${t}</b><span>${s || ""}</span></div></div>`).join("")}</div>` : `<div class="info ok">${ic("check", "sm")}<span>Nada pendente com esta paciente.</span></div>`}
-      ${secT("Registrar")}<div class="add-grid">${add6("feedback", "ret", "Retorno", "ret")}${add6("duvida", "duv", "Dúvida", "duv")}${add6("pagou", "pag", "Pagou", "pag")}${souDra() ? add6("chegou", "lam", "Lâmina", "lam") : ""}${add6("pacote", "box", "Pacote", "pac")}</div>
+      ${secT("Registrar")}<div class="add-grid">${add6("feedback", "ret", "Retorno", "ret")}${add6("duvida", "duv", "Dúvida", "duv")}${add6("pagou", "pag", "Pagou", "pag")}${souDra() ? add6("chegou", "lam", "Lâmina", "lam") : ""}${add6("pacote", "box", "Pacote", "pac")}<button class="add-i ty-pag" data-action="pedirNota" data-pid="${id}"><span class="bol">${ic("nf", "sm")}</span>Nota fiscal</button></div>${notasDaPaciente(id)}
       ${ks.length ? secT("Lâminas do pacote", `${comp - usadas}/${comp}`) + `<div class="card"><div class="dots" style="margin-bottom:10px">${ks.flatMap(k => Array.from({ length: k.qtd_laminas }, (_, i) => `<i class="${i < enviadas(k.id) ? "" : "livre"}"></i>`)).join("")}</div>
         <table class="tbl"><tr><th>Pacote</th><th>Compra</th><th>Saldo</th></tr>${ks.map(k => `<tr><td>${esc(k.descricao || "Pacote")} ${formaTag(k.forma_pagamento)}</td><td>${fmtData(k.data_compra)}</td><td class="num">${saldoPacote(k)} de ${k.qtd_laminas}</td></tr>`).join("")}</table></div>` : ""}
       ${secT("Histórico", ev.length)}${ev.length ? `<ul class="tl">${ev.map(e => `<li class="${e.q > Date.now() + 60e3 ? "futuro" : ""}"><span class="pt ty-${e.ty}">${ic(e.icone, "sm")}</span><div><div class="t">${e.titulo}</div><div class="m">${e.q > Date.now() + 60e3 ? "marcada para " + diaHora(e.q) : fmtDH(e.q)}</div>${e.extra ? `<div class="ex">${e.extra}</div>` : ""}${e.acts ? `<div class="acts">${e.acts}</div>` : ""}</div></li>`).join("")}</ul>` : `<p class="expl">Nada registrado ainda.</p>`}
@@ -1509,7 +1662,7 @@
     const eDra = ehDraDeVerdade(), fotoMinha = eDra ? (CFG.fotoDra || "icones/logo.png") : (CFG.fotoEquipe || "icones/avatar-equipe.svg"), fotoOutra = eDra ? (CFG.fotoEquipe || "icones/avatar-equipe.svg") : (CFG.fotoDra || "icones/logo.png");
     const nPend = eDra ? acAg().length + acPagar().length : fb().length + dvDra().length;
     abrirModal(`<div class="sh-b">${S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${fotoMinha}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização ${eDra ? "da Equipe" : "da Dra."}</small></span>${ic("seta", "sm")}</button>`
-      : `<button class="espiar-mais" data-action="espiar"><img src="${fotoOutra}" alt=""/><span><b>${eDra ? "Ver o perfil da Equipe" : "Ver o perfil da Dra."}</b><small>${nPend ? `${nPend} ${plural(nPend, "pendência", "pendências")} ${eDra ? "com a equipe" : "com ela"} agora` : `nada pendente ${eDra ? "com a equipe" : "com ela"} agora`} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+      : `<button class="espiar-mais" data-action="espiar"><img src="${fotoOutra}" alt=""/><span><b>${eDra ? "Ver o perfil da Equipe" : "Ver o perfil da Dra."}</b><small>${nPend ? `${nPend} ${plural(nPend, "pendência", "pendências")} ${eDra ? "com a equipe" : "com ela"} agora` : `nada pendente ${eDra ? "com a equipe" : "com ela"} agora`} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("notas", "nf", "Notas fiscais", nfFaltam().length + nfPendentes().length, "pag")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -1868,7 +2021,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "apToggle", "comentar", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "apToggle", "comentar", "verNota", "copiarNF", "baixarNF", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1876,6 +2029,13 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "pedirNota": modalPedirNota(el.dataset.pid || ""); break;
+      case "editarNota": modalPedirNota("", id); break;
+      case "verNota": modalNota(id); break;
+      case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
+      case "baixarNF": baixarNF(); break;
+      case "excluirNota": if (confirm("Excluir este pedido de nota fiscal?")) { fecharModal(); acao(() => DB.excluir("notas", id), "Pedido excluído"); } break;
+      case "desfazerNF": acao(async () => { await DB.alterar("notas", id, { status: "pendente", numero_nf: null, emitida_em: null, emitida_por: null }); fecharModal(); }, "Voltou para emitir"); break;
       case "comentar": modalComentarios(id); break;
       case "notaApagar": { const i = +el.dataset.i, arr = notas(t); if (!arr[i] || !confirm("Apagar este comentário?\n\n" + arr[i].texto)) break;
         try { await DB.alterar("tarefas", id, { comentarios: arr.filter((_, k) => k !== i) }); await carregar(); render(true); modalComentarios(id); toast("Comentário apagado"); } catch (er) { toast("⚠️ " + er.message); } break; }
@@ -1987,6 +2147,10 @@
     pk.outerHTML = picker(id);
     const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(id);
     if (f.dataset.form === "frete" && CFG.freteModo !== "api") mensagemFrete(f);
+    if (f.dataset.form === "pedirNota") { const h = f.querySelector("#nfHist"); if (h) h.innerHTML = histNF(id); const u = ultimaNF(id), p = pac(id);
+      const set = (n, v) => { const i = f.querySelector(`[name=${n}]`); if (i && v && !i.value) i.value = v; };
+      if (u) { set("cpf", fmtCPF(u.cpf || "")); set("email", u.email); set("cep", fmtCep(u.cep || "")); ["rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => set(k, u[k])); }
+      set("telefone", fmtTelNF((u && u.telefone) || p.telefone || "")); set("email", p.email); }
   }
 
   document.addEventListener("input", e => {
@@ -2034,7 +2198,7 @@
     if (e.target.id === "loginForm") {
       const fd = new FormData(e.target); $("#loginErro").textContent = "";
       const b = e.target.querySelector("[type=submit]"); if (b) { b.disabled = true; b.textContent = "Entrando..."; }
-      try { const u = await DB.entrar(fd.get("perfil"), fd.get("senha")); await iniciar(MODO === "demo" ? (fd.get("perfil") === "livia" ? "Dra. Lívia" : "Equipe") : u); }
+      try { const u = await DB.entrar(fd.get("perfil"), fd.get("senha")); await iniciar(MODO === "demo" ? (fd.get("perfil") === "livia" ? "Dra. Lívia" : fd.get("perfil") === "contador" ? "Contador" : "Equipe") : u); }
       catch (err) { $("#loginErro").textContent = err.message; const s = $("#loginSenha"); if (s) { s.select(); } }
       if (b) { b.disabled = false; b.textContent = "Entrar"; }
       return;
@@ -2069,6 +2233,28 @@
       if (a !== b2) { toast("As duas senhas não estão iguais"); return; }
       const bt = f.querySelector("[type=submit]"); bt.disabled = true;
       try { await DB.trocarSenha(a); f.reset(); fecharModal(); toast("Senha trocada ✓ · use a nova no próximo login"); } catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
+      return;
+    }
+    if (f.dataset.form === "pedirNota") {
+      const fd = new FormData(f), g = k => (fd.get(k) || "").toString().trim(), num = v => { const x = parseFloat(String(v).replace(/\./g, "").replace(",", ".")); return isNaN(x) ? null : x; };
+      const id = g("id"), pid = g("paciente_id"); if (!pid) { toast("Escolha a paciente"); return; }
+      const outro = !!fd.get("outro");
+      const row = { paciente_id: pid, nome: (S.pacientes.find(p => p.id === pid) || {}).nome || "", procedimento: g("procedimento") || NF_PROC[0], valor: num(g("valor")), valor_kit: /kit/i.test(g("procedimento")) ? num(g("valor_kit")) : null,
+        data_consulta: g("data_consulta") || null, cpf: so(g("cpf")) || null, telefone: so(g("telefone")) || null, email: g("email") || null, cep: so(g("cep")) || null, rua: g("rua") || null, numero: g("numero") || null, complemento: g("complemento") || null,
+        bairro: g("bairro") || null, cidade: g("cidade") || null, uf: g("uf").toUpperCase() || null, pagador_nome: outro ? g("pagador_nome") || null : null, pagador_cpf: outro ? so(g("pagador_cpf")) || null : null, obs: g("obs") || null };
+      const bt = f.querySelector("[type=submit]"); bt.disabled = true;
+      try {
+        if (id) await DB.alterar("notas", id, row); else await DB.inserir("notas", [{ ...row, status: "pendente", pedida_em: nowISO(), pedida_por: S.eu || null }]);
+        await carregar(); fecharModal(); render(true); const falta = faltaNF(row);
+        toast(falta.length ? `Pedido salvo · falta ${falta.join(", ")} para ir ao contador` : id ? "Pedido atualizado ✓" : "Pedido enviado para o contador ✓");
+      } catch (er) { toast("⚠️ " + er.message); bt.disabled = false; }
+      return;
+    }
+    if (f.dataset.form === "emitirNF") {
+      const fd = new FormData(f), id = fd.get("id"), nnf = (fd.get("numero_nf") || "").toString().trim(); if (!nnf) return;
+      const n = S.notas.find(x => x.id === id);
+      try { await DB.alterar("notas", id, { status: "emitida", numero_nf: nnf, emitida_em: nowISO(), emitida_por: S.eu || null }); await carregar(); fecharModal(); render(true); toast(`NF ${nnf} de ${primeiroNome(n ? n.nome : "")} registrada ✓`); }
+      catch (er) { toast("⚠️ " + er.message); }
       return;
     }
     if (f.dataset.form === "liberar") {
@@ -2265,12 +2451,12 @@
   function prepararLogin() {
     let ult = ""; try { ult = localStorage.getItem("livia_perfil") || ""; } catch (e) { }
     const r = ult && $(`#loginForm [name=perfil][value=${ult}]`); if (r) { r.checked = true; $("#senhaBox").classList.remove("hidden"); }
-    const u = $("#loginUser"); if (u && r) u.value = ult === "livia" ? "Dra. Lívia" : "Equipe";
+    const u = $("#loginUser"); if (u && r) u.value = ult === "livia" ? "Dra. Lívia" : ult === "contador" ? "Contador" : "Equipe";
     if (MODO === "demo") $("#loginSenha").value = "demo";
     const eb = $("#esqueciBt"); if (eb) eb.hidden = MODO !== "supabase";
   }
   document.addEventListener("change", e => {
-    if (e.target.name === "perfil") { const u = $("#loginUser"); if (u) u.value = e.target.value === "livia" ? "Dra. Lívia" : "Equipe"; $("#senhaBox").classList.remove("hidden"); $("#loginErro").textContent = ""; setTimeout(() => $("#loginSenha").focus(), 50); }
+    if (e.target.name === "perfil") { const u = $("#loginUser"); if (u) u.value = e.target.value === "livia" ? "Dra. Lívia" : e.target.value === "contador" ? "Contador" : "Equipe"; $("#senhaBox").classList.remove("hidden"); $("#loginErro").textContent = ""; setTimeout(() => $("#loginSenha").focus(), 50); }
   });
   document.addEventListener("click", e => {
     const v = e.target.closest("[data-ver-senha]"); if (!v) return;
@@ -2280,6 +2466,7 @@
   /* ================= início ================= */
   async function iniciar(user) {
     S.eu = user || "";
+    if (/contador/i.test(S.eu)) { S.tab = "notas"; S.visao = "contador"; }
     try { S.visao = localStorage.getItem("livia_visao") || S.visao; } catch (e) { }
     if (MODO === "supabase") setInterval(async () => { if (!(await DB.sessao())) location.reload(); }, 60 * 60e3); // derruba após 10 dias
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
