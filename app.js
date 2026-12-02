@@ -1338,10 +1338,14 @@
     return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(n.numero_nf || "") : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(n.valor)}</span></button>`).join("")}</div>`;
   }
   function linhaNF(n) {
-    const falta = faltaNF(n);
-    return `<button class="row clk nf-row ${n.status === "emitida" ? "nf-ok" : ""}" data-action="verNota" data-id="${n.id}">${av(n.nome)}<span class="mid"><span class="nm">${esc(n.nome)}</span>
-      <span class="st nf-pr">${esc(n.procedimento)}</span><span class="st">${reaisNF(n.valor)} · ${dataBR(n.data_consulta)}</span>
-      <span class="st">${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} · ${dm(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}${n.pagador_nome ? `<span class="tag">pago por outra pessoa</span>` : ""}</span></span><span class="chev">${ic("seta", "sm")}</span></button>`;
+    const falta = faltaNF(n), emit = n.status === "emitida", tom = emit ? "ok" : falta.length ? "late" : "soon";
+    const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")} · ${dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
+    return `<button class="nf-card t-${tom}" data-action="verNota" data-id="${n.id}">
+      <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? "consulta " + dataBR(n.data_consulta) : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
+      <div class="nf-c-proc">${esc(n.procedimento || "")}</div>
+      ${falta.length ? `<div class="nf-c-falta"><span>Falta</span>${falta.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
+      ${status || n.pagador_nome ? `<div class="nf-c-tags">${status}${n.pagador_nome ? `<span class="tag">pago por ${esc(primeiroNome(n.pagador_nome))}</span>` : ""}</div>` : ""}
+    </button>`;
   }
   function vNotas() {
     const cont = ehContador(), F = nfFaltam(), P = nfPendentes(), E = nfEmitidas();
@@ -1357,7 +1361,7 @@
       <div class="nf-top"><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="Buscar nome ou nº da nota" value="${esc(S.f.nfBusca || "")}" autocomplete="off"/></div>
       <button class="btn" data-action="baixarNF">${ic("baixar", "sm")}Baixar planilha</button></div>
       <p class="expl">${TXT[k]}</p>
-      ${arr.length ? `<div class="group">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nenhum pedido com dados faltando" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
+      ${arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nenhum pedido com dados faltando" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
   function modalNota(id) {

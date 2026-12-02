@@ -1328,3 +1328,24 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .modo-contador .side-new, .modo-contador .searchbar { display: none !important; }
 .nf-row .nf-pr{display:block;text-align:left;white-space:normal}
 .ds-mais{margin-top:8px}.ds-mais summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 2px;font-size:14px}.ds-mais[open] summary{margin-bottom:6px}
+
+/* Notas fiscais em cards */
+.nf-lista { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.nf-card { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-sm); cursor: pointer; position: relative; overflow: hidden; transition: transform .15s, box-shadow .15s; }
+.nf-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--soon); }
+.nf-card.t-late::before { background: var(--late); } .nf-card.t-ok::before { background: var(--ok); }
+.nf-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.nf-card:active { transform: scale(.99); }
+.nf-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.nf-c-top { display: flex; align-items: center; gap: 10px; }
+.nf-c-top .av { width: 38px; height: 38px; font-size: 13px; flex: none; }
+.nf-c-nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nf-c-nm b { font-size: 15px; font-weight: 800; color: var(--ink); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nf-c-nm small { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.nf-c-v { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.nf-c-proc { font-size: 13px; color: var(--ink2); background: var(--surface2); border-radius: 10px; padding: 7px 10px; line-height: 1.35; }
+.nf-c-falta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.nf-c-falta span { font-size: 11.5px; font-weight: 800; color: var(--late); text-transform: uppercase; letter-spacing: .04em; margin-right: 2px; }
+.nf-c-falta i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--late); background: var(--late-bg); border-radius: 7px; padding: 2px 8px; }
+.nf-c-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.nf-card.t-ok { opacity: .92; }
