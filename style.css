@@ -1349,3 +1349,13 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .nf-c-falta i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--late); background: var(--late-bg); border-radius: 7px; padding: 2px 8px; }
 .nf-c-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .nf-card.t-ok { opacity: .92; }
+
+/* quadradinho de notas fiscais no Tudo em aberto */
+.cat.cat-nf { grid-template-columns: auto 1fr; align-items: start; row-gap: 2px; min-width: 230px; }
+.cat.cat-nf .bol { grid-row: span 2; }
+.cat-nf .nf-q { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.cat-nf .nf-q span { font-size: 12.5px; font-weight: 600; color: var(--ink2); display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+.cat-nf .nf-q b { font-size: 13px; font-weight: 800; color: var(--ink); min-width: 18px; text-align: right; }
+.cat-nf .nf-q .late, .cat-nf .nf-q .late b { color: var(--late); }
+.cat-nf .nf-q .ant, .cat-nf .nf-q .ant b { color: var(--muted); }
+.nf-cobrar { align-self: flex-start; }

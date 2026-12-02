@@ -895,7 +895,7 @@
     const cat = ([k, ty, icone, l, arr]) => { const n = arr.filter(atrasada).length;
       return `<button class="cat ty-${ty} ${S.f.inbox === k ? "on" : ""}" data-action="cat" data-v="${k}" aria-pressed="${S.f.inbox === k}"><span class="bol">${ic(icone, "sm")}</span><b>${arr.length}</b><span class="l">${l}</span>${n ? `<i class="pt late" title="${n} atrasado"></i>` : ""}</button>`; };
     const categorias = `<div class="sec-t">Tudo em aberto${S.f.inbox !== "tudo" ? `<span class="sp"></span><button class="lnk" data-action="cat" data-v="tudo">ver tudo</button>` : ""}</div>
-      <div class="cats">${comItens.map(cat).join("")}</div>${semItens.length && comItens.length ? `<p class="cats-ok">${ic("check", "xs")}Em dia: ${semItens.map(c => c[3].toLowerCase()).join(", ")}</p>` : ""}`;
+      <div class="cats">${comItens.map(cat).join("")}${catNF()}</div>${semItens.length && comItens.length ? `<p class="cats-ok">${ic("check", "xs")}Em dia: ${semItens.map(c => c[3].toLowerCase()).join(", ")}</p>` : ""}`;
 
     // 4) A lista
     let lista;
@@ -911,7 +911,7 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : catNF() ? categorias : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Rotina do dia (checklist da secretária) ---------- */
@@ -1284,6 +1284,26 @@
     [!n.pagador_nome || so(n.pagador_cpf).length === 11, "CPF de quem pagou"]].filter(x => !x[0]).map(x => x[1]);
   const nfFaltam = () => S.notas.filter(n => n.status === "pendente" && faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
   const nfPendentes = () => S.notas.filter(n => n.status === "pendente" && !faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
+  // notas a partir de outubro/2026 são o "dia a dia"; as anteriores ficam separadas
+  const NF_CORTE = "2026-10-01";
+  const refNF = n => n.data_consulta || n.competencia || (n.pedida_em || "").slice(0, 10);
+  const antigaNF = n => refNF(n) < NF_CORTE;
+  const atrasadaNF = n => prazoNF(n) < Date.now();
+  // o que a paciente precisa mandar (CPF, endereço, CPF de quem pagou)
+  function pedidoPaciente(n) {
+    const f = faltaNF(n), out = [];
+    if (f.includes("CPF")) out.push("CPF");
+    if (f.some(x => ["CEP", "rua", "número", "bairro", "cidade", "UF"].includes(x))) out.push("Endereço completo com CEP (rua, número, bairro e cidade)");
+    if (f.includes("CPF de quem pagou")) out.push(`CPF de ${n.pagador_nome} (quem fez o pagamento)`);
+    return out;
+  }
+  const telNF = n => n.telefone || ((n.paciente_id && pac(n.paciente_id)) || {}).telefone || "";
+  function msgCobrarNF(n) {
+    const todas = nfFaltam().filter(x => x.id === n.id || (n.paciente_id ? x.paciente_id === n.paciente_id : norm(x.nome) === norm(n.nome)));
+    const itens = [...new Set(todas.flatMap(pedidoPaciente))];
+    const ref = todas.map(x => `${/an[áa]lise/i.test(x.procedimento) ? "Análise da lâmina" : /sinal/i.test(x.procedimento) ? "Sinal da consulta" : "Consulta"}${x.data_consulta ? " de " + dataBR(x.data_consulta) : ""}`);
+    return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nAqui é da equipe da Dra. Lívia. Para emitirmos a sua *nota fiscal*, precisamos de alguns dados:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_Referente: ${ref.join(" e ")}._\n\nPode me enviar por aqui? Obrigada! 💜`;
+  }
   const nfEmitidas = () => S.notas.filter(n => n.status === "emitida").sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || ""));
   // prazo: 48 horas úteis (2 dias úteis) a partir do pedido
   const prazoNF = n => { let d = new Date(n.pedida_em || Date.now()), k = 0; while (k < 2) { d = new Date(d.getTime() + D); if (util(d)) k++; } return d; };
@@ -1341,9 +1361,10 @@
     const falta = faltaNF(n), emit = n.status === "emitida", tom = emit ? "ok" : falta.length ? "late" : "soon";
     const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")} · ${dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
     return `<button class="nf-card t-${tom}" data-action="verNota" data-id="${n.id}">
-      <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? "consulta " + dataBR(n.data_consulta) : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
+      <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
       <div class="nf-c-proc">${esc(n.procedimento || "")}</div>
       ${falta.length ? `<div class="nf-c-falta"><span>Falta</span>${falta.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
+      ${!emit && !ehContador() && !S.espiar && pedidoPaciente(n).length && telNF(n) ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}Cobrar dados no WhatsApp</span>` : ""}
       ${status || n.pagador_nome ? `<div class="nf-c-tags">${status}${n.pagador_nome ? `<span class="tag">pago por ${esc(primeiroNome(n.pagador_nome))}</span>` : ""}</div>` : ""}
     </button>`;
   }
@@ -1361,7 +1382,8 @@
       <div class="nf-top"><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="Buscar nome ou nº da nota" value="${esc(S.f.nfBusca || "")}" autocomplete="off"/></div>
       <button class="btn" data-action="baixarNF">${ic("baixar", "sm")}Baixar planilha</button></div>
       <p class="expl">${TXT[k]}</p>
-      ${arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nenhum pedido com dados faltando" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
+      ${arr.length && k === "faltam" ? [["De outubro em diante", arr.filter(n => !antigaNF(n))], ["Anteriores a outubro", arr.filter(antigaNF)]].filter(g => g[1].length).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
+        : arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nenhum pedido com dados faltando" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
   function modalNota(id) {
@@ -1398,6 +1420,15 @@
     $("#tabbar").innerHTML = `<button class="on" data-action="nav" data-tab="notas">${ic("nf")}<span>Notas</span>${nfPendentes().length ? `<span class="bdg">${nfPendentes().length}</span>` : ""}</button><button data-action="senha">${ic("lock")}<span>Senha</span></button><button data-action="recuperacao">${ic("check")}<span>Autenticador</span></button><button data-action="sair">${ic("x")}<span>Sair</span></button>`;
     $("#top").innerHTML = `<div class="tt"><div class="sub">Dra. Lívia Horovitz</div><h1>Notas fiscais</h1></div>`;
     document.body.classList.add("modo-contador");
+  }
+  // quadradinho no "Tudo em aberto": resumo das notas fiscais
+  function catNF() {
+    if (!S.notas) return "";
+    const P = nfPendentes(), F = nfFaltam(), tot = P.length + F.length; if (!tot) return "";
+    const Pn = P.filter(n => !antigaNF(n)), atr = Pn.filter(atrasadaNF).length, Fn = F.filter(n => !antigaNF(n)).length, ant = [...P, ...F].filter(antigaNF).length;
+    const l = (n, t, c = "") => n ? `<span class="${c}"><b>${n}</b>${t}</span>` : "";
+    return `<button class="cat cat-nf ty-pag" data-action="tile" data-tab="notas" data-k="nf" data-v="${F.length ? "faltam" : "emitir"}"><span class="bol">${ic("nf", "sm")}</span><b>${tot}</b><span class="l">Notas fiscais pendentes</span>
+      <span class="nf-q">${l(Pn.length - atr, "com o contador, em dia")}${l(atr, "com o contador, atrasadas", "late")}${l(Fn, "equipe informar dados")}${l(ant, "anteriores a outubro", "ant")}</span></button>`;
   }
   // aviso na tela Hoje da equipe: pedidos de nota sem dados completos
   function alertaNF() {
@@ -2114,6 +2145,8 @@
       case "pedirNota": modalPedirNota(el.dataset.pid || ""); break;
       case "editarNota": modalPedirNota("", id); break;
       case "verNota": modalNota(id); break;
+      case "cobrarNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const h = waTexto(telNF(n), msgCobrarNF(n)); if (!h) { toast("Sem WhatsApp cadastrado"); break; }
+        if (h.startsWith("whatsapp://")) location.href = h; else window.open(h, "_blank", "noopener"); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "baixarNF": baixarNF(); break;
       case "excluirNota": if (confirm("Excluir este pedido de nota fiscal?")) { fecharModal(); acao(() => DB.excluir("notas", id), "Pedido excluído"); } break;
