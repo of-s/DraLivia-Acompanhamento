@@ -1327,3 +1327,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .modo-contador .tabbar { grid-template-columns: repeat(3, 1fr); }
 .modo-contador .side-new, .modo-contador .searchbar { display: none !important; }
 .nf-row .nf-pr{display:block;text-align:left;white-space:normal}
+.ds-mais{margin-top:8px}.ds-mais summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 2px;font-size:14px}.ds-mais[open] summary{margin-bottom:6px}

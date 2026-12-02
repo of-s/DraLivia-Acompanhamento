@@ -256,3 +256,6 @@ alter table public.tarefas add column if not exists comentarios jsonb not null d
 alter table public.tarefas add column if not exists analise_pendente boolean not null default false;
 alter table public.tarefas add column if not exists liberada_em timestamptz;
 -- notas fiscais: ver migração notas_fiscais_e_contador (tabela notas + conta contador@consultorio-livia.app)
+
+-- Dados completos do DS na ficha da paciente (pedido da equipe em 02/12/2026)
+alter table public.pacientes add column if not exists cpf text, add column if not exists cep text, add column if not exists rua text, add column if not exists numero text, add column if not exists complemento text, add column if not exists bairro text, add column if not exists cidade text, add column if not exists uf text, add column if not exists ds jsonb;
