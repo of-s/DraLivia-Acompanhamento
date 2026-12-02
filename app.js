@@ -1336,9 +1336,9 @@
   // casca do contador: só Notas fiscais
   function cascaContador() {
     S.tab = "notas";
-    $("#sidenav").innerHTML = `<button class="nav-i on" data-action="nav" data-tab="notas">${ic("nf")}Notas fiscais${nfPendentes().length ? `<span class="n">${nfPendentes().length}</span>` : ""}</button>`;
+    $("#sidenav").innerHTML = `<button class="nav-i on" data-action="nav" data-tab="notas">${ic("nf")}Notas fiscais${nfPendentes().length ? `<span class="n">${nfPendentes().length}</span>` : ""}</button><button class="nav-i" data-action="senha">${ic("lock")}Trocar senha</button><button class="nav-i" data-action="recuperacao">${ic("check")}Autenticador</button>`;
     $("#sideEu").innerHTML = `<span class="av s" style="background:#1E7F78">CT</span><div style="flex:1;min-width:0"><div>Contador</div><small>Notas fiscais</small></div><button class="btn ghost sm" data-action="sair">Sair</button>`;
-    $("#tabbar").innerHTML = `<button class="on" data-action="nav" data-tab="notas">${ic("nf")}<span>Notas</span>${nfPendentes().length ? `<span class="bdg">${nfPendentes().length}</span>` : ""}</button><button data-action="senha">${ic("lock")}<span>Senha</span></button><button data-action="sair">${ic("x")}<span>Sair</span></button>`;
+    $("#tabbar").innerHTML = `<button class="on" data-action="nav" data-tab="notas">${ic("nf")}<span>Notas</span>${nfPendentes().length ? `<span class="bdg">${nfPendentes().length}</span>` : ""}</button><button data-action="senha">${ic("lock")}<span>Senha</span></button><button data-action="recuperacao">${ic("check")}<span>Autenticador</span></button><button data-action="sair">${ic("x")}<span>Sair</span></button>`;
     $("#top").innerHTML = `<div class="tt"><div class="sub">Dra. Lívia Horovitz</div><h1>Notas fiscais</h1></div>`;
     document.body.classList.add("modo-contador");
   }
@@ -1828,6 +1828,15 @@
   }
 
   /* ---------- "Esqueci a senha" com o app autenticador ---------- */
+  // primeiro acesso: se o autenticador ainda não foi cadastrado, o app pede (dá para deixar para depois; pede de novo no próximo login)
+  async function pedirAutenticador() {
+    if (MODO !== "supabase" || !DB.senhaFn || S.espiar) return;
+    let ativo = true; try { ativo = (await DB.senhaFn({ acao: "status" })).ativo; } catch (e) { return; }
+    if (ativo || $("#modalCard")) return;
+    abrirModal(`<div class="sh-b"><div class="info">${ic("lock", "sm")}<span><b>Falta só um passo de segurança.</b> Cadastre o app no <b>autenticador do celular</b> (Google ou Microsoft Authenticator). Leva 1 minuto e serve para você trocar a senha sozinha se um dia esquecer, sem depender de ninguém.</span></div>
+      <button class="btn pri big" data-action="recConfigurar" style="width:100%;margin-top:12px">${ic("lock", "sm")}Cadastrar agora</button>
+      <button class="btn" data-action="fechar" style="width:100%;margin-top:8px">Agora não · lembrar no próximo acesso</button></div>`, "sheet", "Proteja seu acesso");
+  }
   async function modalRecuperacao() {
     abrirModal(`<div class="sh-b"><div class="frete-load"><i></i><i></i><i></i></div></div>`, "sheet", "Esqueci a senha");
     let ativo = false; try { ativo = (await DB.senhaFn({ acao: "status" })).ativo; } catch (e) { $("#modalCard .sh-b").innerHTML = `<div class="info erro-f">${ic("x", "sm")}<span>${esc(e.message)}</span></div>`; return; }
@@ -1860,7 +1869,7 @@
     if (!DB.senhaFn) return;
     const sel = ($("#loginForm [name=perfil]:checked") || {}).value || "";
     abrirModal(form("esqueci", `<div class="info">${ic("lock", "sm")}<span>Use o código de 6 números do <b>app autenticador</b> (Consultório Dra. Lívia) para criar uma senha nova.</span></div>
-      <div class="campo"><span class="rot">Perfil</span><div class="pills">${[["livia", "Dra. Lívia"], ["equipe", "Equipe"]].map(([v, l]) => `<label class="pill"><input type="radio" name="perfil" value="${v}" ${sel === v ? "checked" : ""}/><span>${l}</span></label>`).join("")}</div></div>
+      <div class="campo"><span class="rot">Perfil</span><div class="pills">${[["livia", "Dra. Lívia"], ["equipe", "Equipe"], ["contador", "Contador"]].map(([v, l]) => `<label class="pill"><input type="radio" name="perfil" value="${v}" ${sel === v ? "checked" : ""}/><span>${l}</span></label>`).join("")}</div></div>
       <label>Código do autenticador<input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required class="rec-cod"/></label>
       <label>Senha nova<input type="password" name="nova" autocomplete="new-password" minlength="10" required/></label>
       <label>Repita a senha nova<input type="password" name="nova2" autocomplete="new-password" minlength="10" required/></label>
@@ -2232,7 +2241,7 @@
       if (!/[a-zA-Z]/.test(a) || !/\d/.test(a)) { toast("Misture letras e números"); return; }
       if (a !== b2) { toast("As duas senhas não estão iguais"); return; }
       const bt = f.querySelector("[type=submit]"); bt.disabled = true;
-      try { await DB.trocarSenha(a); f.reset(); fecharModal(); toast("Senha trocada ✓ · use a nova no próximo login"); } catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
+      try { await DB.trocarSenha(a); f.reset(); fecharModal(); toast("Senha trocada ✓ · use a nova no próximo login"); if (S.pedirAut) { S.pedirAut = false; setTimeout(pedirAutenticador, 1200); } } catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
       return;
     }
     if (f.dataset.form === "pedirNota") {
@@ -2472,7 +2481,7 @@
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
     renderCasca();
     // pedido de segurança: troca de senha obrigatória no próximo acesso
-    if (DB.precisaTrocar) DB.precisaTrocar().then(sim => { if (sim) setTimeout(() => modalTrocaObrigatoria(), 900); }).catch(() => { });
+    if (DB.precisaTrocar) DB.precisaTrocar().then(sim => { if (sim) { S.pedirAut = true; setTimeout(() => modalTrocaObrigatoria(), 900); } else setTimeout(pedirAutenticador, 1500); }).catch(() => { });
     $("#view").innerHTML = `<div class="sk"><div class="sk-hero"></div><div class="sqs">${'<div class="sk-sq"></div>'.repeat(4)}</div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div>`;
     if (MODO === "artefato") {
       // os dados chegam ao vivo: quando alguém da equipe lança algo, a tela atualiza sozinha

@@ -204,7 +204,7 @@ alter table public.pacientes drop column if exists cpf;
 
 -- "ESQUECI A SENHA" COM AUTENTICADOR: o segredo de cada perfil fica aqui e só a função "senha" lê
 create table if not exists public.recuperacao (
-  perfil        text primary key check (perfil in ('livia','equipe')),
+  perfil        text primary key check (perfil in ('livia','equipe','contador')),
   user_id       uuid not null,
   segredo       text not null,
   ativo         boolean not null default false,

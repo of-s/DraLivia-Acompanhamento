@@ -7,8 +7,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const URL_SB = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const PERFIL_DE: Record<string, string> = { "livia@consultorio-livia.app": "livia", "equipe@consultorio-livia.app": "equipe" };
-const NOME: Record<string, string> = { livia: "Dra. Lívia", equipe: "Equipe" };
+const PERFIL_DE: Record<string, string> = { "livia@consultorio-livia.app": "livia", "equipe@consultorio-livia.app": "equipe", "contador@consultorio-livia.app": "contador" };
+const NOME: Record<string, string> = { livia: "Dra. Lívia", equipe: "Equipe", contador: "Contador" };
 const MAX_TENTATIVAS = 5, BLOQUEIO_MIN = 15;
 
 const cors = {
@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
 
     if (acao === "redefinir") {
       const perfil = String(b.perfil || ""), codigo = String(b.codigo || "").replace(/\D/g, ""), nova = String(b.nova || "");
-      if (!NOME[perfil]) return json({ erro: "Escolha Dra. Lívia ou Equipe." }, 400);
+      if (!NOME[perfil]) return json({ erro: "Escolha o perfil." }, 400);
       if (!senhaBoa(nova)) return json({ erro: "A senha nova precisa de 10 caracteres ou mais, com letras e números." }, 400);
       const l = await linha(perfil);
       if (!l || !l.ativo) return json({ erro: `O "Esqueci a senha" ainda não foi ativado para ${NOME[perfil]}. Peça para quem está logada ativar em Mais.` }, 400);
