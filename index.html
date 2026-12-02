@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"/>
-<link rel="stylesheet" href="style.css?v=20261202r"/>
+<link rel="stylesheet" href="style.css?v=20261202s"/>
 </head>
 <body>
 <section id="login" class="login hidden">
@@ -27,9 +27,10 @@
     <p class="login-sub">Quem está entrando?</p>
     <form id="loginForm">
       <div class="quem">
-        <label class="quem-i"><input type="radio" name="perfil" value="livia"/><span><img class="av av-logo" src="icones/foto-dra.jpg" alt=""/><b>Dra. Lívia</b></span></label>
-        <label class="quem-i"><input type="radio" name="perfil" value="equipe"/><span><img class="av av-logo" src="icones/foto-equipe.jpg" alt=""/><b>Equipe</b></span></label>
+        <label class="quem-i"><input type="radio" name="perfil" value="livia"/><span><img class="av av-logo" src="icones/logo.png" alt=""/><b>Dra. Lívia</b></span></label>
+        <label class="quem-i"><input type="radio" name="perfil" value="equipe"/><span><img class="av av-logo" src="icones/avatar-equipe.svg" alt=""/><b>Equipe</b></span></label>
       </div>
+      <input type="text" name="username" id="loginUser" autocomplete="username" value="" tabindex="-1" aria-hidden="true" class="so-leitor"/>
       <div id="senhaBox" class="senha-box">
         <label for="loginSenha">Senha</label>
         <div class="senha"><input type="password" name="senha" id="loginSenha" autocomplete="current-password" required/><button type="button" class="btn ghost ic-only" data-ver-senha aria-label="Mostrar senha" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
@@ -60,7 +61,7 @@
 <div id="camada"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.45.4.min.js"></script>
-<script src="config.js?v=20261202r"></script>
-<script src="app.js?v=20261202r"></script>
+<script src="config.js?v=20261202s"></script>
+<script src="app.js?v=20261202s"></script>
 </body>
 </html>

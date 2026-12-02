@@ -77,7 +77,8 @@
         if (data && data.erro) throw new Error(data.erro);
         return data;
       },
-      async trocarSenha(nova) { const { error } = await sb.auth.updateUser({ password: nova }); if (error) throw new Error(/weak|short|length|least/i.test(error.message) ? "Senha fraca: use pelo menos 10 caracteres, com letras e números." : /same/i.test(error.message) ? "A senha nova precisa ser diferente da atual." : error.message); },
+      async precisaTrocar() { const { data } = await sb.auth.getUser(); return !!(data && data.user && data.user.user_metadata && data.user.user_metadata.trocar_senha); },
+      async trocarSenha(nova) { const { error } = await sb.auth.updateUser({ password: nova, data: { trocar_senha: false } }); if (error) throw new Error(/weak|short|length|least/i.test(error.message) ? "Senha fraca: use pelo menos 10 caracteres, com letras e números." : /same/i.test(error.message) ? "A senha nova precisa ser diferente da atual." : error.message); },
       async todos(tab) {
         const out = []; const step = 1000;
         for (let i = 0; ; i += step) {
@@ -493,7 +494,7 @@
   const iniciais = n => { const p = String(n || "?").trim().split(/\s+/).filter(w => /^\p{L}/u.test(w)); if (!p.length) return "?"; return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase(); };
   const corDe = n => { let h = 0; for (const c of String(n)) h = (h * 33 + c.charCodeAt(0)) | 0; return CORES[Math.abs(h) % CORES.length]; };
   // Fotos de perfil (a da Dra. entra quando chegar; até lá, o logo)
-  const fotoEu = () => ehDra() ? (CFG.fotoDra || "icones/foto-dra.jpg") : (CFG.fotoEquipe || "icones/foto-equipe.jpg");
+  const fotoEu = () => ehDra() ? (CFG.fotoDra || "icones/logo.png") : (CFG.fotoEquipe || "icones/avatar-equipe.svg");
   const av = (nome, cls = "") => `<span class="av ${cls}" style="background:${corDe(nome)}">${esc(iniciais(nome))}</span>`;
   const relTempo = ms => { const a = Math.abs(ms); return a < H ? Math.max(1, Math.round(a / 60e3)) + " min" : a < D ? Math.round(a / H) + "h" : Math.round(a / D) + (Math.round(a / D) === 1 ? " dia" : " dias"); };
   const estado = t => { if (!t.prazo) return "ok"; const d = new Date(t.prazo) - Date.now(); return d < 0 ? "late" : d < D ? "soon" : "ok"; };
@@ -1505,7 +1506,7 @@
   /* ---------- Mais, Avisos e Busca ---------- */
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
-    const eDra = ehDraDeVerdade(), fotoMinha = eDra ? (CFG.fotoDra || "icones/foto-dra.jpg") : (CFG.fotoEquipe || "icones/foto-equipe.jpg"), fotoOutra = eDra ? (CFG.fotoEquipe || "icones/foto-equipe.jpg") : (CFG.fotoDra || "icones/foto-dra.jpg");
+    const eDra = ehDraDeVerdade(), fotoMinha = eDra ? (CFG.fotoDra || "icones/logo.png") : (CFG.fotoEquipe || "icones/avatar-equipe.svg"), fotoOutra = eDra ? (CFG.fotoEquipe || "icones/avatar-equipe.svg") : (CFG.fotoDra || "icones/logo.png");
     const nPend = eDra ? acAg().length + acPagar().length : fb().length + dvDra().length;
     abrirModal(`<div class="sh-b">${S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${fotoMinha}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização ${eDra ? "da Equipe" : "da Dra."}</small></span>${ic("seta", "sm")}</button>`
       : `<button class="espiar-mais" data-action="espiar"><img src="${fotoOutra}" alt=""/><span><b>${eDra ? "Ver o perfil da Equipe" : "Ver o perfil da Dra."}</b><small>${nPend ? `${nPend} ${plural(nPend, "pendência", "pendências")} ${eDra ? "com a equipe" : "com ela"} agora` : `nada pendente ${eDra ? "com a equipe" : "com ela"} agora`} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
@@ -1796,6 +1797,15 @@
         <div class="nota-bts"><button type="button" class="lnk" data-action="notaEditar" data-id="${t.id}" data-i="${i}">${ic("edit", "xs")}editar</button><button type="button" class="lnk perigo" data-action="notaApagar" data-id="${t.id}" data-i="${i}">${ic("trash", "xs")}apagar</button></div></div>`).join("")}</div>` : `<p class="dica-f">Nenhum comentário ainda.</p>`}
       <label>Novo comentário<textarea name="texto" rows="3" maxlength="500" required placeholder="Ex.: disse que paga sexta · pediu para chamar à tarde"></textarea></label>
     </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Salvar comentário</button></div></form>`, "sheet", "Comentários");
+  }
+
+  function modalTrocaObrigatoria() {
+    abrirModal(form("senha", `<div class="info">${ic("lock", "sm")}<span><b>Por segurança, crie uma senha nova.</b> Use 10 caracteres ou mais, com letras e números. Ex.: uma frase como <i>Lamina-Botafogo-2026!</i></span></div>
+      <input type="text" name="username" autocomplete="username" value="${esc(S.eu || "")}" hidden/>
+      <label>Senha nova<input type="password" name="nova" autocomplete="new-password" minlength="10" required/></label>
+      <label>Repita a senha nova<input type="password" name="nova2" autocomplete="new-password" minlength="10" required/></label>
+      <p class="dica-f">No iPhone, aceite "Salvar senha" quando aparecer: da próxima vez você entra com o Face ID.</p>`, "Salvar senha nova"), "sheet", "Trocar a senha");
+    const x = $("#modalCard .sh-h [data-action=fechar]"); if (x) x.remove(); const ov = $("#camada .overlay"); if (ov) ov.removeAttribute("data-action");
   }
 
   /* ---------- Toast com desfazer ---------- */
@@ -2255,11 +2265,12 @@
   function prepararLogin() {
     let ult = ""; try { ult = localStorage.getItem("livia_perfil") || ""; } catch (e) { }
     const r = ult && $(`#loginForm [name=perfil][value=${ult}]`); if (r) { r.checked = true; $("#senhaBox").classList.remove("hidden"); }
+    const u = $("#loginUser"); if (u && r) u.value = ult === "livia" ? "Dra. Lívia" : "Equipe";
     if (MODO === "demo") $("#loginSenha").value = "demo";
     const eb = $("#esqueciBt"); if (eb) eb.hidden = MODO !== "supabase";
   }
   document.addEventListener("change", e => {
-    if (e.target.name === "perfil") { $("#senhaBox").classList.remove("hidden"); $("#loginErro").textContent = ""; setTimeout(() => $("#loginSenha").focus(), 50); }
+    if (e.target.name === "perfil") { const u = $("#loginUser"); if (u) u.value = e.target.value === "livia" ? "Dra. Lívia" : "Equipe"; $("#senhaBox").classList.remove("hidden"); $("#loginErro").textContent = ""; setTimeout(() => $("#loginSenha").focus(), 50); }
   });
   document.addEventListener("click", e => {
     const v = e.target.closest("[data-ver-senha]"); if (!v) return;
@@ -2273,6 +2284,8 @@
     if (MODO === "supabase") setInterval(async () => { if (!(await DB.sessao())) location.reload(); }, 60 * 60e3); // derruba após 10 dias
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
     renderCasca();
+    // pedido de segurança: troca de senha obrigatória no próximo acesso
+    if (DB.precisaTrocar) DB.precisaTrocar().then(sim => { if (sim) setTimeout(() => modalTrocaObrigatoria(), 900); }).catch(() => { });
     $("#view").innerHTML = `<div class="sk"><div class="sk-hero"></div><div class="sqs">${'<div class="sk-sq"></div>'.repeat(4)}</div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div>`;
     if (MODO === "artefato") {
       // os dados chegam ao vivo: quando alguém da equipe lança algo, a tela atualiza sozinha
