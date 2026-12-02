@@ -1302,16 +1302,16 @@
   function pedidoPaciente(n) {
     const f = faltaNF(n), out = [];
     if (f.includes("CPF")) out.push("CPF");
-    if (f.some(x => ["CEP", "rua", "número", "bairro", "cidade", "UF"].includes(x))) out.push("Endereço completo com CEP (rua, número, bairro e cidade)");
+    [["CEP", "CEP"], ["rua", "Rua"], ["número", "Número"], ["bairro", "Bairro"], ["cidade", "Cidade"], ["UF", "Estado"]].forEach(([k, t]) => { if (f.includes(k)) out.push(t); });
     if (f.includes("CPF de quem pagou")) out.push(`CPF de ${n.pagador_nome} (quem fez o pagamento)`);
     return out;
   }
   const telNF = n => n.telefone || ((n.paciente_id && pac(n.paciente_id)) || {}).telefone || "";
   function msgCobrarNF(n) {
     const todas = nfFaltam().filter(x => x.id === n.id || (n.paciente_id ? x.paciente_id === n.paciente_id : norm(x.nome) === norm(n.nome)));
-    const itens = [...new Set(todas.flatMap(pedidoPaciente))];
+    const ORD = ["CPF", "CEP", "Rua", "Número", "Bairro", "Cidade", "Estado"], itens = [...new Set(todas.flatMap(pedidoPaciente))].sort((a, b) => (ORD.indexOf(a) + 1 || 99) - (ORD.indexOf(b) + 1 || 99));
     const ref = todas.map(x => `${/an[áa]lise/i.test(x.procedimento) ? "Análise da lâmina" : /sinal/i.test(x.procedimento) ? "Sinal da consulta" : "Consulta"}${x.data_consulta ? " de " + dataBR(x.data_consulta) : ""}`);
-    return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nAqui é da equipe da Dra. Lívia. Para emitirmos a sua *nota fiscal*, precisamos de alguns dados:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_Referente: ${ref.join(" e ")}._\n\nPode me enviar por aqui? Obrigada! 💜`;
+    return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nPrecisamos atualizar alguns dados para a emissão da sua *nota fiscal*:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_Referente: ${ref.join(" e ")}._\n\nPode me enviar por aqui? Obrigada! 💜`;
   }
   const nfEmitidas = () => S.notas.filter(n => n.status === "emitida").sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || ""));
   // prazo: 48 horas úteis (2 dias úteis) a partir do pedido
