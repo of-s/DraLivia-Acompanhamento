@@ -706,8 +706,9 @@
             <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${cancelar}
             ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(t.paciente_id)})</label>` : ""}</form></div>`; }
       } else if (et === "pagar") {
-        st = `<span>${txtLamina(t)}</span>`;
-        acts = wa(msg(t.pagamento, p)) + acao("Pagou", "pago", "check", true);
+        st = `<span>${txtLamina(t)}</span>${t.cobrado_em ? `<span>· cobrança enviada ${quandoCurto(t.cobrado_em)}</span>` : ""}`;
+        acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` +
+          `<a class="btn wa-ag ic-only" href="${waTexto(p.telefone, msg(t.pagamento, p))}" target="_blank" rel="noopener" data-marca-cobranca="${t.id}" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "agendar") {
         st = t.msg_enviada_em
@@ -727,7 +728,7 @@
     if (!aberto) st += `<button class="lnk" data-action="editarTarefa" data-id="${t.id}" aria-label="Editar">${ic("edit", "xs")}editar</button>`;
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
     return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
-      <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}${t.tipo === "acompanhamento" && t.msg_enviada_em && etapa(t) === "agendar" ? `<span class="msg-badge">${ic("wa", "xs")}Mensagem enviada</span>` : ""}</div><div class="st">${st}</div></div>
+      <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}${t.tipo === "acompanhamento" && t.cobrado_em && etapa(t) === "pagar" ? `<span class="msg-badge">${ic("wa", "xs")}Cobrança enviada</span>` : ""}${t.tipo === "acompanhamento" && t.msg_enviada_em && etapa(t) === "agendar" ? `<span class="msg-badge">${ic("wa", "xs")}Mensagem enviada</span>` : ""}</div><div class="st">${st}</div></div>
       <div class="acts">${acts}</div>${extra}</div>`;
   }
 
@@ -757,7 +758,7 @@
     const p = pac(t.paciente_id), et = t.tipo === "acompanhamento" ? etapa(t) : null;
     if (t.tipo === "feedback") return { ty: "ret", k: "Dar retorno", sub: `pediu ${quandoCurto(t.data_ref)}`, rot: "Retorno feito", act: "concluir", wa: "" };
     if (t.tipo === "duvida") return { ty: "duv", k: "Responder dúvida", sub: `avisada ${quandoCurto(t.data_ref)}`, rot: "Respondida", act: "concluir", wa: "" };
-    if (et === "pagar") return { ty: "pag", k: PAG[t.pagamento] || "Pagamento pendente", sub: txtLamina(t), rot: "Pagou", act: "pago", wa: msg(t.pagamento, p) };
+    if (et === "pagar") return { ty: "pag", k: t.cobrado_em ? "Aguardando pagamento" : PAG[t.pagamento] || "Pagamento pendente", sub: t.cobrado_em ? `${(PAG[t.pagamento] || "").toLowerCase()} · cobrança enviada ${quandoCurto(t.cobrado_em)}` : txtLamina(t), rot: "Pagou", act: "pago", wa: msg(t.pagamento, p), waCobrar: true };
     if (t.msg_enviada_em) return { ty: "con", k: "Aguardando confirmação", sub: `mensagem enviada ${quandoCurto(t.msg_enviada_em)} · ${propostaTxt(t)}`, rot: "Agendada", act: "agendada", waAcao: true };
     return { ty: "con", k: "Marcar consulta", sub: `${txtLamina(t)}${t.pago_em ? " · paga " + dm(t.pago_em) : ""}`, rot: "Agendada", act: "agendada", waAcao: true };
   }
@@ -782,14 +783,15 @@
     let foco = "";
     if (atual) {
       const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
-      const wa = S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? (p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a>` : "") + `<button class="btn wa-ag foco-wa2" data-action="msgAgendar" data-id="${atual.id}">${ic("cal", "sm")}Agendar</button>`
+      const wa = !S.espiar && ps.waCobrar && p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a><a class="btn wa-ag foco-wa2" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" data-marca-cobranca="${atual.id}">${ic("pag", "sm")}${atual.cobrado_em ? "Cobrar de novo" : "Cobrar"}</a>`
+        : S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? (p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a>` : "") + `<button class="btn wa-ag foco-wa2" data-action="msgAgendar" data-id="${atual.id}">${ic("cal", "sm")}Agendar</button>`
         : p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
       const novoFoco = S.focoAnt !== atual.id; S.focoAnt = atual.id;
       foco = `<section class="foco ty-${ps.ty} ${atrasada(atual) ? "late" : ""} ${novoFoco ? "chega" : ""} ${fila.length > 1 ? "pilha" : ""}" data-foco="${atual.id}">
         <div class="foco-top"><span class="foco-k">${ic(ICO_TY[ps.ty], "sm")}${ps.k}</span><span class="foco-n">${i + 1} de ${fila.length}</span></div>
         <button class="foco-pac" data-action="ficha" data-id="${atual.paciente_id}">${avaDe(atual, p)}<span><b>${esc(p.nome)}</b><small>${ps.sub}</small></span>${ic("seta", "sm")}</button>
         ${tagPrazo(atual) ? `<div class="foco-tag">${tagPrazo(atual)}</div>` : ""}${atual.descricao ? `<p class="foco-txt">${esc(atual.descricao)}</p>` : ""}
-        <div class="foco-acts ${ps.waAcao && !S.espiar ? "dois-wa" : ""}"><button class="acao cheia foco-ok" data-action="${ps.act}" data-id="${atual.id}">${ic("check", "sm")}${ps.rot}</button>${wa}${fila.length > 1 ? `<button class="btn ghost foco-pula" data-action="pular" data-id="${atual.id}">Depois${ic("seta", "sm")}</button>` : ""}</div>
+        <div class="foco-acts ${(ps.waAcao || (ps.waCobrar && p.telefone)) && !S.espiar ? "dois-wa" : ""}"><button class="acao cheia foco-ok" data-action="${ps.act}" data-id="${atual.id}">${ic("check", "sm")}${ps.rot}</button>${wa}${fila.length > 1 ? `<button class="btn ghost foco-pula" data-action="pular" data-id="${atual.id}">Depois${ic("seta", "sm")}</button>` : ""}</div>
         ${fila.length > 1 ? `<div class="foco-dica">deslize → resolver · ← deixar para depois</div>` : ""}</section>`;
     } else {
       foco = `<section class="foco vazio-f"><div class="ilu">${ic("check", "lg")}</div><b>Nada esperando você</b><span>Quando algo chegar, aparece aqui.</span></section>`;
@@ -887,7 +889,7 @@
         return `<div class="ap-it"><button class="ap-nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
           <div class="ap-falta">${esc(PAG[t.pagamento] || "Pagamento pendente")}</div>
           <small>${laminaEm(t) ? "lâmina chegou " + dm(laminaEm(t)) : ""}${t.lamina_info_em ? ` · registrado ${quem ? quem + " " : ""}${quandoCurto(t.lamina_info_em)}` : ""}</small>
-          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" href="${waTexto(p.telefone, msg(t.pagamento, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
+          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" href="${waTexto(p.telefone, msg(t.pagamento, p))}" target="_blank" rel="noopener" data-marca-cobranca="${t.id}">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
       ${pedirAviso ? `<button class="lnk ap-notif" data-action="ativarAvisos">${ic("sino", "xs")}Avisar também com notificação neste aparelho</button>` : ""}</section>`;
   }
   // quando chega uma pendência nova ao vivo (a Dra. registrou agora), avisa na hora
@@ -1736,6 +1738,13 @@
       <button type="button" class="btn ghost" data-action="fechar">Agora não</button></div>`, "sheet", "Dúvida cadastrada ✓");
   }
   document.addEventListener("click", e => { if (e.target.closest && e.target.closest("a[data-fecha-depois]")) setTimeout(fecharModal, 300); }, true);
+
+  // Cobrança enviada: ao tocar em Cobrar, o WhatsApp abre e a paciente fica marcada (continua na lista até "Pagou")
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("a[data-marca-cobranca]"); if (!a || S.espiar) return;
+    const id = a.dataset.marcaCobranca;
+    setTimeout(async () => { try { await DB.alterar("tarefas", id, { cobrado_em: nowISO() }); await carregar(); render(true); toast("Cobrança enviada ✓ · quando ela pagar, toque em Pagou"); } catch (er) { toast("⚠️ " + er.message); } }, 400);
+  }, true);
 
   /* ---------- Toast com desfazer ---------- */
   let toastT;
