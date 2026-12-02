@@ -1359,3 +1359,5 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .cat-nf .nf-q .late, .cat-nf .nf-q .late b { color: var(--late); }
 .cat-nf .nf-q .ant, .cat-nf .nf-q .ant b { color: var(--muted); }
 .nf-cobrar { align-self: flex-start; }
+.nf-c-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nf-c-acts .msg-tog { margin: 0; }

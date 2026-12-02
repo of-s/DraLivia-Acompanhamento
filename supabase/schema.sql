@@ -260,3 +260,4 @@ alter table public.tarefas add column if not exists liberada_em timestamptz;
 -- Dados completos do DS na ficha da paciente (pedido da equipe em 02/12/2026)
 alter table public.pacientes add column if not exists cpf text, add column if not exists cep text, add column if not exists rua text, add column if not exists numero text, add column if not exists complemento text, add column if not exists bairro text, add column if not exists cidade text, add column if not exists uf text, add column if not exists ds jsonb;
 alter table public.notas add column if not exists competencia date; -- mês de referência quando falta a data da consulta
+alter table public.notas add column if not exists cobrado_em timestamptz, add column if not exists cobrado_por text; -- equipe marcou que cobrou os dados da paciente
