@@ -252,3 +252,6 @@ alter table public.tarefas add column if not exists so_lamina boolean not null d
 alter table public.tarefas add column if not exists aviso_recebida_em timestamptz; -- paciente avisada de que a lâmina chegou (acompanhamento)
 alter table public.tarefas add column if not exists cobrado_em timestamptz; -- cobrança de pagamento enviada no WhatsApp
 alter table public.tarefas add column if not exists comentarios jsonb not null default '[]'::jsonb; -- comentários da equipe/Dra. em cada pendência
+-- depois do pagamento: lâmina → a Dra. dá o retorno da análise; consulta/complemento → a Dra. libera a data e a equipe agenda
+alter table public.tarefas add column if not exists analise_pendente boolean not null default false;
+alter table public.tarefas add column if not exists liberada_em timestamptz;

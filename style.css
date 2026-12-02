@@ -1281,3 +1281,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .nota-bts { display: flex; gap: 12px; margin-top: 6px; }
 .nota-bts .lnk.perigo { color: var(--late); }
 .nota-ed { width: 100%; border-radius: 12px; border: 1.5px solid var(--brand); padding: 9px 11px; font: inherit; font-size: 14px; background: var(--surface); color: var(--ink); }
+.tag.dra-tag { background: var(--t-ret-bg); color: var(--t-ret); font-weight: 800; }

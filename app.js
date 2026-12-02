@@ -538,9 +538,10 @@
   // quando a equipe informou que agendou (o horário fica no sistema de agendamento do consultório)
   const agendadaEm = t => t.agendada_em || t.data_consulta || (t.status === "agendada" ? t.atualizado_em : null);
   // agendada = fim do acompanhamento aqui (registros antigos com status "agendada" contam como encerrados)
-  const etapa = t => t.status === "concluida" || t.status === "agendada" ? "feita" : pendente(t) ? "pagar" : !laminaEm(t) ? "aguardando" : "agendar";
+  // depois de pago: lâmina → a Dra. dá o retorno da análise; consulta/complemento → a Dra. informa a data e a equipe agenda
+  const etapa = t => t.status === "concluida" || t.status === "agendada" ? "feita" : pendente(t) ? "pagar" : !laminaEm(t) ? "aguardando" : t.analise_pendente ? "analise" : !(t.liberada_em || t.msg_enviada_em) ? "liberar" : "agendar";
   const naEtapa = e => abertas("acompanhamento").filter(t => etapa(t) === e);
-  const acAg = () => naEtapa("agendar"), acMarc = () => naEtapa("agendada"), acPagar = () => naEtapa("pagar"), acEspera = () => naEtapa("aguardando");
+  const acAg = () => naEtapa("agendar"), acMarc = () => naEtapa("agendada"), acPagar = () => naEtapa("pagar"), acEspera = () => naEtapa("aguardando"), acLib = () => naEtapa("liberar"), acAnalise = () => naEtapa("analise");
   // quando a lâmina foi informada no app (hora exata) e por quem
   const infoLam = t => t.lamina_info_em ? new Date(t.lamina_info_em) : laminaEm(t) ? new Date(laminaEm(t) + "T12:00") : null;
   const recente = t => { const i = infoLam(t); return !!i && Date.now() - i < D; };
@@ -574,7 +575,9 @@
     if (ehDra()) {
       fb().filter(t => estado(t) !== "ok").forEach(t => a.push(t));
       dvDra().filter(t => Date.now() - new Date(t.data_ref) < D || estado(t) !== "ok").forEach(t => a.push(t));
+      [...acLib(), ...acAnalise()].forEach(t => a.push(t)); // pagamento confirmado: informar data ou dar retorno
     } else {
+      acAg().filter(t => t.liberada_em && !t.msg_enviada_em).forEach(t => a.push(t)); // a Dra. liberou a data: agendar
       acPagar().forEach(t => a.push(t)); // pendência de pagamento: sempre avisa, com o que falta
       acAg().filter(t => infoLam(t) && Date.now() - infoLam(t) < 2 * D).forEach(t => a.push(t));
       acAg().filter(atrasada).forEach(t => a.includes(t) || a.push(t));
@@ -719,9 +722,16 @@
         acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` +
           `<a class="btn wa-ag ic-only" href="${waTexto(p.telefone, msg(t.pagamento, p))}" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
+      } else if (et === "analise" || et === "liberar") {
+        // pagamento ok: agora é com a Dra. (retorno da análise ou informar a data)
+        const txt = et === "analise" ? "Dra. dá o retorno da análise" : "Dra. informa a data da consulta";
+        st = `<span class="k">Pago · com a Dra.</span><span>${txt}</span>${t.pago_em ? `<span>· pago ${dm(t.pago_em)}</span>` : ""}`;
+        acts = ehDra() ? acao(et === "analise" ? "Retorno dado" : "Informar data", et === "analise" ? "analiseOk" : "liberar", et === "analise" ? "check" : "cal", true) : `<span class="tag dra-tag">aguardando a Dra.</span>`;
+        if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "agendar") {
         st = t.msg_enviada_em
           ? `<span>proposto: ${propostaTxt(t)}</span>`
+          : t.liberada_em && t.proposta_data ? `<span class="k">Dra. liberou</span><span>${propostaTxt(t)}</span>${recente({ lamina_info_em: t.liberada_em }) ? `<span class="tag novo">novo</span>` : ""}`
           : `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
         // a mensagem leva dia, hora e unidade; o horário fica no sistema de agendamento, aqui só se informa
         acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` : "") + `<button class="btn wa-ag ic-only" data-action="msgAgendar" data-id="${t.id}" title="Mensagem de agendamento" aria-label="Mensagem de agendamento">${ic("cal")}</button>` + acao("Agendada", "agendada", "check", true);
@@ -767,7 +777,7 @@
   function filaHoje() {
     const urg = t => (aguardaRetorno(t) ? 10 : 0) + (atrasada(t) ? 0 : t.prazo && new Date(t.prazo) - Date.now() < D ? 1 : t.prazo ? 2 : 3);
     // cada um vê o que é seu: a Dra. os retornos e dúvidas; a equipe agendar e cobrar
-    return (ehDra() ? [...fb(), ...dvDra()] : [...acAg(), ...acPagar()]).sort((a, b) => urg(a) - urg(b) || porPrazo(a, b));
+    return (ehDra() ? [...fb(), ...dvDra(), ...acLib(), ...acAnalise()] : [...acAg(), ...acPagar()]).sort((a, b) => urg(a) - urg(b) || porPrazo(a, b));
   }
   // O que fazer com cada item, em palavras simples
   function passo(t) {
@@ -775,8 +785,10 @@
     if (t.tipo === "feedback") return { ty: "ret", k: "Dar retorno", sub: `pediu ${quandoCurto(t.data_ref)}`, rot: "Retorno feito", act: "concluir", wa: "" };
     if (t.tipo === "duvida") return { ty: "duv", k: "Responder dúvida", sub: `avisada ${quandoCurto(t.data_ref)}`, rot: "Respondida", act: "concluir", wa: "" };
     if (et === "pagar") return { ty: t.cobrado_em ? "agu" : "pag", k: PAG[t.pagamento] || "Pagamento pendente", sub: `lâmina chegou ${dm(laminaEm(t))}`, rot: "Pagou", act: "pago", wa: msg(t.pagamento, p), waCobrar: true };
+    if (et === "analise") return { ty: "lam", k: "Dar retorno da análise", sub: `lâmina paga ${dm(t.pago_em)} · chegou ${dm(laminaEm(t))}`, rot: "Retorno dado", act: "analiseOk", wa: "" };
+    if (et === "liberar") return { ty: "con", k: "Informar data da consulta", sub: `${t.pagamento ? "pagamento ok" : ""}${t.pago_em ? " · pago " + dm(t.pago_em) : ""} · a equipe agenda depois`, rot: "Informar data", act: "liberar", wa: "" };
     if (t.msg_enviada_em) return { ty: "agu", k: "Marcar consulta", sub: `proposto: ${propostaTxt(t)}`, rot: "Agendada", act: "agendada", waAcao: true };
-    return { ty: "con", k: "Marcar consulta", sub: `${txtLamina(t)}${t.pago_em ? " · paga " + dm(t.pago_em) : ""}`, rot: "Agendada", act: "agendada", waAcao: true };
+    return { ty: "con", k: "Marcar consulta", sub: t.liberada_em && t.proposta_data ? `Dra. liberou: ${propostaTxt(t)}` : `${txtLamina(t)}${t.pago_em ? " · paga " + dm(t.pago_em) : ""}`, rot: "Agendada", act: "agendada", waAcao: true };
   }
   const ICO_TY = { ret: "ret", duv: "duv", pag: "pag", con: "cal", lam: "hour", agu: "wa" };
   function vHoje() {
@@ -819,7 +831,7 @@
     const rapido = `<div class="sec-t">Registrar</div><div class="rapido">${rp("feedback", "ret", "ret", "Pediu retorno")}${rp("duvida", "duv", "duv", "Tem dúvida")}${ehDra() ? "" : rp("pagou", "pag", "pag", "Pagou consulta")}${souDra() ? rp("chegou", "lam", "lam", "Lâmina chegou") : ""}${ehDra() ? `<button class="rp ty-con" data-action="demanda"><span class="bol">${ic("send")}</span><span>Pedir à equipe</span></button>` : ""}</div>`;
 
     // 3) Categorias: só as que têm algo; o toque filtra a lista aqui mesmo
-    const cats = (ehDra() ? [["retornos", "ret", "ret", "Retornos", fb()], ["duvidas", "duv", "duv", "Dúvidas", dvDra()]]
+    const cats = (ehDra() ? [["retornos", "ret", "ret", "Retornos", fb()], ["duvidas", "duv", "duv", "Dúvidas", dvDra()], ["liberar", "con", "cal", "Informar data", acLib()], ["analise", "lam", "lam", "Retorno da análise", acAnalise()]]
       : [["agendar", "con", "cal", "Marcar consulta", acAg()], ["pagar", "pag", "pag", "Pagamentos", acPagar()]]).concat([["esperando", "lam", "hour", "Aguardando lâmina", esp]]);
     if (!cats.some(c => c[0] === S.f.inbox && c[4].length)) S.f.inbox = "tudo";
     const comItens = cats.filter(c => c[4].length), semItens = cats.filter(c => !c[4].length);
@@ -912,16 +924,23 @@
   }
   // quando chega uma pendência nova ao vivo (a Dra. registrou agora), avisa na hora
   function avisarNovasPendencias() {
-    if (ehDra()) return;
-    const atuais = acPagar(), conhecidas = S.pendConhecidas;
-    S.pendConhecidas = new Set(atuais.map(chavePend));
+    const dra = ehDraDeVerdade();
+    // equipe: novas cobranças e datas liberadas pela Dra.; Dra.: pagamentos confirmados (informar data / dar retorno)
+    const itens = dra ? [...acLib().map(t => [t, "lib"]), ...acAnalise().map(t => [t, "ana"])]
+      : [...acPagar().map(t => [t, "pag:" + t.pagamento]), ...acAg().filter(t => t.liberada_em && !t.msg_enviada_em).map(t => [t, "dat"])];
+    const chave = ([t, k]) => t.id + ":" + k, conhecidas = S.pendConhecidas;
+    S.pendConhecidas = new Set(itens.map(chave));
     if (!conhecidas) return; // primeira carga: só aprende
-    const novas = atuais.filter(t => !conhecidas.has(chavePend(t)));
+    const novas = itens.filter(x => !conhecidas.has(chave(x)));
     if (!novas.length) return;
-    const t = novas[0], txt = `💳 ${primeiroNome(pac(t.paciente_id).nome)}: ${(PAG[t.pagamento] || "pagamento pendente").toLowerCase()}${novas.length > 1 ? ` (+${novas.length - 1})` : ""}`;
-    toast(txt); try { navigator.vibrate && navigator.vibrate([30, 60, 30]); } catch (e) { }
-    try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Pendência de pagamento", { body: txt.replace("💳 ", ""), icon: "icones/icone-192.png", tag: "pend-" + t.id }); } catch (e) { }
+    const [t, k] = novas[0], nome = primeiroNome(pac(t.paciente_id).nome);
+    const txt = k === "lib" ? `💳 ${nome} pagou · informar a data da consulta` : k === "ana" ? `💳 ${nome} pagou a lâmina · dar o retorno da análise`
+      : k === "dat" ? `📅 Dra. liberou a data de ${nome} · ${propostaTxt(t)} · agendar` : `💳 ${nome}: ${(PAG[t.pagamento] || "pagamento pendente").toLowerCase()}`;
+    const fim2 = txt + (novas.length > 1 ? ` (+${novas.length - 1})` : "");
+    toast(fim2); try { navigator.vibrate && navigator.vibrate([30, 60, 30]); } catch (e) { }
+    try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Acompanhamento", { body: fim2.replace(/^\S+ /, ""), icon: "icones/icone-192.png", tag: "pend-" + t.id + k }); } catch (e) { }
   }
+
   // Lâminas recebidas dentro do acompanhamento (sem cobrança nem consulta): avisar a paciente que chegou
   const recebidasParaAvisar = () => S.tarefas.filter(t => t.tipo === "acompanhamento" && t.so_lamina && !t.aviso_recebida_em && t.lamina_info_em && Date.now() - new Date(t.lamina_info_em) < 14 * D)
     .sort((a, b) => new Date(a.lamina_info_em) - new Date(b.lamina_info_em));
@@ -1209,14 +1228,14 @@
   function vConsultas() {
     // "Agendadas" é só histórico: depois de agendada, o acompanhamento segue no sistema de agendamento
     const agendadas = S.tarefas.filter(t => t.tipo === "acompanhamento" && !t.so_lamina && (t.status === "concluida" || t.status === "agendada")).sort((a, b) => new Date(agendadaEm(b) || b.concluida_em) - new Date(agendadaEm(a) || a.concluida_em)).slice(0, 40);
-    const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: agendadas };
+    const E = { agendar: acAg().sort(porPrazo), pagar: acPagar(), dra: [...acLib(), ...acAnalise()], aguardando: acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref)), agendada: agendadas };
     if (!E[S.f.consultas]) S.f.consultas = E.agendar.length ? "agendar" : E.pagar.length ? "pagar" : "aguardando";
     const k = S.f.consultas;
     const TXT = { agendar: "A lâmina chegou e o pagamento está ok. Agende no sistema de agendamento e toque em Agendada.", pagar: "A lâmina chegou, mas falta pagamento. Quando ela pagar, toque em Pagou.",
-      aguardando: "Pagaram a consulta e estão esperando a lâmina. Quando chegar, toque em Chegou.", agendada: "Últimas consultas agendadas. Daqui em diante o acompanhamento é no sistema de agendamento." };
-    const VZ = { agendar: "Nada para agendar", pagar: "Nenhum pagamento pendente", aguardando: "Ninguém aguardando lâmina", agendada: "Nenhuma consulta agendada ainda" };
+      aguardando: "Pagaram a consulta e estão esperando a lâmina. Quando chegar, toque em Chegou.", dra: "Pagamento ok. Agora a Dra. informa a data da consulta (depois a equipe agenda) ou dá o retorno da análise da lâmina.", agendada: "Últimas consultas agendadas. Daqui em diante o acompanhamento é no sistema de agendamento." };
+    const VZ = { dra: "Nada com a Dra. agora", agendar: "Nada para agendar", pagar: "Nenhum pagamento pendente", aguardando: "Ninguém aguardando lâmina", agendada: "Nenhuma consulta agendada ainda" };
     return `<div class="narrow"><div class="page-acts"><button class="btn pri" data-action="novo" data-tipo="pagou">${ic("pag", "sm")}Pagou consulta</button>${souDra() ? `<button class="btn" data-action="novo" data-tipo="chegou">${ic("lam", "sm")}Lâmina chegou</button>` : ""}</div>
-      ${chips("consultas", [["agendar", "Agendar", E.agendar.length], ["pagar", "Pagamento", E.pagar.length], ["aguardando", "Aguardando lâmina", E.aguardando.length], ["agendada", "Agendadas", null]])}
+      ${chips("consultas", [["agendar", "Agendar", E.agendar.length], ["pagar", "Pagamento", E.pagar.length], ["dra", "Com a Dra.", E.dra.length], ["aguardando", "Aguardando lâmina", E.aguardando.length], ["agendada", "Agendadas", null]])}
       <p class="expl">${TXT[k]}</p>
       ${E[k].length ? (k === "agendar" ? porUrgencia(E[k], "", t => linha(t, { limpo: true })) : grupo(E[k], t => linha(t, { limpo: true }))) : `<div class="group">${vazio(VZ[k], "", "cal", k !== "agendada")}</div>`}</div>`;
   }
@@ -1705,7 +1724,7 @@
   const horaMsgAg = fd => fd.get("hh") ? `${fd.get("hh")}:${fd.get("mm") || "00"}` : "";
   const localMsgAg = fd => fd.get("modo") === "presencial" ? (fd.get("local") || "") : "Online";
   const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"), t = S.tarefas.find(x => x.id === fd.get("id")); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", horaMsgAg(fd), localMsgAg(fd), t ? primeiroNome(pac(t.paciente_id).nome) : ""); };
-  function modalMsgAgendar(id) {
+  function modalMsgAgendar(id, liberar) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
     const dias = []; let x = util(new Date()) ? new Date() : proxUtil(new Date());
     while (dias.length < 10) { dias.push(x); x = proxUtil(x); }
@@ -1713,7 +1732,7 @@
     const locais = [...new Set([...Object.values(CFG.agendaSemana).map(v => v.replace(/\s*\(.*\)/, "")), "Online"])];
     const [hh0, mm0] = hSel.split(":"), hhSel = hh0.padStart(2, "0"), mmSel = String(Math.min(50, Math.round(+mm0 / 10) * 10)).padStart(2, "0");
     const HH = ["07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"], MM = ["00", "10", "20", "30", "40", "50"];
-    abrirModal(`<form class="sh-form" data-form="msgAg"><input type="hidden" name="id" value="${t.id}"/><div class="sh-b"><div class="form">
+    abrirModal(`<form class="sh-form" data-form="${liberar ? "liberar" : "msgAg"}"><input type="hidden" name="id" value="${t.id}"/><div class="sh-b"><div class="form">
       <div class="ma-pac">${av(p.nome, "s")}<b>${esc(p.nome)}</b></div>
       <div class="campo"><span class="rot">Dia</span><div class="ma-dias">${dias.map(d => `<label class="ma-ch"><input type="radio" name="dia" value="${ymd(d)}" ${ymd(d) === dSel ? "checked" : ""}/><span><b>${DIAS[d.getDay()].slice(0, 3)} ${ddmm(d)}</b><small>${/online/i.test(localDoDia(d)) ? "Online" : esc(localDoDia(d)) + " ou online"}</small></span></label>`).join("")}</div></div>
       <div class="campo"><span class="rot">Hora</span><div class="ma-hh">${HH.map(h => `<label class="ma-ch"><input type="radio" name="hh" value="${h}" ${h === hhSel ? "checked" : ""}/><span><b>${h}h</b></span></label>`).join("")}</div></div>
@@ -1722,19 +1741,19 @@
         <label class="ma-ch"><input type="radio" name="modo" value="online" ${modoSel === "online" ? "checked" : ""}/><span><b>💻 Online</b></span></label>
         <label class="ma-ch"><input type="radio" name="modo" value="presencial" ${modoSel === "presencial" ? "checked" : ""}/><span><b>📍 Presencial</b></span></label></div></div>
       <label class="ma-unid" ${modoSel === "presencial" ? "" : "hidden"}>Unidade<select name="local">${locais.filter(l => !/online/i.test(l)).map(l => `<option ${l === lSel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      <div class="ma-prev"><pre id="maPrev"></pre></div>
-    </div></div><div class="sh-f ma-bts">${temTel(p) ? `<a class="btn pri big" id="maEnviar" data-marca-msg target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}
-      <button type="button" class="btn ${temTel(p) ? "" : "pri big"}" data-action="copiarMsgAg">${ic("check", "sm")}Copiar mensagem</button></div></form>`, "sheet", "Mensagem de agendamento");
+      ${liberar ? `<p class="dica-f">A equipe recebe a data e manda a mensagem de agendamento para a paciente.</p>` : `<div class="ma-prev"><pre id="maPrev"></pre></div>`}
+    </div></div>${liberar ? `<div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Enviar data para a equipe</button></div></form>` : ""}${liberar ? "" : `<div class="sh-f ma-bts">${temTel(p) ? `<a class="btn pri big" id="maEnviar" data-marca-msg target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}
+      <button type="button" class="btn ${temTel(p) ? "" : "pri big"}" data-action="copiarMsgAg">${ic("check", "sm")}Copiar mensagem</button></div>`}${liberar ? "" : "</form>"}`, "sheet", liberar ? "Informar data da consulta" : "Mensagem de agendamento");
     atualizarMsgAg();
   }
   function atualizarMsgAg() {
-    const f = $("#modalCard form[data-form=msgAg]"); if (!f) return;
+    const f = $("#modalCard form[data-form=msgAg]"); if (!f || !$("#maPrev")) return;
     const t = S.tarefas.find(x => x.id === f.querySelector("[name=id]").value), txt = textoMsgAg(f);
     $("#maPrev").textContent = txt;
     const a = $("#maEnviar"); if (a && t) a.href = waTexto(pac(t.paciente_id).telefone, txt);
   }
   document.addEventListener("change", e => {
-    const f = e.target.closest && e.target.closest("form[data-form=msgAg]"); if (!f) return;
+    const f = e.target.closest && e.target.closest("form[data-form=msgAg], form[data-form=liberar]"); if (!f) return;
     if (e.target.name === "dia") { const l = f.querySelector("[name=local]"), u = localDoDia(new Date(e.target.value + "T12:00")); if (l && !/online/i.test(u)) l.value = u; }
     if (e.target.name === "modo") { const u = f.querySelector(".ma-unid"); if (u) u.hidden = e.target.value !== "presencial"; }
     if (e.target.matches("[data-hora-livre]") && e.target.value) { f.querySelectorAll("[name=hora]").forEach(r => r.checked = false);
@@ -1929,10 +1948,13 @@
       }, "Reaberto"); break;
       case "pago": {
         const nomeP = primeiroNome(pac(t.paciente_id).nome);
-        // lâmina de quem está no acompanhamento (sem consulta para marcar): pagou, encerrou
-        if (t.pagamento === "pendente_lamina" && !t.pago_em) { marcar(id, el, { pagamento: "pago", pago_em: nowISO(), status: "concluida", concluida_em: nowISO(), so_lamina: true, prazo: null }, `Lâmina de ${nomeP} paga ✓ · não precisa agendar`); break; }
-        marcar(id, el, { pagamento: "pago", pago_em: t.pago_em || nowISO(), prazo: laminaEm(t) ? new Date(Date.now() + CFG.prazoAgendarDias * D).toISOString() : null }, `Pagamento de ${nomeP} confirmado ✓ · já pode agendar`); break;
+        // lâmina paga: vai para a Dra. dar o retorno da análise
+        if (t.pagamento === "pendente_lamina" && !t.pago_em) { marcar(id, el, { pagamento: "pago", pago_em: nowISO(), analise_pendente: true, prazo: null }, `Pagamento de ${nomeP} confirmado ✓ · a Dra. foi avisada para dar o retorno da análise`); break; }
+        // complemento / nova consulta pagos: a Dra. informa a data e a equipe agenda
+        marcar(id, el, { pagamento: "pago", pago_em: t.pago_em || nowISO(), prazo: null }, `Pagamento de ${nomeP} confirmado ✓ · a Dra. foi avisada para informar a data`); break;
       }
+      case "analiseOk": marcar(id, el, { analise_pendente: false, status: "concluida", concluida_em: nowISO(), so_lamina: true }, `Retorno da análise de ${primeiroNome(pac(t.paciente_id).nome)} ✓`); break;
+      case "liberar": modalMsgAgendar(id, true); break;
       case "usarLamina": { const k = pacoteLivre(id); if (!k) break; await acao(async () => { await DB.inserir("laminas", [{ paciente_id: id, pacote_id: k.id, enviada_em: toDateInput(new Date()), recebida_em: toDateInput(new Date()), rastreio: null, obs: "uso manual" }]); }, `✓ 1 lâmina usada · restam ${saldoPaciente(id) - 1}`); break; }
       case "passo": { const f = el.closest("form"), i = f.querySelector("[name=n]"), n = Math.max(1, (+i.value || 1) + (+el.dataset.d)); i.value = n;
         f.querySelector("[data-lam]").textContent = `${n * CFG.laminasPorPacote} lâminas`; f.querySelector("[data-pac]").textContent = `${n} ${plural(n, "pacote", "pacotes")}`; break; }
@@ -2037,6 +2059,14 @@
       if (a !== b2) { toast("As duas senhas não estão iguais"); return; }
       const bt = f.querySelector("[type=submit]"); bt.disabled = true;
       try { await DB.trocarSenha(a); f.reset(); fecharModal(); toast("Senha trocada ✓ · use a nova no próximo login"); } catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
+      return;
+    }
+    if (f.dataset.form === "liberar") {
+      const fd = new FormData(f), t = S.tarefas.find(x => x.id === fd.get("id")); if (!t) return;
+      const bt = f.querySelector("[type=submit]"); bt.disabled = true;
+      try { await DB.alterar("tarefas", t.id, { proposta_data: fd.get("dia") || null, proposta_hora: horaMsgAg(fd) || null, proposta_local: localMsgAg(fd) || null, liberada_em: nowISO(), prazo: new Date(Date.now() + 2 * D).toISOString() });
+        await carregar(); fecharModal(); render(true); toast(`Data enviada para a equipe agendar ✓ · ${primeiroNome(pac(t.paciente_id).nome)}`); }
+      catch (er) { toast("⚠️ " + er.message); bt.disabled = false; }
       return;
     }
     if (f.dataset.form === "comentario") {
