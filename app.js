@@ -508,7 +508,7 @@
     consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
     resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}",
     duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui.\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de até 72 horas úteis. 💜",
-    pendente_lamina: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Recebemos sua lâmina 💜 Para seguirmos com a análise, falta o pagamento da lâmina. Posso te enviar os dados?",
+    pendente_lamina: "Olá, {nome}!\n\nRecebemos sua lâmina. 💜\n\nPara a Dra. seguir com a análise, falta apenas o pagamento da lâmina.\n\nPosso te enviar os dados?",
     pendente_consulta: "Olá, {nome}!\n\nAqui é Stephany, da equipe da Dra. Lívia.\n\nRecebemos sua lâmina. 💜\n\nComo já se passaram mais de 2 meses desde a sua última consulta, será necessário agendar uma nova.\n\nAssim que o pagamento for feito, a Dra. libera a data e eu entro em contato para agendarmos. 😊\n\nPosso te enviar os dados?",
     pendente_complemento: "Olá, {nome}! Tudo bem? 😊\n\nRecebemos a sua lâmina por aqui. 💜\n\nComo o prazo de acompanhamento da sua última consulta já venceu, para a Dra. Lívia analisar a lâmina e fazer a consulta é preciso fazer o complemento.\n\nPosso te enviar os dados para pagamento?"
   }, CFG.mensagens || {});
