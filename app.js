@@ -254,6 +254,22 @@
     const res = await Promise.all(TABELAS.map(t => DB.todos(t)));
     TABELAS.forEach((t, i) => S[t] = res[i]);
     S.pacientes.sort((a, b) => norm(a.nome).localeCompare(norm(b.nome)));
+    if (!S.syncNF) { S.syncNF = true; sincronizarNF().catch(e => console.warn(e)); }
+  }
+  // pedidos de nota pendentes pegam CPF, e-mail e endereço da ficha da paciente (só o que estiver vazio)
+  async function sincronizarNF() {
+    if (ehContador() || S.espiar || !S.notas) return;
+    const ks = ["cpf", "email", "telefone", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"];
+    let n = 0;
+    for (const nt of S.notas.filter(x => x.status !== "emitida")) {
+      let p = nt.paciente_id && S.pacientes.find(x => x.id === nt.paciente_id);
+      if (!p) { const c = S.pacientes.filter(x => norm(x.nome) === norm(nt.nome)); if (c.length === 1) p = c[0]; }
+      if (!p) continue;
+      const patch = nt.paciente_id ? {} : { paciente_id: p.id };
+      ks.forEach(k => { if (!nt[k] && p[k]) patch[k] = p[k]; });
+      if (Object.keys(patch).length) { Object.assign(nt, await DB.alterar("notas", nt.id, patch) || patch); n++; }
+    }
+    if (n) render(true);
   }
   async function acao(fn, ok) {
     try { await fn(); await carregar(); render(); if (ok) toast(ok); }
@@ -381,7 +397,7 @@
         return { id: ex.id || uid(), nome: x.nome, telefone: x.telefone || ex.telefone || null, email: x.email || ex.email || null, ...cad, ds: x.ds || ex.ds || null, importacao_id: ex.id ? (ex.importacao_id || null) : imp.id };
       });
       await DB.upsertPacientes(rows, (f, t) => { if (btn) btn.textContent = `Importando ${f} de ${t}...`; });
-      S.nfCompletadas = await completarNotasDS();
+      S.nfCompletadas = await completarNotasDS(); S.syncNF = false;
       S.imp = null; S.tab = "pacientes";
     }, `✓ Importação concluída · ${r.novas.length.toLocaleString("pt-BR")} ${r.novas.length === 1 ? "nova" : "novas"}${r.atualizar.length ? ` e ${r.atualizar.length.toLocaleString("pt-BR")} ${r.atualizar.length === 1 ? "atualizada" : "atualizadas"}` : ""}`);
     const nfc = S.nfCompletadas; S.nfCompletadas = 0;
