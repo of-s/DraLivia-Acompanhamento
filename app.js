@@ -502,7 +502,12 @@
   const quandoCurto = v => { const d = new Date(v), hoje = new Date(); const dd = Math.round((new Date(d.toDateString()) - new Date(hoje.toDateString())) / D);
     const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); return dd === 0 ? "hoje " + h : dd === -1 ? "ontem " + h : dd === 1 ? "amanhã " + h : fmtDH(v); };
   const plural = (n, um, varios) => n === 1 ? um : varios;
-  const waTexto = (tel, txt) => { const l = waLink(tel); if (!l) return ""; if (!txt) return l; return "https://api.whatsapp.com/send?phone=" + l.split("/").pop() + "&text=" + encodeURIComponent(txt.normalize("NFC")); };
+  // celular: abre o app do WhatsApp direto (o texto e os emojis vão inteiros); computador: WhatsApp Web
+  const ehCelular = /iphone|ipad|ipod|android/i.test(navigator.userAgent);
+  const waTexto = (tel, txt) => { const l = waLink(tel); if (!l) return ""; if (!txt) return l; const n = l.split("/").pop(), t = encodeURIComponent(txt.normalize("NFC"));
+    return ehCelular ? `whatsapp://send?phone=${n}&text=${t}` : `https://web.whatsapp.com/send?phone=${n}&text=${t}`; };
+  // links whatsapp:// abrem melhor na mesma janela (no app instalado na tela de início, uma janela nova pode não abrir)
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="whatsapp://"]'); if (a) { e.preventDefault(); location.href = a.getAttribute("href"); } }, true);
   const MSG = Object.assign({
     feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
     consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
