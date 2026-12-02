@@ -895,8 +895,9 @@
     const vistas = lerVistas(), novas = acPagar().filter(t => !vistas.includes(chavePend(t)));
     if (!novas.length) return "";
     const pedirAviso = "Notification" in window && Notification.permission === "default";
-    return `<section class="alerta-pag"><div class="ap-top">${ic("pag", "sm")}<b>${novas.length === 1 ? "Nova pendência de pagamento" : novas.length + " pendências de pagamento novas"}</b></div>
-      ${novas.map(t => { const p = pac(t.paciente_id), quem = t.lamina_info_por === "dra" ? "pela Dra." : t.lamina_info_por === "equipe" ? "pela equipe" : "";
+    let min = false; try { min = localStorage.getItem("livia_ap_min") === "1"; } catch (e) { }
+    return `<section class="alerta-pag ${min ? "min" : ""}"><button class="ap-top ap-tog" data-action="apToggle" aria-expanded="${!min}">${ic("pag", "sm")}<b>${novas.length === 1 ? "Nova pendência de pagamento" : novas.length + " pendências de pagamento novas"}</b><span class="ap-seta">${ic("seta", "sm")}</span></button>
+      ${min ? "" : novas.map(t => { const p = pac(t.paciente_id), quem = t.lamina_info_por === "dra" ? "pela Dra." : t.lamina_info_por === "equipe" ? "pela equipe" : "";
         return `<div class="ap-it"><button class="ap-nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
           <div class="ap-falta">${esc(PAG[t.pagamento] || "Pagamento pendente")}</div>
           <small>${laminaEm(t) ? "lâmina chegou " + dm(laminaEm(t)) : ""}${t.lamina_info_em ? ` · registrado ${quem ? quem + " " : ""}${quandoCurto(t.lamina_info_em)}` : ""}</small>
@@ -1817,7 +1818,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "apToggle", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1825,6 +1826,7 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "apToggle": { let m = false; try { m = localStorage.getItem("livia_ap_min") === "1"; localStorage.setItem("livia_ap_min", m ? "0" : "1"); } catch (er) { } render(true); break; }
       case "msgToggle": { const c = campoMsg(t); acao(() => DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }), t[c] ? "Desmarcado" : "Mensagem enviada ✓ · aguardando retorno"); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
       case "msgAgendar": modalMsgAgendar(id); break;

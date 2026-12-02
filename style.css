@@ -1258,3 +1258,12 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .foco .msg-tog { border-color: rgba(255,255,255,.55); color: #fff; background: rgba(255,255,255,.12); font-size: 13.5px; padding: 7px 14px; }
 .foco .msg-tog.on { background: #fff; color: var(--t-agu); border-color: #fff; }
 .row .nm-linha > .msg-tog { white-space: normal; text-align: left; }
+/* aviso de pendências: seta para minimizar */
+.ap-tog { width: 100%; background: none; border: 0; padding: 0; font: inherit; color: var(--t-pag); text-align: left; cursor: pointer; }
+.ap-tog b { flex: 1; }
+.ap-seta { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--t-pag) 18%, transparent); transform: rotate(-90deg); transition: transform .3s; }
+.alerta-pag.min .ap-seta { transform: rotate(90deg); }
+.alerta-pag.min { padding-bottom: 14px; }
+.alerta-pag.min .ap-top { margin-bottom: 0; }
+.alerta-pag .ap-notif { display: none; }
+.alerta-pag:not(.min) .ap-notif { display: inline-flex; }
