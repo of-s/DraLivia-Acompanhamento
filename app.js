@@ -250,6 +250,15 @@
   const pacotesDe = pid => S.pacotes.filter(k => k.paciente_id === pid).sort((a, b) => (a.data_compra || "").localeCompare(b.data_compra || ""));
   const saldoPaciente = pid => pacotesDe(pid).reduce((s, k) => s + Math.max(0, saldoPacote(k)), 0);
 
+  // aviso de versão nova: o app instalado no celular às vezes guarda a versão antiga
+  const VERSAO = ((document.querySelector('script[src*="app.js?v="]') || {}).src || "").split("v=")[1] || "";
+  async function checarVersao() {
+    if (!VERSAO || $("#novaVersao")) return;
+    try { const t = await (await fetch("index.html?_=" + Date.now(), { cache: "no-store" })).text(); const v = (t.match(/app\.js\?v=([0-9a-z]+)/) || [])[1];
+      if (v && v !== VERSAO) { const b = document.createElement("button"); b.id = "novaVersao"; b.className = "nova-versao"; b.innerHTML = `${ic("reabrir", "sm")}Versão nova do app · toque para atualizar`; b.onclick = () => location.reload(); document.body.appendChild(b); }
+    } catch (e) { }
+  }
+  setInterval(checarVersao, 5 * 60e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) checarVersao(); }); setTimeout(checarVersao, 8000);
   async function carregar() {
     const res = await Promise.all(TABELAS.map(t => DB.todos(t)));
     TABELAS.forEach((t, i) => S[t] = res[i]);
