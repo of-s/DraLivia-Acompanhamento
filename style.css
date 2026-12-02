@@ -1278,3 +1278,6 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .nota-it { padding: 10px 12px; border-radius: 14px; background: var(--surface2); }
 .nota-it p { margin: 0; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
 .nota-it small { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.nota-bts { display: flex; gap: 12px; margin-top: 6px; }
+.nota-bts .lnk.perigo { color: var(--late); }
+.nota-ed { width: 100%; border-radius: 12px; border: 1.5px solid var(--brand); padding: 9px 11px; font: inherit; font-size: 14px; background: var(--surface); color: var(--ink); }

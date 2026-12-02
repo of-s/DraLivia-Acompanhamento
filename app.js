@@ -795,7 +795,8 @@
     S.pulados = S.pulados || [];
     const naFila = fila.filter(t => !S.pulados.includes(t.id));
     if (!naFila.length && fila.length) S.pulados = [];
-    const atual = naFila[0] || fila[0];
+    // o cartão continua na mesma paciente quando chega atualização ao vivo (não troca debaixo do dedo)
+    const atual = naFila.find(t => t.id === S.focoAnt) || naFila[0] || fila[0];
     let foco = "";
     if (atual) {
       const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
@@ -1772,7 +1773,8 @@
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id), arr = notas(t);
     abrirModal(`<form class="sh-form" data-form="comentario"><input type="hidden" name="id" value="${t.id}"/><div class="sh-b"><div class="form">
       <div class="ma-pac">${av(p.nome, "s")}<b>${esc(p.nome)}</b></div>
-      ${arr.length ? `<div class="notas">${arr.map(n => `<div class="nota-it"><p>${esc(n.texto)}</p><small>${[quemNota(n), fmtDH(n.em)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>` : `<p class="dica-f">Nenhum comentário ainda.</p>`}
+      ${arr.length ? `<div class="notas">${arr.map((n, i) => `<div class="nota-it" data-nota="${i}"><p>${esc(n.texto)}</p><small>${[quemNota(n), fmtDH(n.em)].filter(Boolean).join(" · ")}${n.editado_em ? " · editado" : ""}</small>
+        <div class="nota-bts"><button type="button" class="lnk" data-action="notaEditar" data-id="${t.id}" data-i="${i}">${ic("edit", "xs")}editar</button><button type="button" class="lnk perigo" data-action="notaApagar" data-id="${t.id}" data-i="${i}">${ic("trash", "xs")}apagar</button></div></div>`).join("")}</div>` : `<p class="dica-f">Nenhum comentário ainda.</p>`}
       <label>Novo comentário<textarea name="texto" rows="3" maxlength="500" required placeholder="Ex.: disse que paga sexta · pediu para chamar à tarde"></textarea></label>
     </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Salvar comentário</button></div></form>`, "sheet", "Comentários");
   }
@@ -1846,6 +1848,14 @@
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
       case "comentar": modalComentarios(id); break;
+      case "notaApagar": { const i = +el.dataset.i, arr = notas(t); if (!arr[i] || !confirm("Apagar este comentário?\n\n" + arr[i].texto)) break;
+        try { await DB.alterar("tarefas", id, { comentarios: arr.filter((_, k) => k !== i) }); await carregar(); render(true); modalComentarios(id); toast("Comentário apagado"); } catch (er) { toast("⚠️ " + er.message); } break; }
+      case "notaEditar": { const i = +el.dataset.i, box = el.closest(".nota-it"), n = notas(t)[i]; if (!box || !n) break;
+        box.innerHTML = `<textarea class="nota-ed" rows="3" maxlength="500">${esc(n.texto)}</textarea><div class="nota-bts"><button type="button" class="btn sm pri" data-action="notaSalvar" data-id="${id}" data-i="${i}">${ic("check", "xs")}Salvar</button><button type="button" class="btn sm ghost" data-action="comentar" data-id="${id}">Cancelar</button></div>`;
+        box.querySelector("textarea").focus(); break; }
+      case "notaSalvar": { const i = +el.dataset.i, tx = (el.closest(".nota-it").querySelector("textarea").value || "").trim(); if (!tx) { toast("Escreva o comentário ou toque em apagar"); break; }
+        const arr = notas(t).map((n, k) => k === i ? { ...n, texto: tx, editado_em: nowISO() } : n);
+        try { await DB.alterar("tarefas", id, { comentarios: arr }); await carregar(); render(true); modalComentarios(id); toast("Comentário atualizado ✓"); } catch (er) { toast("⚠️ " + er.message); } break; }
       case "apToggle": { let m = false; try { m = localStorage.getItem("livia_ap_min") === "1"; localStorage.setItem("livia_ap_min", m ? "0" : "1"); } catch (er) { } render(true); break; }
       case "msgToggle": { const c = campoMsg(t); acao(() => DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }), t[c] ? "Desmarcado" : "Mensagem enviada ✓ · aguardando retorno"); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
