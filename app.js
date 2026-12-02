@@ -730,7 +730,8 @@
     // dentro de uma aba que já diz a etapa, o rótulo repetido sai
     if (opt.limpo) st = st.replace(/<span class="k">[^<]*<\/span>/, "");
     // "editar" discreto na linha de baixo (corrige paciente, data, observação ou exclui)
-    if (!aberto) st += `<button class="lnk" data-action="editarTarefa" data-id="${t.id}" aria-label="Editar">${ic("edit", "xs")}editar</button>`;
+    if (!aberto) st += `<button class="lnk" data-action="editarTarefa" data-id="${t.id}" aria-label="Editar">${ic("edit", "xs")}editar</button><button class="lnk" data-action="comentar" data-id="${t.id}">${ic("duv", "xs")}comentar${notas(t).length ? ` (${notas(t).length})` : ""}</button>`;
+    if (notas(t).length) extra += ultimaNota(t);
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
     return `<div class="row ty-${ty} ${late ? "late" : ""} ${aguardaRetorno(t) ? "aguarda" : ""}" data-card="${t.id}">${avaDe(t, p)}
       <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}${t.tipo === "acompanhamento" && ["pagar", "agendar"].includes(etapa(t)) && t.status !== "concluida" ? botaoMsg(t) : ""}</div><div class="st">${st}</div></div>
@@ -801,7 +802,7 @@
       foco = `<section class="foco ty-${ps.ty} ${atrasada(atual) ? "late" : ""} ${novoFoco ? "chega" : ""} ${fila.length > 1 ? "pilha" : ""}" data-foco="${atual.id}">
         <div class="foco-top"><span class="foco-k">${ic(ICO_TY[ps.ty], "sm")}${ps.k}</span><span class="foco-n">${i + 1} de ${fila.length}</span></div>
         <button class="foco-pac" data-action="ficha" data-id="${atual.paciente_id}">${avaDe(atual, p)}<span><b>${esc(p.nome)}</b><small>${ps.sub}</small></span>${ic("seta", "sm")}</button>
-        ${tagPrazo(atual) || ps.waCobrar || ps.waAcao ? `<div class="foco-tag">${tagPrazo(atual)}${(ps.waCobrar || ps.waAcao) && !S.espiar ? botaoMsg(atual) : ""}</div>` : ""}${atual.descricao ? `<p class="foco-txt">${esc(atual.descricao)}</p>` : ""}
+        ${tagPrazo(atual) || ps.waCobrar || ps.waAcao ? `<div class="foco-tag">${tagPrazo(atual)}${(ps.waCobrar || ps.waAcao) && !S.espiar ? botaoMsg(atual) : ""}</div>` : ""}${atual.descricao ? `<p class="foco-txt">${esc(atual.descricao)}</p>` : ""}${notas(atual).length ? ultimaNota(atual, "foco-com") : ""}<button class="foco-comentar" data-action="comentar" data-id="${atual.id}">${ic("duv", "xs")}${notas(atual).length ? `Comentários (${notas(atual).length})` : "Adicionar comentário"}</button>
         <div class="foco-acts ${(ps.waAcao || (ps.waCobrar && p.telefone)) && !S.espiar ? "dois-wa" : ""}"><button class="acao cheia foco-ok" data-action="${ps.act}" data-id="${atual.id}">${ic("check", "sm")}${ps.rot}</button>${wa}${fila.length > 1 ? `<button class="btn ghost foco-pula" data-action="pular" data-id="${atual.id}">Depois${ic("seta", "sm")}</button>` : ""}</div>
         ${fila.length > 1 ? `<div class="foco-dica">deslize → resolver · ← deixar para depois</div>` : ""}</section>`;
     } else {
@@ -1758,6 +1759,20 @@
   document.addEventListener("click", e => { if (e.target.closest && e.target.closest("a[data-fecha-depois]")) setTimeout(fecharModal, 300); }, true);
 
 
+  /* ---------- Comentários de cada paciente/pendência ---------- */
+  const notas = t => Array.isArray(t.comentarios) ? t.comentarios : [];
+  const quemNota = n => n.por ? (/l[ií]via/i.test(n.por) ? "Dra." : primeiroNome(n.por)) : "";
+  const ultimaNota = (t, cls = "nota") => { const n = notas(t)[notas(t).length - 1];
+    return `<button class="${cls}" data-action="comentar" data-id="${t.id}">💬 ${esc(n.texto)}<small>${[quemNota(n), quandoCurto(n.em)].filter(Boolean).join(" · ")}</small></button>`; };
+  function modalComentarios(id) {
+    const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id), arr = notas(t);
+    abrirModal(`<form class="sh-form" data-form="comentario"><input type="hidden" name="id" value="${t.id}"/><div class="sh-b"><div class="form">
+      <div class="ma-pac">${av(p.nome, "s")}<b>${esc(p.nome)}</b></div>
+      ${arr.length ? `<div class="notas">${arr.map(n => `<div class="nota-it"><p>${esc(n.texto)}</p><small>${[quemNota(n), fmtDH(n.em)].filter(Boolean).join(" · ")}</small></div>`).join("")}</div>` : `<p class="dica-f">Nenhum comentário ainda.</p>`}
+      <label>Novo comentário<textarea name="texto" rows="3" maxlength="500" required placeholder="Ex.: disse que paga sexta · pediu para chamar à tarde"></textarea></label>
+    </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Salvar comentário</button></div></form>`, "sheet", "Comentários");
+  }
+
   /* ---------- Toast com desfazer ---------- */
   let toastT;
   function toast(texto, desfazer) {
@@ -1818,7 +1833,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "apToggle", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "apToggle", "comentar", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -1826,6 +1841,7 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "comentar": modalComentarios(id); break;
       case "apToggle": { let m = false; try { m = localStorage.getItem("livia_ap_min") === "1"; localStorage.setItem("livia_ap_min", m ? "0" : "1"); } catch (er) { } render(true); break; }
       case "msgToggle": { const c = campoMsg(t); acao(() => DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }), t[c] ? "Desmarcado" : "Mensagem enviada ✓ · aguardando retorno"); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
@@ -2007,6 +2023,13 @@
       if (a !== b2) { toast("As duas senhas não estão iguais"); return; }
       const bt = f.querySelector("[type=submit]"); bt.disabled = true;
       try { await DB.trocarSenha(a); f.reset(); fecharModal(); toast("Senha trocada ✓ · use a nova no próximo login"); } catch (er) { toast("⚠️ " + er.message); } finally { bt.disabled = false; }
+      return;
+    }
+    if (f.dataset.form === "comentario") {
+      const fd = new FormData(f), t = S.tarefas.find(x => x.id === fd.get("id")), tx = (fd.get("texto") || "").trim(); if (!t || !tx) return;
+      const bt = f.querySelector("[type=submit]"); bt.disabled = true;
+      try { await DB.alterar("tarefas", t.id, { comentarios: [...notas(t), { texto: tx, por: S.eu || null, em: nowISO() }] }); await carregar(); fecharModal(); render(true); toast("Comentário salvo ✓"); }
+      catch (er) { toast("⚠️ " + er.message); bt.disabled = false; }
       return;
     }
     if (S.espiar) { toast("👀 Só visualização."); return; }
