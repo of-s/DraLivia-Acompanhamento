@@ -507,6 +507,7 @@
     feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
     consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
     resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}",
+    lamina_recebida: "Olá, {nome}!\n\nRecebemos sua lâmina. 💜\n\nA Dra. Lívia vai seguir com a análise e, assim que tiver o resultado, te damos um retorno.",
     duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui.\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de até 72 horas úteis. 💜",
     pendente_lamina: "Olá, {nome}!\n\nRecebemos sua lâmina. 💜\n\nPara a Dra. seguir com a análise, falta apenas o pagamento da lâmina.\n\nPosso te enviar os dados?",
     pendente_consulta: "Olá, {nome}!\n\nAqui é Stephany, da equipe da Dra. Lívia.\n\nRecebemos sua lâmina. 💜\n\nComo já se passaram mais de 2 meses desde a sua última consulta, será necessário agendar uma nova.\n\nAssim que o pagamento for feito, a Dra. libera a data e eu entro em contato para agendarmos. 😊\n\nPosso te enviar os dados?",
@@ -822,7 +823,7 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Rotina do dia (checklist da secretária) ---------- */
@@ -901,6 +902,21 @@
     toast(txt); try { navigator.vibrate && navigator.vibrate([30, 60, 30]); } catch (e) { }
     try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Pendência de pagamento", { body: txt.replace("💳 ", ""), icon: "icones/icone-192.png", tag: "pend-" + t.id }); } catch (e) { }
   }
+  // Lâminas recebidas dentro do acompanhamento (sem cobrança nem consulta): avisar a paciente que chegou
+  const recebidasParaAvisar = () => S.tarefas.filter(t => t.tipo === "acompanhamento" && t.so_lamina && !t.aviso_recebida_em && t.lamina_info_em && Date.now() - new Date(t.lamina_info_em) < 14 * D)
+    .sort((a, b) => new Date(a.lamina_info_em) - new Date(b.lamina_info_em));
+  function cartaoRecebidas() {
+    const arr = recebidasParaAvisar(); if (!arr.length) return "";
+    return `<section class="recebidas"><div class="ap-top">${ic("lam", "sm")}<b>${arr.length === 1 ? "Lâmina recebida · avisar a paciente" : arr.length + " lâminas recebidas · avisar as pacientes"}</b></div>
+      ${arr.map(t => { const p = pac(t.paciente_id);
+        return `<div class="ap-it"><button class="ap-nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
+          <small>lâmina chegou ${dm(laminaEm(t))}${t.lamina_info_em ? " · registrada " + quandoCurto(t.lamina_info_em) : ""}</small>
+          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" href="${waTexto(p.telefone, msg("lamina_recebida", p))}" target="_blank" rel="noopener" data-avisa-recebida="${t.id}">${ic("wa", "sm")}Avisar no WhatsApp</a>` : ""}<button class="btn sm" data-action="avisoRecebida" data-id="${t.id}">${ic("check", "sm")}Avisada</button></div></div>`; }).join("")}</section>`;
+  }
+  async function marcarAvisoRecebida(id, silencioso) {
+    try { await DB.alterar("tarefas", id, { aviso_recebida_em: nowISO() }); await carregar(); render(true); if (!silencioso) toast("Paciente avisada ✓"); } catch (e) { toast("⚠️ " + e.message); }
+  }
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-avisa-recebida]"); if (a && !S.espiar) setTimeout(() => marcarAvisoRecebida(a.dataset.avisaRecebida, true), 400); }, true);
   function cartaoRotina() {
     const r = rotinaHoje(); if (!r.todas.length) return "";
     const prox = r.todas.find(x => !feitoEm(x.dia, x.chave));
@@ -1789,6 +1805,7 @@
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
+      case "avisoRecebida": marcarAvisoRecebida(id); break;
       case "msgAgendar": modalMsgAgendar(id); break;
       case "copiarMsgAg": { const f = el.closest("form"); copiarTexto(textoMsgAg(f), "Mensagem copiada ✓ · cole no WhatsApp"); marcarMsgEnviada(f); break; }
       case "msgDia": case "msgHora": break;

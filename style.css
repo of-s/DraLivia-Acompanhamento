@@ -1212,3 +1212,8 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .ma-mm { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .foco-acts .foco-wa2 { padding: 0 12px; white-space: nowrap; min-width: 0; }
 .sh-h { z-index: 30; background: var(--surface); }
+/* Lâminas recebidas (acompanhamento): avisar a paciente */
+.recebidas { margin-bottom: 16px; padding: 14px; border-radius: 22px; background: var(--t-lam-bg); border: 1.5px solid color-mix(in srgb, var(--t-lam) 40%, transparent); }
+.recebidas .ap-top { color: var(--t-lam); }
+.recebidas .ap-it { border-top-color: color-mix(in srgb, var(--t-lam) 20%, transparent); }
+.espiando .recebidas [data-action="avisoRecebida"] { display: none; }
