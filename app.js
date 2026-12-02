@@ -1357,11 +1357,16 @@
     if (!arr.length) return "";
     return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(n.numero_nf || "") : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(n.valor)}</span></button>`).join("")}</div>`;
   }
+  // mesma pessoa: pelo CPF; sem CPF, pela ficha ou pelo nome
+  const mesmasNF = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
+    return S.notas.filter(x => x.status === "pendente" && (x.id === n.id || (n.paciente_id && x.paciente_id === n.paciente_id) || (c && so(x.cpf) === c) || (!n.paciente_id && !c && norm(x.nome) === k))); };
   function linhaNF(n) {
+    const qtd = n.status === "pendente" ? mesmasNF(n).length : 0;
     const falta = faltaNF(n), emit = n.status === "emitida", tom = emit ? "ok" : falta.length ? "late" : "soon";
     const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")} · ${dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
     return `<button class="nf-card t-${tom}" data-action="verNota" data-id="${n.id}">
       <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
+      ${qtd > 1 ? `<span class="nf-c-mais" data-action="nfMesma" data-id="${n.id}" role="button">${ic("nf", "xs")}${qtd} notas pendentes ${so(n.cpf).length === 11 ? "deste CPF" : "desta paciente"} · ver todas</span>` : ""}
       <div class="nf-c-proc">${esc(n.procedimento || "")}</div>
       ${falta.length ? `<div class="nf-c-falta"><span>Falta</span>${falta.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
       ${!emit && falta.length && !ehContador() && !S.espiar ? `<div class="nf-c-acts">${pedidoPaciente(n).length && telNF(n) ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}${n.cobrado_em ? "Cobrar de novo" : "Cobrar no WhatsApp"}</span>` : ""}
@@ -1376,7 +1381,7 @@
     if (!abas.some(a => a[0] === S.f.nf)) S.f.nf = !cont && F.length && !P.length ? "faltam" : "emitir";
     const k = S.f.nf, q = norm(S.f.nfBusca || "");
     let arr = k === "emitir" ? P : k === "faltam" ? F : E;
-    if (q) arr = arr.filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q));
+    if (q) { const qd = so(q); arr = arr.filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q) || (qd.length >= 3 && so(n.cpf).includes(qd))); }
     const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis).",
       faltam: "Estes pedidos ainda não foram para o contador: complete os dados que faltam.", emitidas: "Notas já emitidas, com o número." };
     return `<div class="narrow">${cont ? "" : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
@@ -2147,6 +2152,7 @@
       case "pedirNota": modalPedirNota(el.dataset.pid || ""); break;
       case "editarNota": modalPedirNota("", id); break;
       case "verNota": modalNota(id); break;
+      case "nfMesma": { const n = S.notas.find(x => x.id === id); if (!n) break; S.f.nfBusca = n.nome; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); break; }
       case "cobradoNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const on = !n.cobrado_em;
         acao(() => DB.alterar("notas", id, { cobrado_em: on ? nowISO() : null, cobrado_por: on ? S.eu || null : null }), on ? "Marcado como cobrado ✓" : "Desmarcado"); break; }
       case "cobrarNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const h = waTexto(telNF(n), msgCobrarNF(n)); if (!h) { toast("Sem WhatsApp cadastrado"); break; }

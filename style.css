@@ -1361,3 +1361,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .nf-cobrar { align-self: flex-start; }
 .nf-c-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nf-c-acts .msg-tog { margin: 0; }
+.nf-c-mais { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 800; color: var(--c, #5E2F5A); background: var(--soon-bg); color: var(--soon); border-radius: 9px; padding: 4px 10px; cursor: pointer; }
