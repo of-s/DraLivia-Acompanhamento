@@ -316,10 +316,33 @@
     const tel = find(/^(celular|whatsapp)$/, /celular|whats/), fixo = find(/^telefone$/, /fone|tel/);
     S.imp = {
       arquivo: file.name, headers, rows: rows.slice(hi + 1),
-      map: { nome: find(/^nome completo$/, /nome|paciente/), telefone: tel >= 0 ? tel : fixo, telefone2: tel >= 0 ? fixo : -1, email: find(/^e-?mail$/, /e-?mail/) }
+      map: { nome: find(/^nome completo$/, /nome|paciente/), telefone: tel >= 0 ? tel : fixo, telefone2: tel >= 0 ? fixo : -1, email: find(/^e-?mail$/, /e-?mail/) },
+      // só para completar pedidos de nota fiscal pendentes (não vai para o cadastro de pacientes)
+      nf: { cpf: find(/^cpf$/, /cpf/), cep: find(/^cep$/, /cep/), rua: find(/^(logradouro|endereco|rua)$/, /logradouro|endereco|^rua/, /recebe|cobranca|comercial|trabalho|numero|complemento|bairro|cidade|estado/), numero: find(/^(numero|n|no|nro)$/, /^numero/), complemento: find(/^complemento$/, /complemento/), bairro: find(/^bairro$/, /bairro/), cidade: find(/^(cidade|municipio)$/, /cidade|municipio/), uf: find(/^(uf|estado)$/, /^uf$|^estado$/) }
     };
   }
 
+  // Completa CPF e endereço dos pedidos de nota pendentes com os dados do DS (só o que estiver faltando).
+  async function completarNotasDS() {
+    const I = S.imp, m = I.nf || {}; if (!(m.cpf >= 0 || m.cep >= 0 || m.rua >= 0)) return 0;
+    const get = (row, k) => { const v = m[k] >= 0 ? String(row[m[k]] ?? "").trim() : ""; return /^[-–.\s]*$/.test(v) ? "" : v; };
+    const porNome = new Map();
+    for (const row of I.rows) {
+      const nome = norm(String(row[I.map.nome] ?? "")); if (!nome) continue;
+      const d = { cpf: so(get(row, "cpf")), cep: so(get(row, "cep")), rua: get(row, "rua"), numero: get(row, "numero"), complemento: get(row, "complemento"), bairro: get(row, "bairro"), cidade: get(row, "cidade"), uf: get(row, "uf").toUpperCase().slice(0, 2) };
+      if (d.rua && !d.numero) { const mm = d.rua.match(/^(.*?),\s*(\d+[a-zA-Z]?)\b\s*[-,]?\s*(.*)$/); if (mm) { d.rua = mm[1]; d.numero = mm[2]; if (mm[3] && !d.complemento) d.complemento = mm[3]; } }
+      if (d.cpf.length !== 11) d.cpf = ""; if (d.cep.length !== 8) d.cep = "";
+      if (d.cpf || d.cep || d.rua) porNome.set(nome, d);
+    }
+    let n = 0;
+    for (const nt of (S.notas || []).filter(x => x.status !== "emitida")) {
+      const pac = nt.paciente_id && S.pacientes.find(p => p.id === nt.paciente_id);
+      const d = porNome.get(norm(pac ? pac.nome : nt.nome)) || porNome.get(norm(nt.nome)); if (!d) continue;
+      const patch = {}; for (const k of ["cpf", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"]) if (!nt[k] && d[k]) patch[k] = d[k];
+      if (Object.keys(patch).length) { await DB.alterar("notas", nt.id, patch); n++; }
+    }
+    return n;
+  }
   function parseCSV(txt) {
     const first = txt.split(/\r?\n/)[0];
     const delim = [";", ",", "\t"].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
@@ -348,8 +371,11 @@
         return { id: ex.id || uid(), nome: x.nome, telefone: x.telefone || ex.telefone || null, email: x.email || ex.email || null, importacao_id: ex.id ? (ex.importacao_id || null) : imp.id };
       });
       await DB.upsertPacientes(rows, (f, t) => { if (btn) btn.textContent = `Importando ${f} de ${t}...`; });
+      S.nfCompletadas = await completarNotasDS();
       S.imp = null; S.tab = "pacientes";
     }, `✓ Importação concluída · ${r.novas.length.toLocaleString("pt-BR")} ${r.novas.length === 1 ? "nova" : "novas"}${r.atualizar.length ? ` e ${r.atualizar.length.toLocaleString("pt-BR")} ${r.atualizar.length === 1 ? "atualizada" : "atualizadas"}` : ""}`);
+    const nfc = S.nfCompletadas; S.nfCompletadas = 0;
+    if (nfc) setTimeout(() => toast(`🧾 ${nfc} ${nfc === 1 ? "nota fiscal completada" : "notas fiscais completadas"} com CPF e endereço do DS`), 2300);
   }
   // Desfaz uma importação: tira as pacientes que entraram nela (e os registros delas) e apaga o registro
   async function excluirImportacao(id) {
@@ -1474,7 +1500,7 @@
   /* ---------- Importar ---------- */
   function vImportar() {
     const I = S.imp;
-    let h = `<div class="narrow"><p class="expl">Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram só nome, celular e e-mail. O CPF não é importado (LGPD). Quem já existe é atualizada, sem duplicar.</p>
+    let h = `<div class="narrow"><p class="expl">Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram só nome, celular e e-mail. O CPF não vai para o cadastro (LGPD): CPF e endereço só são usados para completar os pedidos de nota fiscal que estiverem faltando dados. Quem já existe é atualizada, sem duplicar.</p>
       <label class="drop" id="dropzone"><input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls" hidden/><div class="bol">${ic("upload", "lg")}</div><b>Toque para escolher o arquivo</b><span>ou arraste aqui · .xls, .xlsx ou .csv</span></label>`;
     if (!I) return h + `</div>`;
     const opt = sel => `<option value="-1">(não importar)</option>` + I.headers.map((c, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${esc(c || "coluna " + (i + 1))}</option>`).join("");
