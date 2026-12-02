@@ -1217,3 +1217,8 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .recebidas .ap-top { color: var(--t-lam); }
 .recebidas .ap-it { border-top-color: color-mix(in srgb, var(--t-lam) 20%, transparent); }
 .espiando .recebidas [data-action="avisoRecebida"] { display: none; }
+.ma-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ma-modo .ma-ch span { min-height: 52px; }
+.ma-modo .ma-ch b { font-size: 15.5px; }
+.ma-unid[hidden] { display: none; }
+.ma-unid.item-sobe { animation: none; }
