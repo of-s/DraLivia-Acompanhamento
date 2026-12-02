@@ -712,7 +712,7 @@
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "agendar") {
         st = t.msg_enviada_em
-          ? `<span class="k">Aguardando confirmação</span><span>proposto: ${propostaTxt(t)}</span><span>· enviada ${quandoCurto(t.msg_enviada_em)}</span>`
+          ? `<span>proposto: ${propostaTxt(t)}</span><span>· enviada ${quandoCurto(t.msg_enviada_em)}</span>`
           : `<span class="k">Agendar consulta</span>${recente(t) ? `<span class="tag novo">novo</span>` : ""}<span>${txtLamina(t)}</span>${t.pago_em ? `<span>· paga ${dm(t.pago_em)}</span>` : ""}${tagPrazo(t)}`;
         // a mensagem leva dia, hora e unidade; o horário fica no sistema de agendamento, aqui só se informa
         acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` : "") + `<button class="btn wa-ag ic-only" data-action="msgAgendar" data-id="${t.id}" title="Mensagem de agendamento" aria-label="Mensagem de agendamento">${ic("cal")}</button>` + acao("Agendada", "agendada", "check", true);
@@ -727,8 +727,8 @@
     // "editar" discreto na linha de baixo (corrige paciente, data, observação ou exclui)
     if (!aberto) st += `<button class="lnk" data-action="editarTarefa" data-id="${t.id}" aria-label="Editar">${ic("edit", "xs")}editar</button>`;
     const late = t.status !== "concluida" && t.status !== "agendada" && atrasada(t);
-    return `<div class="row ty-${ty} ${late ? "late" : ""}" data-card="${t.id}">${avaDe(t, p)}
-      <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}${t.tipo === "acompanhamento" && t.cobrado_em && etapa(t) === "pagar" ? `<span class="msg-badge">${ic("wa", "xs")}Cobrança enviada</span>` : ""}${t.tipo === "acompanhamento" && t.msg_enviada_em && etapa(t) === "agendar" ? `<span class="msg-badge">${ic("wa", "xs")}Mensagem enviada</span>` : ""}</div><div class="st">${st}</div></div>
+    return `<div class="row ty-${ty} ${late ? "late" : ""} ${aguardaRetorno(t) ? "aguarda" : ""}" data-card="${t.id}">${avaDe(t, p)}
+      <div class="mid"><div class="nm-linha"><button class="nm" data-action="ficha" data-id="${t.paciente_id}">${esc(p.nome)}</button>${t.tipo === "acompanhamento" && pendente(t) && t.status !== "concluida" ? `<span class="pag-badge">${ic("pag", "xs")}${PAG[t.pagamento]}</span>` : ""}${aguardaRetorno(t) ? `<span class="msg-badge agu">${ic("wa", "xs")}Aguardando retorno</span>` : ""}</div><div class="st">${st}</div></div>
       <div class="acts">${acts}</div>${extra}</div>`;
   }
 
@@ -748,8 +748,10 @@
 
   /* ---------- Hoje ---------- */
   // Uma fila só para todo mundo: o que precisa de ação, do mais urgente para o menos urgente
+  // mensagem (cobrança ou agendamento) já enviada: agora é esperar a paciente responder
+  const aguardaRetorno = t => t.tipo === "acompanhamento" && t.status !== "concluida" && ((etapa(t) === "pagar" && !!t.cobrado_em) || (etapa(t) === "agendar" && !!t.msg_enviada_em));
   function filaHoje() {
-    const urg = t => atrasada(t) ? 0 : t.prazo && new Date(t.prazo) - Date.now() < D ? 1 : t.prazo ? 2 : 3;
+    const urg = t => (aguardaRetorno(t) ? 10 : 0) + (atrasada(t) ? 0 : t.prazo && new Date(t.prazo) - Date.now() < D ? 1 : t.prazo ? 2 : 3);
     // cada um vê o que é seu: a Dra. os retornos e dúvidas; a equipe agendar e cobrar
     return (ehDra() ? [...fb(), ...dvDra()] : [...acAg(), ...acPagar()]).sort((a, b) => urg(a) - urg(b) || porPrazo(a, b));
   }
@@ -758,11 +760,11 @@
     const p = pac(t.paciente_id), et = t.tipo === "acompanhamento" ? etapa(t) : null;
     if (t.tipo === "feedback") return { ty: "ret", k: "Dar retorno", sub: `pediu ${quandoCurto(t.data_ref)}`, rot: "Retorno feito", act: "concluir", wa: "" };
     if (t.tipo === "duvida") return { ty: "duv", k: "Responder dúvida", sub: `avisada ${quandoCurto(t.data_ref)}`, rot: "Respondida", act: "concluir", wa: "" };
-    if (et === "pagar") return { ty: "pag", k: t.cobrado_em ? "Aguardando pagamento" : PAG[t.pagamento] || "Pagamento pendente", sub: t.cobrado_em ? `${(PAG[t.pagamento] || "").toLowerCase()} · cobrança enviada ${quandoCurto(t.cobrado_em)}` : txtLamina(t), rot: "Pagou", act: "pago", wa: msg(t.pagamento, p), waCobrar: true };
-    if (t.msg_enviada_em) return { ty: "con", k: "Aguardando confirmação", sub: `mensagem enviada ${quandoCurto(t.msg_enviada_em)} · ${propostaTxt(t)}`, rot: "Agendada", act: "agendada", waAcao: true };
+    if (et === "pagar") return { ty: t.cobrado_em ? "agu" : "pag", k: t.cobrado_em ? "Mensagem enviada · aguardando retorno" : PAG[t.pagamento] || "Pagamento pendente", sub: t.cobrado_em ? `${(PAG[t.pagamento] || "").toLowerCase()} · cobrança enviada ${quandoCurto(t.cobrado_em)}` : txtLamina(t), rot: "Pagou", act: "pago", wa: msg(t.pagamento, p), waCobrar: true };
+    if (t.msg_enviada_em) return { ty: "agu", k: "Mensagem enviada · aguardando retorno", sub: `mensagem enviada ${quandoCurto(t.msg_enviada_em)} · ${propostaTxt(t)}`, rot: "Agendada", act: "agendada", waAcao: true };
     return { ty: "con", k: "Marcar consulta", sub: `${txtLamina(t)}${t.pago_em ? " · paga " + dm(t.pago_em) : ""}`, rot: "Agendada", act: "agendada", waAcao: true };
   }
-  const ICO_TY = { ret: "ret", duv: "duv", pag: "pag", con: "cal", lam: "hour" };
+  const ICO_TY = { ret: "ret", duv: "duv", pag: "pag", con: "cal", lam: "hour", agu: "wa" };
   function vHoje() {
     const fila = filaHoje(), esp = acEspera().sort((a, b) => new Date(a.pago_em || a.data_ref) - new Date(b.pago_em || b.data_ref));
     const late = fila.filter(atrasada).length;
@@ -803,7 +805,7 @@
 
     // 3) Categorias: só as que têm algo; o toque filtra a lista aqui mesmo
     const cats = (ehDra() ? [["retornos", "ret", "ret", "Retornos", fb()], ["duvidas", "duv", "duv", "Dúvidas", dvDra()]]
-      : [["agendar", "con", "cal", "Marcar consulta", acAg()], ["pagar", "pag", "pag", "Pagamentos", acPagar()]]).concat([["esperando", "lam", "hour", "Aguardando lâmina", esp]]);
+      : [["agendar", "con", "cal", "Marcar consulta", acAg().filter(t => !aguardaRetorno(t))], ["pagar", "pag", "pag", "Pagamentos", acPagar().filter(t => !aguardaRetorno(t))], ["aguarda", "agu", "wa", "Aguardando retorno", [...acAg(), ...acPagar()].filter(aguardaRetorno)]]).concat([["esperando", "lam", "hour", "Aguardando lâmina", esp]]);
     if (!cats.some(c => c[0] === S.f.inbox && c[4].length)) S.f.inbox = "tudo";
     const comItens = cats.filter(c => c[4].length), semItens = cats.filter(c => !c[4].length);
     const cat = ([k, ty, icone, l, arr]) => { const n = arr.filter(atrasada).length;
@@ -816,7 +818,8 @@
     if (S.f.inbox === "tudo") {
       S.secAberta = S.secAberta || {};
       const ab = !!S.secAberta.esp;
-      lista = porUrgencia(fila, "") + (esp.length ? `<button class="sec-t sec-tog ${ab ? "aberto" : ""}" data-action="toggleSec" data-k="esp" aria-expanded="${ab}">Aguardando lâmina<span class="q">${esp.length}</span><span class="sp"></span><span class="tog-txt">${ab ? "Esconder" : "Ver"}</span>${ic("seta", "sm")}</button>${ab ? grupo(esp) : ""}` : "");
+      const agu = fila.filter(aguardaRetorno);
+      lista = porUrgencia(fila.filter(t => !aguardaRetorno(t)), "") + (agu.length ? secT("Mensagem enviada · aguardando retorno", agu.length, "", "agu") + grupo(agu) : "") + (esp.length ? `<button class="sec-t sec-tog ${ab ? "aberto" : ""}" data-action="toggleSec" data-k="esp" aria-expanded="${ab}">Aguardando lâmina<span class="q">${esp.length}</span><span class="sp"></span><span class="tog-txt">${ab ? "Esconder" : "Ver"}</span>${ic("seta", "sm")}</button>${ab ? grupo(esp) : ""}` : "");
     } else {
       const c = cats.find(x => x[0] === S.f.inbox);
       lista = S.f.inbox === "esperando" ? grupo(c[4]) : porUrgencia(c[4], "", t => linha(t, { limpo: true }));
@@ -922,8 +925,9 @@
   function cartaoRotina() {
     const r = rotinaHoje(); if (!r.todas.length) return "";
     const prox = r.todas.find(x => !feitoEm(x.dia, x.chave));
-    return `<button class="rot-card ${prox ? "" : "ok"}" data-action="nav" data-tab="rotina"><span class="bol">${ic(prox ? "lista" : "check")}</span>
-      <span class="rot-tx"><b>Rotina do dia</b><small>${prox ? "agora: " + esc(prox.titulo) : "tudo feito hoje ✨"}</small></span>
+    const liv = r.todas.filter(x => /^livance/.test(x.chave) && !feitoEm(x.dia, x.chave)); // financeiro: pisca até resolver
+    return `<button class="rot-card ${prox ? "" : "ok"} ${liv.length ? "livance-pend" : ""}" data-action="nav" data-tab="rotina"><span class="bol">${ic(prox ? "lista" : "check")}</span>
+      <span class="rot-tx"><b>Rotina do dia</b><small>${prox ? "agora: " + esc(prox.titulo) : "tudo feito hoje ✨"}</small>${liv.length ? `<em class="rot-liv">⚠️ Livance pendente: ${esc(liv[0].titulo.replace(/^Livance\s*/, ""))}${liv.length > 1 ? ` (+${liv.length - 1})` : ""}</em>` : ""}</span>
       <span class="rot-pg"><b>${r.feitas}/${r.todas.length}</b><i><i style="width:${Math.round(100 * r.feitas / r.todas.length)}%"></i></i></span></button>`;
   }
   function vRotina() {
@@ -939,7 +943,7 @@
     const item = x => {
       const f = feitoEm(x.dia, x.chave), n = x.n ? x.n() : null;
       const quem = f ? `<small class="rt-quem">${ic("check", "xs")}feito ${quandoCurto(f.feito_em)}${f.feito_por ? " · " + esc(primeiroNome(f.feito_por)) : ""}</small>` : "";
-      return `<div class="rt ${f ? "ok" : ""} ${x.urgente && !f ? "urg" : ""} ${x.forte && !f ? "forte" : ""}">
+      return `<div class="rt ${f ? "ok" : ""} ${x.urgente && !f ? "urg" : ""} ${x.forte && !f ? "forte" : ""} ${/^livance/.test(x.chave) && !f ? "livance-pend" : ""}">
         <button class="rt-chk" data-action="rotina" data-k="${esc(x.chave)}" data-dia="${x.dia}" aria-pressed="${!!f}" aria-label="${f ? "Desmarcar" : "Marcar como feito"}: ${esc(x.titulo)}"><span class="cx">${ic("check", "sm")}</span>
           <span class="rt-mid"><b>${esc(x.titulo)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}${quem}</span></button>
         ${n != null ? `<button class="rt-n ${n ? "" : "zero"}" data-action="tile" data-tab="${x.vai[0]}" data-k="${x.vai[1] || ""}" data-v="${x.vai[2] || ""}" title="Abrir">${n}${ic("seta", "xs")}</button>` : ""}

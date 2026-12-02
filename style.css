@@ -1222,3 +1222,26 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .ma-modo .ma-ch b { font-size: 15.5px; }
 .ma-unid[hidden] { display: none; }
 .ma-unid.item-sobe { animation: none; }
+
+/* Mensagem enviada · aguardando retorno (cor própria: roxo azulado) */
+:root { --t-agu: #5B4BC4; --t-agu-bg: #EEEBFB; }
+:root[data-theme="dark"] { --t-agu: #A99CF2; --t-agu-bg: #26213F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --t-agu: #A99CF2; --t-agu-bg: #26213F; } }
+.ty-agu { --c: var(--t-agu); --cb: var(--t-agu-bg); }
+.msg-badge.agu { background: var(--t-agu); }
+:root[data-theme="dark"] .msg-badge.agu { color: #17122e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .msg-badge.agu { color: #17122e; } }
+.row.aguarda { background: linear-gradient(90deg, var(--t-agu-bg), var(--surface) 70%); box-shadow: inset 4px 0 0 var(--t-agu); }
+.sec-t.agu { color: var(--t-agu); }
+
+/* Livance pendente: financeiro, pisca em vermelho até marcar como feito */
+@keyframes piscaVermelho { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--late) 0%, transparent); border-color: color-mix(in srgb, var(--late) 45%, var(--line)); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--late) 35%, transparent); border-color: var(--late); } }
+.rt.livance-pend { border: 1.5px solid var(--late); border-left-width: 5px; background: linear-gradient(90deg, var(--late-bg), var(--surface) 75%); animation: piscaVermelho 1.4s ease-in-out infinite; }
+.rt.livance-pend .rt-mid b { color: var(--late); }
+.rot-card.livance-pend { border: 1.5px solid var(--late); animation: piscaVermelho 1.4s ease-in-out infinite; }
+.rot-liv { display: block; font-style: normal; font-weight: 800; font-size: 12.5px; color: var(--late); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .rt.livance-pend, .rot-card.livance-pend { animation: none; } }
+.nm-linha > .pag-badge, .nm-linha > .msg-badge { white-space: normal; max-width: 100%; }
+.row .mid { min-width: 0; }
+.rot-hero .h2-fr > span { display: block; line-height: 1.45; }
+.row .nm-linha > .pag-badge, .row .nm-linha > .msg-badge { font-size: 12.5px; padding: 4px 10px; line-height: 1.25; overflow-wrap: anywhere; }
