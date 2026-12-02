@@ -502,16 +502,16 @@
   const quandoCurto = v => { const d = new Date(v), hoje = new Date(); const dd = Math.round((new Date(d.toDateString()) - new Date(hoje.toDateString())) / D);
     const h = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); return dd === 0 ? "hoje " + h : dd === -1 ? "ontem " + h : dd === 1 ? "amanhã " + h : fmtDH(v); };
   const plural = (n, um, varios) => n === 1 ? um : varios;
-  const waTexto = (tel, txt) => { const l = waLink(tel); return l ? l + (txt ? "?text=" + encodeURIComponent(txt) : "") : ""; };
+  const waTexto = (tel, txt) => { const l = waLink(tel); if (!l) return ""; if (!txt) return l; return "https://api.whatsapp.com/send?phone=" + l.split("/").pop() + "&text=" + encodeURIComponent(txt.normalize("NFC")); };
   const MSG = Object.assign({
     feedback: "Olá, {nome}! Tudo bem? Aqui é da equipe da Dra. Lívia. Segue o retorno da Dra. sobre o seu acompanhamento:",
     consulta: "Olá, {nome}! Aqui é da equipe da Dra. Lívia. Sua lâmina chegou! 💜 Vamos agendar sua consulta? Qual dia e horário ficam melhores para você?",
     resposta: "Olá, {nome}! A Dra. Lívia respondeu sua dúvida:\n\n{resposta}",
-    lamina_recebida: "Olá, {nome}!\n\nRecebemos sua lâmina. 💜\n\nA Dra. Lívia vai seguir com a análise e, assim que tiver o resultado, te damos um retorno.",
-    duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\nCadastrei a sua dúvida aqui.\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\nO prazo é de até 72 horas úteis. 💜",
-    pendente_lamina: "Olá, {nome}!\n\nRecebemos sua lâmina. 💜\n\nPara a Dra. seguir com a análise, falta apenas o pagamento da lâmina.\n\nPosso te enviar os dados?",
-    pendente_consulta: "Olá, {nome}!\n\nAqui é Stephany, da equipe da Dra. Lívia.\n\nRecebemos sua lâmina. 💜\n\nComo já se passaram mais de 2 meses desde a sua última consulta, será necessário agendar uma nova.\n\nAssim que o pagamento for feito, a Dra. libera a data e eu entro em contato para agendarmos. 😊\n\nPosso te enviar os dados?",
-    pendente_complemento: "Olá, {nome}!\n\nRecebemos sua lâmina. 💜\n\nPara a Dra. seguir com a análise, falta apenas concluirmos o pagamento.\n\nPosso te enviar os dados?"
+    lamina_recebida: "Olá, {nome}!\n\n*Recebemos sua lâmina.* 💜\n\nA Dra. Lívia vai seguir com a análise e, assim que tiver o resultado, te damos um retorno.",
+    duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\n*Cadastrei a sua dúvida aqui.*\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\n*O prazo é de até 72 horas úteis.* 💜",
+    pendente_lamina: "Olá, {nome}!\n\n*Recebemos sua lâmina.* 💜\n\nPara a Dra. seguir com a análise, *falta apenas o pagamento da lâmina.*\n\nPosso te enviar os dados?",
+    pendente_consulta: "Olá, {nome}!\n\nAqui é Stephany, da equipe da Dra. Lívia.\n\n*Recebemos sua lâmina.* 💜\n\nComo já se passaram mais de 2 meses desde a sua última consulta, *será necessário agendar uma nova.*\n\nAssim que o pagamento for feito, a Dra. libera a data e eu entro em contato para agendarmos. 😊\n\nPosso te enviar os dados?",
+    pendente_complemento: "Olá, {nome}!\n\n*Recebemos sua lâmina.* 💜\n\nPara a Dra. seguir com a análise, *falta apenas concluirmos o pagamento.*\n\nPosso te enviar os dados?"
   }, CFG.mensagens || {});
   const msg = (k, p, extra = {}) => MSG[k].replace("{nome}", primeiroNome(p.nome)).replace("{resposta}", extra.resposta || "");
   const FORMA = { pix: "Pix", cartao: "Cartão" };
