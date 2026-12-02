@@ -1245,3 +1245,16 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .row .mid { min-width: 0; }
 .rot-hero .h2-fr > span { display: block; line-height: 1.45; }
 .row .nm-linha > .pag-badge, .row .nm-linha > .msg-badge { font-size: 12.5px; padding: 4px 10px; line-height: 1.25; overflow-wrap: anywhere; }
+
+/* Botão "Mensagem enviada?" no quadrado: ao marcar, fica roxo (aguardando retorno) */
+.msg-tog { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; border: 1.5px dashed color-mix(in srgb, var(--t-agu) 55%, var(--line)); background: transparent; color: var(--t-agu); font: inherit; font-weight: 800; font-size: 12.5px; cursor: pointer; white-space: nowrap; transition: transform .12s, background .2s; }
+.msg-tog:active { transform: scale(.94); }
+.msg-tog.on { background: var(--t-agu); border: 1.5px solid var(--t-agu); color: #fff; }
+.msg-tog small { font-weight: 600; opacity: .85; font-size: 11.5px; }
+.msg-tog .ic { color: inherit; }
+:root[data-theme="dark"] .msg-tog.on { color: #17122e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .msg-tog.on { color: #17122e; } }
+.foco-tag { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.foco .msg-tog { border-color: rgba(255,255,255,.55); color: #fff; background: rgba(255,255,255,.12); font-size: 13.5px; padding: 7px 14px; }
+.foco .msg-tog.on { background: #fff; color: var(--t-agu); border-color: #fff; }
+.row .nm-linha > .msg-tog { white-space: normal; text-align: left; }
