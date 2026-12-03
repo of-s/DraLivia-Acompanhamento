@@ -273,3 +273,6 @@ alter table notas add column if not exists valor_conferido boolean not null defa
 create table if not exists config_privada (chave text primary key, valor text not null, atualizado_em timestamptz not null default now());
 alter table config_privada enable row level security;
 revoke all on config_privada from anon, authenticated;
+-- a função "planilha" usa a service_role: neste projeto ela não recebe permissões automáticas
+grant select on config_privada, pacientes to service_role;
+grant select, insert, update on notas to service_role;

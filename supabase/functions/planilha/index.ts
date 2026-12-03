@@ -25,7 +25,7 @@ const rest = (path: string, init: RequestInit = {}) => fetch(`${URL_SB}/rest/v1/
 // lê tudo, de 1000 em 1000 (limite do servidor)
 async function todos<T>(path: string): Promise<T[]> {
   const out: T[] = [];
-  for (let i = 0; ; i += 1000) { const a = await (await rest(path, { headers: { Range: `${i}-${i + 999}` } })).json(); if (!Array.isArray(a)) break; out.push(...a); if (a.length < 1000) break; }
+  for (let i = 0; ; i += 1000) { const a = await (await rest(path, { headers: { Range: `${i}-${i + 999}` } })).json(); if (!Array.isArray(a)) throw new Error("Não consegui ler o app: " + JSON.stringify(a).slice(0, 150)); // nunca segue com lista vazia (duplicaria tudo) out.push(...a); if (a.length < 1000) break; }
   return out;
 }
 const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -59,7 +59,9 @@ Deno.serve(async (req) => {
     const escolhidos: Set<string> | null = Array.isArray(b.escolhidos) ? new Set(b.escolhidos.map(String)) : null;
 
     // link e código ficam na tabela config_privada (só esta função lê) ou nos segredos da função
-    const cfg: { chave: string; valor: string }[] = await (await rest("config_privada?select=chave,valor&chave=in.(planilha_url,planilha_token)")).json().catch(() => []);
+    const rc = await rest("config_privada?select=chave,valor&chave=in.(planilha_url,planilha_token)");
+    if (!rc.ok) return json({ erro: "Não consegui ler a configuração da planilha: " + (await rc.text()).slice(0, 150) }, 500);
+    const cfg: { chave: string; valor: string }[] = await rc.json().catch(() => []);
     const de = (k: string) => (Array.isArray(cfg) ? cfg.find(c => c.chave === k)?.valor : undefined);
     const URL_PL = de("planilha_url") || Deno.env.get("PLANILHA_URL"), TOKEN = de("planilha_token") || Deno.env.get("PLANILHA_TOKEN");
     if (!URL_PL || !TOKEN) return json({ erro: "A planilha ainda não foi ligada ao app (falta o link do Apps Script)." }, 400);
