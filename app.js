@@ -1552,11 +1552,13 @@
         : arr.length ? `<div class="nf-lista">${arr.map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
-  function modalNota(id) {
+  let voltarListaNF = null; // nota aberta pela lista "ver todas": mostra o botão de voltar para a lista
+  function modalNota(id, deLista) {
+    voltarListaNF = deLista || null;
     const n = S.notas.find(x => x.id === id); if (!n) return;
     const falta = faltaNF(n), desc = descricaoNF(n), cont = ehContador();
     const tW = !cont && waLink(telNF(n));
-    abrirModal(`<div class="sh-b"><div class="nf-cab"><div class="nf-cab-n"><b>${esc(n.nome)}</b><div class="nf-cab-b"><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(n.nome)}">copiar nome</button>${tW ? `<a class="btn sm wa-preto" href="${esc(tW)}" target="_blank" rel="noopener" title="Abrir o WhatsApp da paciente, sem mensagem">${ic("wa", "sm")}WhatsApp</a>` : ""}</div></div><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
+    abrirModal(`<div class="sh-b">${voltarListaNF ? `<button type="button" class="btn sm nf-voltar" data-action="nfMesma" data-id="${esc(voltarListaNF)}">${ic("voltar", "sm")}Voltar para a lista</button>` : ""}<div class="nf-cab"><div class="nf-cab-n"><b>${esc(n.nome)}</b><div class="nf-cab-b"><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(n.nome)}">copiar nome</button>${tW ? `<a class="btn sm wa-preto" href="${esc(tW)}" target="_blank" rel="noopener" title="Abrir o WhatsApp da paciente, sem mensagem">${ic("wa", "sm")}WhatsApp</a>` : ""}</div></div><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
         ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} ${daPlanilhaNF(n) ? "· registrada na planilha" : "emitida " + quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
       <div class="nf-sec">Tomador</div><div class="nf-box">${campoNF("Nome", n.nome)}${campoNF("CPF", fmtCPF(n.cpf))}${campoNF("Telefone", fmtTelNF(n.telefone))}${campoNF("E-mail", n.email)}${campoNF("CEP", fmtCep(n.cep || ""))}${campoNF("Endereço", enderecoNF(n))}${campoNF("Município / UF", [n.cidade, n.uf].filter(Boolean).join(" / "), false)}</div>
       <div class="nf-sec">Serviço</div><div class="nf-box">${campoNF("Cód. tributação", NF_FIXO.codigo)}${campoNF("Código NBS", NF_FIXO.nbs)}${campoNF("Local", NF_FIXO.local, false)}${campoNF("Valor", reaisNF(totalNF(n)))}${kitNF(n) ? campoNF("Consulta + kit", `${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)}`, false) : ""}${campoNF("Data consulta", dataBR(n.data_consulta), false)}</div>
@@ -2387,11 +2389,12 @@
       case "pedirNota": modalPedirNota(el.dataset.pid || ""); break;
       case "editarNota": modalPedirNota("", id); break;
       case "verNota": modalNota(id); break;
+      case "verNotaLista": modalNota(id, el.dataset.v); break;
       case "nfMesma": { const n = S.notas.find(x => x.id === id); if (!n) break; // lista com TODAS as pendentes da pessoa, de qualquer aba
         const arr = mesmasNF(n).sort((a, b) => refNF(a).localeCompare(refNF(b)));
         const onde = x => faltaNF(x).length ? `Falta: ${faltaNF(x).slice(0, 3).join(", ")}${faltaNF(x).length > 3 ? "…" : ""}` : "Com o contador";
         abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0"><b>${esc(n.nome)}</b> tem ${arr.length} notas pendentes. Toque em uma para abrir.</p>
-          <div class="nf-pl">${arr.map(x => `<button class="nf-pl-i" data-action="verNota" data-id="${x.id}"><span class="nf-pl-t"><b>${dataBR(x.data_consulta) || "sem data"}</b><b>${reaisNF(totalNF(x))}</b></span><span class="nf-pl-p">${esc(rotuloNF(x.procedimento || ""))}${antigaNF(x) ? " · anterior a outubro" : ""}</span><span class="tag ${faltaNF(x).length ? "late" : "ok"}">${esc(onde(x))}</span></button>`).join("")}</div></div>`, "sheet", "Notas pendentes da paciente"); break; }
+          <div class="nf-pl">${arr.map(x => `<button class="nf-pl-i" data-action="verNotaLista" data-id="${x.id}" data-v="${n.id}"><span class="nf-pl-t"><b>${dataBR(x.data_consulta) || "sem data"}</b><b>${reaisNF(totalNF(x))}</b></span><span class="nf-pl-p">${esc(rotuloNF(x.procedimento || ""))}${antigaNF(x) ? " · anterior a outubro" : ""}</span><span class="tag ${faltaNF(x).length ? "late" : "ok"}">${esc(onde(x))}</span></button>`).join("")}</div></div>`, "sheet", "Notas pendentes da paciente"); break; }
       case "cobradoNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const on = !n.cobrado_em;
         acao(() => DB.alterar("notas", id, { cobrado_em: on ? nowISO() : null, cobrado_por: on ? S.eu || null : null }), on ? "Marcado como cobrado ✓" : "Desmarcado"); break; }
       case "cobrarNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const h = waTexto(telNF(n), msgCobrarNF(n)); if (!h) { modalTelNF(n); break; }

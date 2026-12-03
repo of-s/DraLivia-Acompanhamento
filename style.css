@@ -1449,3 +1449,4 @@ button.pc-q { cursor: pointer; }
 .nf-pl-i:hover { border-color: var(--brand); }
 .nf-pl-t { display: flex; justify-content: space-between; width: 100%; font-size: 15px; }
 .nf-pl-p { font-size: 13px; color: var(--ink2); }
+.nf-voltar { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; }
