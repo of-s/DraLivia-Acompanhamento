@@ -2109,10 +2109,10 @@
   });
   function puxarPacNF(form, p) {
     const set = (n, v) => { const i = form.querySelector(`[name=${n}]`); if (i && v) i.value = v; };
-    set("paciente_id", p.id); set("cpf", fmtCPF(p.cpf || "")); set("nascimento", p.nascimento); set("email", p.email); set("telefone", p.telefone ? fmtTelNF(p.telefone) : "");
+    set("paciente_id", p.id); set("nome_nota", (p.nome || "").trim()); set("cpf", fmtCPF(p.cpf || "")); set("nascimento", p.nascimento); set("email", p.email); set("telefone", p.telefone ? fmtTelNF(p.telefone) : "");
     set("cep", p.cep ? fmtCep(p.cep) : ""); ["rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => set(k, p[k]));
     const box = form.querySelector("#nfSug"); if (box) box.innerHTML = `<span class="nf-lig">${ic("check", "xs")}Dados puxados do cadastro de ${esc(p.nome)}</span>`;
-    toast("✓ Dados do cadastro preenchidos · confira e salve");
+    toast("✓ Nome completo e dados do cadastro preenchidos · confira e salve");
   }
   async function copiarTexto(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); return true; } catch (e) { return false; } }
 
