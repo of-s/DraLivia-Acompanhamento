@@ -1442,3 +1442,10 @@ button.pc-q { cursor: pointer; }
 .pl-it u{text-decoration:none;color:var(--soon)}
 .pl-par{color:var(--late);font-size:12.5px;font-weight:600;line-height:1.35}
 .pl-aba{color:var(--muted);font-size:11.5px}
+
+/* lista "ver todas" das notas pendentes da mesma paciente */
+.nf-pl { display: grid; gap: 8px; margin-top: 10px; }
+.nf-pl-i { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--surface2); border: 1px solid transparent; color: inherit; font: inherit; cursor: pointer; }
+.nf-pl-i:hover { border-color: var(--brand); }
+.nf-pl-t { display: flex; justify-content: space-between; width: 100%; font-size: 15px; }
+.nf-pl-p { font-size: 13px; color: var(--ink2); }

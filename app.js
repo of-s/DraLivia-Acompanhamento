@@ -2387,7 +2387,11 @@
       case "pedirNota": modalPedirNota(el.dataset.pid || ""); break;
       case "editarNota": modalPedirNota("", id); break;
       case "verNota": modalNota(id); break;
-      case "nfMesma": { const n = S.notas.find(x => x.id === id); if (!n) break; S.f.nfBusca = n.nome; S.f.nfPor = "nome"; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); break; }
+      case "nfMesma": { const n = S.notas.find(x => x.id === id); if (!n) break; // lista com TODAS as pendentes da pessoa, de qualquer aba
+        const arr = mesmasNF(n).sort((a, b) => refNF(a).localeCompare(refNF(b)));
+        const onde = x => faltaNF(x).length ? `Falta: ${faltaNF(x).slice(0, 3).join(", ")}${faltaNF(x).length > 3 ? "…" : ""}` : "Com o contador";
+        abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0"><b>${esc(n.nome)}</b> tem ${arr.length} notas pendentes. Toque em uma para abrir.</p>
+          <div class="nf-pl">${arr.map(x => `<button class="nf-pl-i" data-action="verNota" data-id="${x.id}"><span class="nf-pl-t"><b>${dataBR(x.data_consulta) || "sem data"}</b><b>${reaisNF(totalNF(x))}</b></span><span class="nf-pl-p">${esc(rotuloNF(x.procedimento || ""))}${antigaNF(x) ? " · anterior a outubro" : ""}</span><span class="tag ${faltaNF(x).length ? "late" : "ok"}">${esc(onde(x))}</span></button>`).join("")}</div></div>`, "sheet", "Notas pendentes da paciente"); break; }
       case "cobradoNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const on = !n.cobrado_em;
         acao(() => DB.alterar("notas", id, { cobrado_em: on ? nowISO() : null, cobrado_por: on ? S.eu || null : null }), on ? "Marcado como cobrado ✓" : "Desmarcado"); break; }
       case "cobrarNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const h = waTexto(telNF(n), msgCobrarNF(n)); if (!h) { modalTelNF(n); break; }
