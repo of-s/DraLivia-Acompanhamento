@@ -1339,7 +1339,7 @@
   function msgNotasEmit(arr) {
     arr = [...arr].sort((a, b) => (parseInt(a.numero_nf) || 0) - (parseInt(b.numero_nf) || 0));
     const pns = [...new Set(arr.map(n => norm(primeiroNome(n.nome))))], pn = pns.length === 1 ? primeiroNome(arr[0].nome) : "";
-    const lin = n => `🧾 *NF ${n.numero_nf || "—"}*\n_${rotuloNF(n.procedimento)}_${n.data_consulta || totalNF(n) ? "\n" + [n.data_consulta && "📅 " + dataBR(n.data_consulta), totalNF(n) && "💰 " + reaisNF(totalNF(n))].filter(Boolean).join("  ·  ") : ""}`;
+    const lin = n => `🧾 *NF ${n.numero_nf || "—"}*\n_${rotuloNF(n.procedimento)}_${n.data_consulta || totalNF(n) ? "\n" + [n.data_consulta && "📅 " + dataBR(n.data_consulta), totalNF(n) && "💳 " + reaisNF(totalNF(n))].filter(Boolean).join("\n") : ""}`;
     return `Olá${pn ? ", *" + pn + "*" : ""}! 😊\n${arr.length === 1 ? "Segue a *nota fiscal* emitida" : `Seguem as *${arr.length} notas fiscais* emitidas`}${pn ? " em seu nome" : ""}:\n\n${arr.map(lin).join("\n\n")}\n\n_Qualquer dúvida, é só chamar!_`;
   }
   // emitidas: uma caixinha por pessoa, com todas as notas dela dentro
