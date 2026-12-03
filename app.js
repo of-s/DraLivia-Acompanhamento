@@ -1366,7 +1366,7 @@
   }
   // prévia do "Atualizar com a planilha": mostra o que vai mudar antes de gravar
   // abas da planilha: as puladas (sem o cabeçalho "Paciente", vazias…) aparecem como aviso; ocultas e "modelo" não
-  const abasPuladas = r => (r.abas || []).filter(a => !a.lida && !/oculta|modelo/.test(a.motivo || ""));
+  const abasPuladas = r => (r.abas || []).filter(a => !a.lida && !/oculta|modelo/.test(a.motivo || "") && /\d|\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)/.test(norm(a.aba))); // só abas de mês (não "Listas", "Parâmetros")
   const abasInfo = r => { if (!r.abas) return ""; const lidas = r.abas.filter(a => a.lida), pul = abasPuladas(r);
     return `${pul.map(a => `<div class="info warn">${ic("duv", "sm")}<span>Não li a aba <b>${esc(a.aba)}</b>: ${esc(a.motivo || "")}. Confira se ela tem a linha de títulos (Data, Paciente, Procedimento, Valor, Status, Nº NF).</span></div>`).join("")}
       <p class="dica-f">Abas lidas: ${lidas.map(a => `${esc(a.aba)} (${a.linhas || 0})`).join(" · ") || "nenhuma"}</p>`; };
