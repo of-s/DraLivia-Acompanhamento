@@ -1356,11 +1356,12 @@
   // tabela de valores (toque para preencher). Kit: o valor do kit vai no campo próprio.
   const PRECOS_NF = [
     [/^an[áa]lise/i, [[250, "Pix"], [300, "cartão"], [660, "pacote com 3"]]],
+    [/^consulta.*microsc/i, [[940, "consulta 690 + lâmina 250"], [740, "já pagou o sinal de R$ 200"]]],
     [/telemedicina/i, [[620, "à vista no Pix"], [690, "até 2x sem juros"]]],
     [/^consulta/i, [[690, "Pix ou dinheiro"], [740, "até 2x sem juros"], [850, "3x a 10x sem juros"]]]];
   function botoesValorNF(proc) {
     const t = (PRECOS_NF.find(([r]) => r.test(proc || "")) || [])[1]; if (!t) return "";
-    return `<span class="nf-vals-t">${/telemedicina/i.test(proc) ? "On-line" : /^an[áa]lise/i.test(proc) ? "Análise da lâmina" : "Presencial"}:</span>` + t.map(([v, l]) => `<button type="button" class="nf-val" data-action="nfValor" data-v="${v}"><b>R$ ${v}</b><small>${l}</small></button>`).join("");
+    return `<span class="nf-vals-t">${/telemedicina/i.test(proc) ? "On-line" : /^an[áa]lise/i.test(proc) ? "Análise da lâmina" : /microsc/i.test(proc) ? "Consulta + lâmina" : "Presencial"}:</span>` + t.map(([v, l]) => `<button type="button" class="nf-val" data-action="nfValor" data-v="${v}"><b>R$ ${v}</b><small>${l}</small></button>`).join("");
   }
   function modalPedirNota(pid, id) {
     const n0 = id ? S.notas.find(x => x.id === id) : null; pid = n0 ? n0.paciente_id : pid;
@@ -1389,12 +1390,21 @@
     </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}${n0 ? "Salvar" : "Enviar para o contador"}</button></div></form>`, "sheet", n0 ? "Editar pedido de nota" : "Pedir nota fiscal");
   }
   // último pedido e aviso de repetição
+  // notas da mesma pessoa: pela ficha, pelo CPF ou pelo nome (quando a nota não está ligada a uma ficha)
+  const notasDaPessoa = pid => { const p = pac(pid) || {}, c = so(p.cpf), k = norm(p.nome || "");
+    return S.notas.filter(n => n.paciente_id === pid || (c.length === 11 && so(n.cpf) === c) || (!n.paciente_id && k && norm(n.nome) === k)); };
+  const ehSinalNF = n => /^sinal/i.test(n.procedimento || "");
+  // ao pedir uma nota nova: mostra o que a pessoa teve recentemente (ex.: pagou o sinal de R$ 200)
   function histNF(pid) {
-    const arr = S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""));
+    const arr = notasDaPessoa(pid).sort((a, b) => refNF(b).localeCompare(refNF(a)));
     if (!arr.length) return "";
-    const u = arr[0], dias = Math.floor((Date.now() - new Date(u.pedida_em)) / D), rec = dias <= 30;
-    return `<div class="${rec ? "warn-nf" : "info"}">${rec ? `<b>⚠️ Pedido de nota há ${dias <= 0 ? "menos de 1 dia" : dias + " " + plural(dias, "dia", "dias")}</b><br>` : "📋 Último pedido: "}${dataBR((u.pedida_em || "").slice(0, 10))} · ${esc(u.procedimento)} · ${reaisNF(u.valor)} · ${u.status === "emitida" ? `<span class="ok-t">NF ${esc(u.numero_nf || "")} emitida</span>` : "pendente"}${rec ? "<br>Confira antes de pedir de novo." : ""}
-      ${arr.length > 1 ? `<div class="small">Anteriores: ${arr.slice(1, 4).map(n => `${dm(n.pedida_em)}${n.numero_nf ? " (NF " + esc(n.numero_nf) + ")" : ""}`).join(" · ")}</div>` : ""}</div>`;
+    const diasDe = n => Math.floor((Date.now() - new Date(refNF(n) + "T12:00")) / D);
+    const rec = arr.filter(n => diasDe(n) <= 120);
+    const sinal = rec.find(n => ehSinalNF(n) && !rec.some(x => !ehSinalNF(x) && !/^an[áa]lise/i.test(x.procedimento || "") && x.data_consulta && x.data_consulta >= refNF(n)));
+    const lin = n => `<li><b>${dataBR(refNF(n))}</b> · ${esc(n.procedimento)} · ${reaisNF(totalNF(n))} · ${n.status === "emitida" ? `<span class="ok-t">NF ${esc(n.numero_nf || "")}</span>` : "pendente"}</li>`;
+    return (sinal ? `<div class="warn-nf"><b>💡 Pagou o sinal de ${reaisNF(sinal.valor)} em ${dataBR(refNF(sinal))}</b><br>Na nota da consulta, desconte o sinal: consulta + lâmina 940 → <b>740</b>; só consulta 690 → <b>490</b>.</div>` : "") +
+      (rec.length ? `<div class="${rec.some(n => diasDe(n) <= 30) ? "warn-nf" : "info"}"><b>⚠️ ${rec.length === 1 ? "Já tem 1 nota recente" : `Já tem ${rec.length} notas recentes`} desta pessoa</b><ul class="nf-rec">${rec.slice(0, 5).map(lin).join("")}</ul>Confira antes de pedir de novo.</div>`
+        : `<div class="info">📋 Última nota: ${dataBR(refNF(arr[0]))} · ${esc(arr[0].procedimento)} · ${reaisNF(totalNF(arr[0]))}</div>`);
   }
   // lista de notas na ficha da paciente
   function notasDaPaciente(pid) {
@@ -1405,6 +1415,18 @@
   // mesma pessoa: pelo CPF; sem CPF, pela ficha ou pelo nome
   const mesmasNF = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
     return S.notas.filter(x => x.status === "pendente" && (x.id === n.id || (n.paciente_id && x.paciente_id === n.paciente_id) || (c && so(x.cpf) === c) || (!n.paciente_id && !c && norm(x.nome) === k))); };
+  // confere o valor com a tabela (de outubro em diante). Também valem:
+  // · consulta menos o sinal de R$ 200; · complemento: consulta menos a lâmina já paga (250, ou 220 quando veio do pacote de 3);
+  // · on-line antiga R$ 600; · valor conferido à mão (ex.: desconto da Dra.)
+  function valorForaNF(n) {
+    if (n.status !== "pendente" || antigaNF(n) || n.valor == null || n.valor === "" || ehSinalNF(n) || n.valor_conferido) return false;
+    const t = (PRECOS_NF.find(([r]) => r.test(n.procedimento || "")) || [])[1]; if (!t) return false;
+    const v = Number(n.valor), ok = t.map(x => x[0]);
+    if (/^consulta.*microsc/i.test(n.procedimento)) ok.push(990, 1100, 490, 540, 650);
+    if (/telemedicina/i.test(n.procedimento)) ok.push(600);
+    if (!/^an[áa]lise/i.test(n.procedimento)) ok.push(...ok.flatMap(x => [x - 200, x - 250, x - 220]));
+    return !ok.includes(v);
+  }
   function linhaNF(n) {
     const qtd = n.status === "pendente" ? mesmasNF(n).length : 0;
     const falta = faltaNF(n), emit = n.status === "emitida", extra = emit || ehContador() ? [] : extrasNF(n), tom = emit ? "ok" : falta.length ? "late" : "soon";
@@ -1420,6 +1442,7 @@
       ${!emit && (falta.length || extra.length) && !ehContador() && !S.espiar ? `<div class="nf-c-acts">${pedidoPaciente(n).length ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}${n.cobrado_em ? "Cobrar de novo" : "Cobrar no WhatsApp"}</span>` : ""}
         <span class="msg-tog ${n.cobrado_em ? "on" : ""}" data-action="cobradoNF" data-id="${n.id}" role="button" aria-pressed="${!!n.cobrado_em}" title="${n.cobrado_em ? "toque para desmarcar" : "toque quando cobrar"}">${ic(n.cobrado_em ? "check" : "wa", "xs")}${n.cobrado_em ? "Cobrado " + quandoCurto(n.cobrado_em) : "Já cobrei?"}</span>
         <span class="btn sm nf-atual" data-action="editarNota" data-id="${n.id}" role="button">${ic("edit", "sm")}Atualizar dados</span></div>` : ""}
+      ${valorForaNF(n) && !ehContador() ? `<div class="nf-c-tags"><span class="tag soon nf-conf" data-action="valorConferidoNF" data-id="${n.id}" role="button" title="Tabela: análise 250/300/660 · on-line 620/690 · presencial 690/740/850 · consulta + lâmina 940 (740 com sinal) · complemento: consulta − 250 ou − 220. Toque se o valor estiver certo (ex.: desconto da Dra.)">confira o valor · toque se estiver certo</span></div>` : ""}
       ${status || n.pagador_nome ? `<div class="nf-c-tags">${status}${n.pagador_nome ? `<span class="tag">pago por ${esc(primeiroNome(n.pagador_nome))}</span>` : ""}</div>` : ""}
     </button>`;
   }
@@ -2274,6 +2297,8 @@
         abrirWA(h); break; }
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
+      case "valorConferidoNF": { const n = S.notas.find(x => x.id === id); if (!n) break;
+        DB.alterar("notas", id, { valor_conferido: true }).then(() => { n.valor_conferido = true; render(true); toast("✓ Valor conferido"); }).catch(er => toast("⚠️ " + er.message)); break; }
       case "nfValor": { const i = el.closest("form") && el.closest("form").querySelector("[name=valor]"); if (i) { i.value = el.dataset.v; el.parentNode.querySelectorAll(".nf-val").forEach(x => x.classList.toggle("on", x === el)); } break; }
       case "nfPuxarPac": { const p = pac(id), f = el.closest("form"); if (p && f) puxarPacNF(f, p); break; }
       case "baixarNF": fecharModal(); baixarNF(); break;

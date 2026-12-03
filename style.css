@@ -1389,3 +1389,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 .nf-val { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 11px; border-radius: 11px; border: 1.5px solid var(--line); background: var(--surface); font: inherit; color: var(--ink); cursor: pointer; }
 .nf-val b { font-size: 14px; } .nf-val small { font-size: 11px; color: var(--muted); }
 .nf-val.on { border-color: var(--brand); background: var(--brand-tint); }
+.nf-rec { margin: 6px 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }

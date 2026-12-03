@@ -265,3 +265,6 @@ alter table public.notas add column if not exists cobrado_em timestamptz, add co
 -- data de nascimento (cobrada junto com CPF e e-mail; não segura a nota)
 alter table pacientes add column if not exists nascimento date;
 alter table notas add column if not exists nascimento date;
+
+-- valor fora da tabela já conferido pela equipe (ex.: desconto da Dra.)
+alter table notas add column if not exists valor_conferido boolean not null default false;
