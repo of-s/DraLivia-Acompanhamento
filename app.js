@@ -2366,11 +2366,13 @@
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "waSoltoNF": { const n = S.notas.find(x => x.id === id), l = n && waLink(telNF(n)); if (l) abrirWA(l); break; }
       case "planilhaNF": { if (!DB.planilha) { toast("A planilha só funciona no app on-line."); break; } el.disabled = true; toast("Lendo a planilha…");
-        DB.planilha({ acao: "ver" }).then(modalPlanilha).catch(e => toast("⚠️ " + e.message)).finally(() => { el.disabled = false; }); break; }
+        DB.planilha({ acao: "ver" }).then(r => { if (r.baixas.length + r.emitidas.length + r.pedidos.length) modalPlanilha(r); else toast("Sem importação · tá tudo atualizado ✓"); }).catch(e => toast("⚠️ " + e.message)).finally(() => { el.disabled = false; }); break; }
       case "planilhaAplicar": { el.disabled = true; el.textContent = "Atualizando…";
         const esc2 = [...document.querySelectorAll(".pl-ck:checked")].map(c => c.value);
         if (!esc2.length) { toast("Nada marcado."); el.disabled = false; el.textContent = "Atualizar os marcados"; break; }
-        acao(async () => { await DB.planilha({ acao: "aplicar", escolhidos: esc2 }); fecharModal(); }, `App atualizado com a planilha ✓ (${esc2.length})`); break; }
+        let feitas = null;
+        acao(async () => { const r = await DB.planilha({ acao: "aplicar", escolhidos: esc2 }); feitas = Number(r && r.gravados) || 0; fecharModal(); })
+          .then(() => { if (feitas == null) { el.disabled = false; el.textContent = "Atualizar os marcados"; return; } toast(feitas ? `${feitas} ${feitas === 1 ? "importada" : "importadas"} da planilha ✓` : "Sem importação · tá tudo atualizado ✓"); }); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "copiarNotasEmit": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgNotasEmit(emitidasDaPessoa(n)), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarIdsEmit": { const ids = (el.dataset.ids || "").split(","), arr = S.notas.filter(n => ids.includes(n.id)).sort((a, b) => refNF(a).localeCompare(refNF(b)));
