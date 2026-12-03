@@ -1332,6 +1332,15 @@
   }
   const abrirWA = h => { if (h.startsWith("whatsapp://")) location.href = h; else window.open(h, "_blank", "noopener"); };
   // paciente sem celular cadastrado: pede o número, guarda na nota (e na ficha, se estiver vazia) e abre o WhatsApp
+  // mensagem com as notas já emitidas da paciente (número, o que é, data e valor)
+  const rotuloNF = p => { p = p || ""; return /^an[áa]lise/i.test(p) ? "Análise de lâmina" : /^sinal/i.test(p) ? "Sinal da consulta" : /telemedicina/i.test(p) ? "Consulta on-line" : /kit/i.test(p) ? "Consulta + kit coleta" : /microsc/i.test(p) ? "Consulta + análise de lâmina" : /^consulta/i.test(p) ? "Consulta ginecológica" : /não informado/i.test(p) ? "Atendimento" : p; };
+  const emitidasDaPessoa = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
+    return S.notas.filter(x => x.status === "emitida" && (x.id === n.id || (n.paciente_id && x.paciente_id === n.paciente_id) || (c && so(x.cpf) === c) || norm(x.nome) === k)).sort((a, b) => refNF(a).localeCompare(refNF(b))); };
+  function msgNotasEmit(arr) {
+    const nomes = [...new Set(arr.map(n => norm(n.nome)))], pn = nomes.length === 1 ? primeiroNome(arr[0].nome) : "";
+    const lin = n => `• NF ${n.numero_nf || "—"} · ${rotuloNF(n.procedimento)}${n.data_consulta ? " · " + dataBR(n.data_consulta) : ""}${totalNF(n) ? " · " + reaisNF(totalNF(n)) : ""}`;
+    return `Olá${pn ? ", " + pn : ""}! 😊\n${arr.length === 1 ? "Segue a nota fiscal emitida" : "Seguem as notas fiscais emitidas"}${pn ? " em seu nome" : ""}:\n\n${arr.map(lin).join("\n")}\n\nQualquer dúvida, é só chamar!`;
+  }
   function modalTelNF(n) {
     abrirModal(`<form class="sh-form" data-form="telNF"><input type="hidden" name="id" value="${n.id}"/><div class="sh-b"><div class="form">
       <p class="expl">${esc(primeiroNome(n.nome))} não tem celular cadastrado. Digite o WhatsApp dela para mandar a cobrança (fica salvo para as próximas).</p>
@@ -1478,6 +1487,7 @@
       <div class="nf-top"><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="Buscar nome ou nº da nota" value="${esc(S.f.nfBusca || "")}" autocomplete="off"/></div>
       <button class="btn" data-action="baixarNFmenu">${ic("baixar", "sm")}Baixar</button></div>
       <p class="expl">${TXT[k]}</p>
+      ${k === "emitidas" && q && arr.length && !cont ? `<div class="nf-env-b nf-env-busca"><button class="btn sm" data-action="copiarBuscaEmit">${ic("lista", "sm")}Copiar mensagem com ${arr.length === 1 ? "esta nota" : `as ${arr.length} notas`}</button></div>` : ""}
       ${arr.length && k === "antigas" ? [["Faltam dados", arr.filter(n => faltaNF(n).length)], ["Com o contador", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
         : arr.length && k === "faltam" ? [["Faltam dados da nota", arr.filter(n => faltaNF(n).length)], ["Já com o contador · só cobrar e-mail ou nascimento", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, [...g].sort((a, b) => !!a.cobrado_em - !!b.cobrado_em)]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
         : arr.length ? `<div class="nf-lista">${(k === "emitidas" && !q ? arr.slice(0, 60) : arr).map(linhaNF).join("")}</div>${k === "emitidas" && !q && arr.length > 60 ? `<p class="expl nf-mais">Mostrando as 60 mais recentes de ${arr.length}. Para achar uma nota mais antiga, busque pelo nome.</p>` : ""}` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
@@ -1493,6 +1503,7 @@
       <div class="nf-sec">Descrição do serviço</div><div class="nf-desc">${esc(desc)}<div><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(desc)}">copiar descrição</button></div></div>
       ${n.obs ? `<div class="info">${ic("duv", "sm")}<span>${esc(n.obs)}</span></div>` : ""}
       ${n.status === "pendente" && !falta.length ? `<form class="nf-emit" data-form="emitirNF"><input type="hidden" name="id" value="${n.id}"/><input name="numero_nf" inputmode="numeric" placeholder="Nº da NF" required autocomplete="off"/><button class="btn pri" type="submit">${ic("check", "sm")}Emitida</button></form>` : ""}
+      ${n.status === "emitida" && !cont ? (() => { const E = emitidasDaPessoa(n), h = waTexto(telNF(n), msgNotasEmit(E)); return `<div class="nf-sec">Mandar para a paciente</div><div class="nf-box nf-env"><p class="expl">${E.length === 1 ? "1 nota emitida" : `${E.length} notas emitidas`} desta paciente: ${E.map(x => "NF " + esc(x.numero_nf || "")).join(", ")}</p><div class="nf-env-b"><button type="button" class="btn sm" data-action="copiarNotasEmit" data-id="${n.id}">${ic("lista", "sm")}Copiar mensagem</button>${h ? `<a class="btn wa-ag sm" href="${esc(h)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div></div>`; })() : ""}
       ${n.status === "emitida" ? `<button class="lnk" data-action="desfazerNF" data-id="${n.id}">${ic("reabrir", "xs")}voltar para "para emitir"</button>` : ""}
       ${!cont ? `<div style="text-align:center;margin-top:10px"><button class="btn sm" data-action="editarNota" data-id="${n.id}">${ic("edit", "sm")}Editar pedido</button></div>` : ""}
       <p class="dica-f" style="margin-top:12px">Prestador: ${NF_FIXO.prestador}</p></div>`, "sheet", "Nota fiscal");
@@ -2310,6 +2321,9 @@
         abrirWA(h); break; }
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
+      case "copiarNotasEmit": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgNotasEmit(emitidasDaPessoa(n)), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
+      case "copiarBuscaEmit": { const q = norm(S.f.nfBusca || ""), qd = so(q); const arr = nfEmitidas().filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q) || (qd.length >= 3 && so(n.cpf).includes(qd))).sort((a, b) => refNF(a).localeCompare(refNF(b)));
+        if (arr.length) copiarTexto(msgNotasEmit(arr), `Mensagem com ${arr.length} ${arr.length === 1 ? "nota" : "notas"} copiada ✓`); break; }
       case "valorConferidoNF": { const n = S.notas.find(x => x.id === id); if (!n) break;
         DB.alterar("notas", id, { valor_conferido: true }).then(() => { n.valor_conferido = true; render(true); toast("✓ Valor conferido"); }).catch(er => toast("⚠️ " + er.message)); break; }
       case "nfValor": { const i = el.closest("form") && el.closest("form").querySelector("[name=valor]"); if (i) { i.value = el.dataset.v; el.parentNode.querySelectorAll(".nf-val").forEach(x => x.classList.toggle("on", x === el)); } break; }

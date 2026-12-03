@@ -1405,3 +1405,6 @@ button.pc-q { cursor: pointer; }
 .pc-q.tot { background: var(--ink); color: var(--bg, #fff); box-shadow: none; }
 .pc-q.tot small { color: color-mix(in srgb, var(--bg, #fff) 70%, transparent); }
 .pc-ant { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 16px; padding: 10px 14px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; color: var(--ink2); }
+.nf-env .expl{margin:0 0 8px}
+.nf-env-b{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.nf-env-busca{justify-content:flex-start;margin:-4px 0 12px}
