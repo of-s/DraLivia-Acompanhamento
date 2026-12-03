@@ -1420,7 +1420,7 @@
     const val = k => esc(base[k] == null ? "" : base[k]);
     const v = n0 || {};
     abrirModal(`<form class="sh-form" data-form="pedirNota">${n0 ? `<input type="hidden" name="id" value="${n0.id}"/>` : ""}<div class="sh-b"><div class="form">
-      ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><label>Nome da paciente (como sai na nota)<input name="nome_nota" required value="${esc(n0.nome || "")}" autocomplete="off" data-nf-nome/></label><div class="nf-sug" id="nfSug">${pid ? `<span class="nf-lig">${ic("check", "xs")}Ligada ao cadastro de ${esc((pac(pid) || {}).nome || "")}</span>` : ""}</div>` : picker(pid)}
+      ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><label>Nome da paciente (como sai na nota)<input name="nome_nota" required value="${esc(n0.nome || "")}" autocomplete="off" data-nf-nome/></label><div class="nf-sug" id="nfSug">${pid ? (() => { const nc = ((pac(pid) || {}).nome || "").trim(); return `<span class="nf-lig">${ic("check", "xs")}Ligada ao cadastro de ${esc(nc)}</span>${nc && norm(nc) !== norm(n0.nome) ? ` <button type="button" class="nf-cp" data-action="nfNomeCompleto" data-v="${esc(nc)}">usar nome completo</button>` : ""}`; })() : ""}</div>` : picker(pid)}
       <div id="nfHist">${pid && !n0 ? histNF(pid) : ""}</div>
       <div class="campo"><span class="rot">Procedimento (nome oficial da NF)</span><div class="nf-proc">${NF_PROC.map((x, i) => `<label class="ma-ch"><input type="radio" name="procedimento" value="${esc(x)}" ${(v.procedimento || (n0 ? "" : base.procedimento) || NF_PROC[0]) === x ? "checked" : ""}/><span><b>${esc(x)}</b></span></label>`).join("")}</div></div>
       <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta <small style="font-weight:600;color:var(--muted)">(análise: do pagamento)</small><input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
@@ -2399,6 +2399,7 @@
       case "valorConferidoNF": { const n = S.notas.find(x => x.id === id); if (!n) break;
         DB.alterar("notas", id, { valor_conferido: true }).then(() => { n.valor_conferido = true; render(true); toast("✓ Valor conferido"); }).catch(er => toast("⚠️ " + er.message)); break; }
       case "nfValor": { const i = el.closest("form") && el.closest("form").querySelector("[name=valor]"); if (i) { i.value = el.dataset.v; el.parentNode.querySelectorAll(".nf-val").forEach(x => x.classList.toggle("on", x === el)); } break; }
+      case "nfNomeCompleto": { const i = el.closest("form") && el.closest("form").querySelector("[name=nome_nota]"); if (i) { i.value = el.dataset.v; el.remove(); toast("✓ Nome completo colocado · confira e salve"); } break; }
       case "nfPuxarPac": { const p = pac(id), f = el.closest("form"); if (p && f) puxarPacNF(f, p); break; }
       case "baixarNF": fecharModal(); baixarNF(); break;
       case "baixarNFpdf": fecharModal(); baixarNFpdf(); break;
