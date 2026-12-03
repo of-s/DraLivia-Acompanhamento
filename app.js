@@ -1414,22 +1414,27 @@
     </button>`;
   }
   function vNotas() {
-    const cont = ehContador(), F = nfFaltam(), P = nfPendentes(), E = nfEmitidas(), X = cont ? [] : nfSoCobrar(), SD = cont ? [] : nfSemData(), Fc = F.filter(n => !soFaltaData(n));
-    const abas = cont ? [["emitir", "Para emitir", P.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "A cobrar", Fc.length + X.length], ["semdata", "Aguardando consulta", SD.length], ["emitidas", "Emitidas", null]];
+    const cont = ehContador(), nova = n => cont || !antigaNF(n), E = nfEmitidas();
+    // as anteriores a outubro ficam numa aba só delas (a equipe e a Dra.); o contador vê tudo junto
+    const F = nfFaltam().filter(nova), P = nfPendentes().filter(nova), X = cont ? [] : nfSoCobrar().filter(nova), SD = cont ? [] : nfSemData().filter(nova), Fc = F.filter(n => !soFaltaData(n));
+    const ANT = cont ? [] : S.notas.filter(n => n.status === "pendente" && antigaNF(n)).sort((a, b) => refNF(a).localeCompare(refNF(b)));
+    const abas = cont ? [["emitir", "Para emitir", P.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "A cobrar", Fc.length + X.length], ["semdata", "Aguardando consulta", SD.length], ["emitidas", "Emitidas", null], ["antigas", "Anteriores a outubro", ANT.length]];
     if (!abas.some(a => a[0] === S.f.nf)) S.f.nf = !cont && F.length && !P.length ? "faltam" : "emitir";
     const k = S.f.nf, q = norm(S.f.nfBusca || "");
-    let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : E;
+    let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : k === "antigas" ? ANT : E;
     if (q) { const qd = so(q); arr = arr.filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q) || (qd.length >= 3 && so(n.cpf).includes(qd))); }
     const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis).",
-      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento.", emitidas: "Notas já emitidas, com o número.",
+      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento. As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número.",
+      antigas: "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
       semdata: "Pagaram (sinal ou consulta) e estão esperando a lâmina chegar para agendar. Quando marcar a consulta, toque em Atualizar dados e coloque a data: aí a nota segue para o contador." };
     return `<div class="narrow">${cont ? "" : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
       ${chips("nf", abas)}
       <div class="nf-top"><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="Buscar nome ou nº da nota" value="${esc(S.f.nfBusca || "")}" autocomplete="off"/></div>
       <button class="btn" data-action="baixarNFmenu">${ic("baixar", "sm")}Baixar</button></div>
       <p class="expl">${TXT[k]}</p>
-      ${arr.length && k === "faltam" ? [["De outubro em diante", arr.filter(n => faltaNF(n).length && !antigaNF(n))], ["Anteriores a outubro", arr.filter(n => faltaNF(n).length && antigaNF(n))], ["Já com o contador · só cobrar e-mail ou nascimento", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, [...g].sort((a, b) => !!a.cobrado_em - !!b.cobrado_em)]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
-        : arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
+      ${arr.length && k === "antigas" ? [["Faltam dados", arr.filter(n => faltaNF(n).length)], ["Com o contador", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
+        : arr.length && k === "faltam" ? [["Faltam dados da nota", arr.filter(n => faltaNF(n).length)], ["Já com o contador · só cobrar e-mail ou nascimento", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, [...g].sort((a, b) => !!a.cobrado_em - !!b.cobrado_em)]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
+        : arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
   function modalNota(id) {
@@ -1501,7 +1506,7 @@
   }
   // quadradinho no "Tudo em aberto": resumo das notas fiscais
   function catSemData() {
-    if (!S.notas || ehContador()) return ""; const arr = nfSemData(); if (!arr.length) return "";
+    if (!S.notas || ehContador()) return ""; const arr = nfSemData().filter(n => !antigaNF(n)); if (!arr.length) return "";
     const nomes = arr.slice(0, 3).map(n => esc(primeiroNome(n.nome))).join(", ") + (arr.length > 3 ? ` +${arr.length - 3}` : "");
     return `<button class="cat cat-nf ty-lam" data-action="tile" data-tab="notas" data-k="nf" data-v="semdata"><span class="bol">${ic("cal", "sm")}</span><b>${arr.length}</b><span class="l">Aguardando data da consulta</span>
       <span class="nf-q"><span class="ant">pagaram e esperam a lâmina para agendar</span><span class="nf-nomes">${nomes}</span></span></button>`;
@@ -1509,7 +1514,7 @@
   function catNF() {
     if (!S.notas) return "";
     const P = nfPendentes(), F = nfFaltam(), tot = P.length + F.length; if (!tot) return "";
-    const X = ehContador() ? [] : nfSoCobrar();
+    const X = ehContador() ? [] : nfSoCobrar().filter(n => !antigaNF(n));
     const Pn = P.filter(n => !antigaNF(n)), atr = Pn.filter(atrasadaNF).length, Fn = F.filter(n => !antigaNF(n) && !soFaltaData(n)).length, Sd = F.filter(n => !antigaNF(n) && soFaltaData(n)).length, ant = [...P, ...F].filter(antigaNF).length;
     const l = (n, t, c = "") => n ? `<span class="${c}"><b>${n}</b>${t}</span>` : "";
     return `<button class="cat cat-nf ty-pag" data-action="tile" data-tab="notas" data-k="nf" data-v="${F.length || X.length ? "faltam" : "emitir"}"><span class="bol">${ic("nf", "sm")}</span><b>${tot}</b><span class="l">Notas fiscais pendentes</span>
