@@ -104,6 +104,13 @@
         }
       },
       // Cotação na SuperFrete pela função "frete" do Supabase (o token fica guardado lá, não no site)
+      // "Atualizar com a planilha": função "planilha" do Supabase lê a planilha de NF do Google e compara com o app
+      async planilha(dados) {
+        const { data, error } = await sb.functions.invoke("planilha", { body: dados });
+        if (error) { let m = error.message; try { const j = await error.context.json(); m = j.erro || m; } catch (e) { } throw new Error(m); }
+        if (data && data.erro) throw new Error(data.erro);
+        return data;
+      },
       async frete(dados) {
         const { data, error } = await sb.functions.invoke("frete", { body: dados });
         if (error) { let m = error.message; try { const j = await error.context.json(); m = j.erro || m; } catch (e) { } throw new Error(m); }
@@ -1355,6 +1362,18 @@
       <div class="nf-grp-l">${g.map(n => `<button class="nf-grp-i" data-action="verNota" data-id="${n.id}"><b>NF ${esc(n.numero_nf || "—")}</b><span>${esc(rotuloNF(n.procedimento))}</span><small>${n.data_consulta ? dataBR(n.data_consulta) : "sem data"}</small><em>${totalNF(n) ? reaisNF(totalNF(n)) : ""}</em></button>`).join("")}</div>
       ${cont ? "" : `<div class="nf-env-b nf-grp-b"><button class="btn sm" data-action="copiarIdsEmit" data-ids="${ids}">${ic("lista", "sm")}Copiar mensagem</button>${h ? `<a class="btn wa-ag sm" href="${esc(h)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div>`}</div>`;
   }
+  // prévia do "Atualizar com a planilha": mostra o que vai mudar antes de gravar
+  function modalPlanilha(r) {
+    const tot = r.baixas.length + r.emitidas.length + r.pedidos.length;
+    const lin = x => `<li><b>${esc(x.nome)}</b><span>${esc(rotuloNF(x.proc))}${x.valor != null ? " · " + reaisNF(x.valor) : ""}${x.data ? " · " + dataBR(x.data) : ""}${x.nf ? ` · <i>NF ${esc(x.nf)}</i>` : ""}</span></li>`;
+    const sec = (t, sub, a) => a.length ? `<div class="nf-sec">${t} <span class="q">${a.length}</span></div><p class="dica-f">${sub}</p><ul class="pl-lista">${a.slice(0, 60).map(lin).join("")}${a.length > 60 ? `<li class="pl-mais">+ ${a.length - 60}</li>` : ""}</ul>` : "";
+    abrirModal(`<div class="sh-b">${tot ? `<p class="expl">Li ${r.lidas} linhas da planilha. Confira o que vai mudar no app:</p>
+      ${sec("Dar baixa (já emitidas)", "Estavam pendentes no app e a planilha já tem o número da nota.", r.baixas)}
+      ${sec("Notas emitidas novas", "Têm número na planilha e ainda não estavam no app.", r.emitidas)}
+      ${sec("Pedidos novos", "Estão na planilha sem número e o app ainda não tinha. Entram como pendentes.", r.pedidos)}`
+      : `<div class="vazio-pl">✨ <b>Tudo em dia</b><p class="expl">Li ${r.lidas} linhas da planilha e o app já tem tudo.</p></div>`}</div>
+      ${tot ? `<div class="sh-f"><button class="btn pri big" data-action="planilhaAplicar">${ic("check", "sm")}Confirmar e atualizar</button></div>` : ""}`, "sheet", "Atualizar com a planilha");
+  }
   function modalTelNF(n) {
     abrirModal(`<form class="sh-form" data-form="telNF"><input type="hidden" name="id" value="${n.id}"/><div class="sh-b"><div class="form">
       <p class="expl">${esc(primeiroNome(n.nome))} não tem celular cadastrado. Digite o WhatsApp dela para mandar a cobrança (fica salvo para as próximas).</p>
@@ -1505,7 +1524,7 @@
       faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento. As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número (inclui as da planilha). Busque pelo nome da paciente ou pelo nº da nota.",
       antigas: "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
       semdata: "Pagaram (sinal ou consulta) e estão esperando a lâmina chegar para agendar. Quando marcar a consulta, toque em Atualizar dados e coloque a data: aí a nota segue para o contador." };
-    return `<div class="narrow">${cont ? painelContador() : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
+    return `<div class="narrow">${cont ? painelContador() : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button>${S.espiar ? "" : `<button class="btn" data-action="planilhaNF" title="Traz para o app as notas e pedidos lançados na planilha do Google">${ic("reabrir", "sm")}Atualizar com a planilha</button>`}</div>`}
       ${chips("nf", abas)}
       <div class="nf-top"><div class="nf-busca"><select id="nfPor" aria-label="Pesquisar por">${Object.entries(BUSCA_NF).map(([v, [t]]) => `<option value="${v}" ${(S.f.nfPor || "nome") === v ? "selected" : ""}>${t}</option>`).join("")}</select><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="${(BUSCA_NF[S.f.nfPor] || BUSCA_NF.nome)[1]}" value="${esc(S.f.nfBusca || "")}" ${S.f.nfPor === "nome" || !S.f.nfPor ? "" : 'inputmode="numeric"'} autocomplete="off"/></div></div>
       <button class="btn" data-action="baixarNFmenu">${ic("baixar", "sm")}Baixar</button></div>
@@ -2346,6 +2365,10 @@
         abrirWA(h); break; }
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "waSoltoNF": { const n = S.notas.find(x => x.id === id), l = n && waLink(telNF(n)); if (l) abrirWA(l); break; }
+      case "planilhaNF": { if (!DB.planilha) { toast("A planilha só funciona no app on-line."); break; } el.disabled = true; toast("Lendo a planilha…");
+        DB.planilha({ acao: "ver" }).then(modalPlanilha).catch(e => toast("⚠️ " + e.message)).finally(() => { el.disabled = false; }); break; }
+      case "planilhaAplicar": { el.disabled = true; el.textContent = "Atualizando…";
+        acao(async () => { const r = await DB.planilha({ acao: "aplicar" }); fecharModal(); S.ultPl = r.baixas.length + r.emitidas.length + r.pedidos.length; }, "App atualizado com a planilha ✓"); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "copiarNotasEmit": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgNotasEmit(emitidasDaPessoa(n)), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarIdsEmit": { const ids = (el.dataset.ids || "").split(","), arr = S.notas.filter(n => ids.includes(n.id)).sort((a, b) => refNF(a).localeCompare(refNF(b)));

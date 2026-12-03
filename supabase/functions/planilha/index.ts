@@ -1,0 +1,119 @@
+// Botão "Atualizar com a planilha" (aba Notas fiscais).
+// Lê a planilha de NF do Google (por um Apps Script publicado nela, protegido por um código secreto)
+// e compara com as notas do app:
+//  - nota com nº na planilha que o app ainda não tem: se havia o pedido pendente no app, dá baixa (vira emitida);
+//    se não havia, entra como emitida;
+//  - linha sem nº (pedido) que o app não tem: entra como pedido pendente.
+// acao "ver" só mostra o que vai mudar; acao "aplicar" grava. Só a Dra. e a equipe podem usar.
+// Link do Apps Script e código secreto: tabela config_privada (planilha_url, planilha_token), sem acesso pelo site.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const URL_SB = Deno.env.get("SUPABASE_URL")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const PODE: Record<string, string> = { "livia@consultorio-livia.app": "Dra. Lívia", "equipe@consultorio-livia.app": "Equipe" };
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const rest = (path: string, init: RequestInit = {}) => fetch(`${URL_SB}/rest/v1/${path}`, { ...init, headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", Prefer: "return=minimal", ...(init.headers || {}) } });
+
+// lê tudo, de 1000 em 1000 (limite do servidor)
+async function todos<T>(path: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; ; i += 1000) { const a = await (await rest(path, { headers: { Range: `${i}-${i + 999}` } })).json(); if (!Array.isArray(a)) break; out.push(...a); if (a.length < 1000) break; }
+  return out;
+}
+const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+// nome sem anotações (ex.: "Fulana (nota pendente)", "Fulana - ", "Fulana Cpf 000...")
+const chaveNome = (s: unknown) => norm(s).replace(/\(.*?\)/g, " ").replace(/\bcpf\b.*$/, " ").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+const numerosNF = (s: unknown) => (String(s ?? "").match(/\d{3,}/g) || []);
+const PROC = {
+  analise: "Análise Microscópica do Conteúdo Vaginal", sinal: "Sinal para Agendamento de Consulta", tele: "Consulta Ginecológica (Telemedicina)",
+  kit: "Consulta Ginecológica + Disponibilização de kit Coleta", acomp: "Consulta Ginecológica (Acompanhamento Ginecológico com Avaliação Microscópica do Conteúdo Vaginal)",
+  exame: "Consulta Ginecológica (Exame Microscópico do Conteúdo Vaginal)", consulta: "Consulta Ginecológica",
+};
+function canonProc(p: string) {
+  const n = norm(p); if (!n) return "Não informado na planilha";
+  if (/^analise/.test(n)) return PROC.analise; if (/^sinal/.test(n)) return PROC.sinal; if (/telemedicina|on-?line/.test(n)) return PROC.tele;
+  if (/kit/.test(n)) return PROC.kit; if (/acompanhamento/.test(n)) return PROC.acomp; if (/microsc/.test(n)) return PROC.exame; if (/^consulta/.test(n)) return PROC.consulta;
+  return p.trim();
+}
+const mesmoNome = (a: string, b: string) => !!a && !!b && (a === b || (a.length >= 8 && b.length >= 8 && (a.startsWith(b) || b.startsWith(a))));
+
+type Linha = { aba: string; linha: number; data: string; nome: string; proc: string; valor: number | null; status: string; nf: string; obs: string };
+type Nota = { id: string; nome: string; procedimento: string; valor: number | null; data_consulta: string | null; status: string; numero_nf: string | null; paciente_id: string | null };
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const u = await fetch(`${URL_SB}/auth/v1/user`, { headers: { Authorization: req.headers.get("Authorization") ?? "", apikey: ANON } });
+    const email = u.ok ? String((await u.json()).email) : "", quem = PODE[email];
+    if (!quem) return json({ erro: "Só a Dra. e a equipe podem atualizar com a planilha." }, 403);
+    const b = await req.json().catch(() => ({}));
+    const aplicar = b.acao === "aplicar";
+
+    // link e código ficam na tabela config_privada (só esta função lê) ou nos segredos da função
+    const cfg: { chave: string; valor: string }[] = await (await rest("config_privada?select=chave,valor&chave=in.(planilha_url,planilha_token)")).json().catch(() => []);
+    const de = (k: string) => (Array.isArray(cfg) ? cfg.find(c => c.chave === k)?.valor : undefined);
+    const URL_PL = de("planilha_url") || Deno.env.get("PLANILHA_URL"), TOKEN = de("planilha_token") || Deno.env.get("PLANILHA_TOKEN");
+    if (!URL_PL || !TOKEN) return json({ erro: "A planilha ainda não foi ligada ao app (falta o link do Apps Script)." }, 400);
+    const r = await fetch(`${URL_PL}${URL_PL.includes("?") ? "&" : "?"}token=${encodeURIComponent(TOKEN)}`, { redirect: "follow" });
+    const txt = await r.text(); let pl: { linhas?: Linha[]; erro?: string };
+    try { pl = JSON.parse(txt); } catch { return json({ erro: "A planilha não respondeu direito. Confira se o Apps Script está publicado (Implantar → App da Web, acesso: qualquer pessoa)." }, 502); }
+    if (pl.erro || !Array.isArray(pl.linhas)) return json({ erro: "Planilha: " + (pl.erro || "resposta inesperada") }, 502);
+
+    const notas: Nota[] = await todos<Nota>("notas?select=id,nome,procedimento,valor,data_consulta,status,numero_nf,paciente_id&order=id");
+    const pacs: { id: string; nome: string }[] = await todos<{ id: string; nome: string }>("pacientes?select=id,nome&order=id");
+    const pacPorNome = new Map<string, string | null>();
+    for (const p of pacs) { const k = chaveNome(p.nome); pacPorNome.set(k, pacPorNome.has(k) ? null : p.id); }
+
+    const nfsNoApp = new Set<string>(); for (const n of notas) for (const x of numerosNF(n.numero_nf)) nfsNoApp.add(x);
+    const visto = new Set<string>();
+    const baixas: { id: string; nf: string; l: Linha }[] = [], novasEmit: Linha[] = [], novosPed: Linha[] = [];
+    const usadas = new Set<string>();
+    const casa = (l: Linha, n: Nota) => mesmoNome(chaveNome(l.nome), chaveNome(n.nome)) && (l.valor == null || n.valor == null || Number(n.valor) === l.valor) && (!l.data || !n.data_consulta || n.data_consulta === l.data);
+
+    for (const l of pl.linhas) {
+      if (!l || !String(l.nome || "").trim()) continue;
+      const nums = numerosNF(l.nf);
+      const k = nums.length ? "nf:" + nums.join("/") : "p:" + chaveNome(l.nome) + "|" + l.data + "|" + l.valor;
+      if (visto.has(k)) continue; visto.add(k);
+      if (nums.length) {
+        if (nums.some(x => nfsNoApp.has(x))) continue; // já está no app
+        const pend = notas.find(n => n.status === "pendente" && !usadas.has(n.id) && casa(l, n));
+        if (pend) { usadas.add(pend.id); baixas.push({ id: pend.id, nf: String(l.nf).trim(), l }); }
+        else novasEmit.push(l);
+        nums.forEach(x => nfsNoApp.add(x));
+      } else if (!/emitid/i.test(l.status)) {
+        if (notas.some(n => casa(l, n))) continue; // o app já tem esse pedido (ou a nota)
+        novosPed.push(l);
+      }
+    }
+
+    const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, data: l.data, nf: l.nf, aba: l.aba });
+    const saida = { baixas: baixas.map(x => ({ ...resumo(x.l), nf: x.nf })), emitidas: novasEmit.map(resumo), pedidos: novosPed.map(resumo), lidas: pl.linhas.length };
+    if (!aplicar) return json(saida);
+
+    const agora = new Date().toISOString();
+    const pid = (nome: string) => pacPorNome.get(chaveNome(nome)) || null;
+    for (const x of baixas) {
+      await rest(`notas?id=eq.${x.id}&status=eq.pendente`, { method: "PATCH", body: JSON.stringify({ status: "emitida", numero_nf: x.nf, emitida_em: agora, emitida_por: "planilha" }) });
+    }
+    const base = (l: Linha) => ({ nome: l.nome.trim(), procedimento: canonProc(l.proc), valor: l.valor, data_consulta: l.data || null, paciente_id: pid(l.nome), importada: true, obs: l.obs || null, pedida_por: "Planilha", pedida_em: l.data ? `${l.data}T12:00:00-03:00` : agora, criado_por: email });
+    const ins = [
+      ...novasEmit.map(l => ({ ...base(l), status: "emitida", numero_nf: String(l.nf).trim(), emitida_em: l.data ? `${l.data}T12:00:00-03:00` : null, emitida_por: "planilha", valor_conferido: true })),
+      ...novosPed.map(l => ({ ...base(l), status: "pendente", numero_nf: null, emitida_em: null, emitida_por: null, valor_conferido: false })), // mesmas colunas em todas as linhas
+    ];
+    for (let i = 0; i < ins.length; i += 200) {
+      const rr = await rest("notas", { method: "POST", body: JSON.stringify(ins.slice(i, i + 200)) });
+      if (!rr.ok) return json({ erro: "Não consegui gravar: " + (await rr.text()).slice(0, 200) }, 500);
+    }
+    return json({ ...saida, aplicado: true });
+  } catch (e) {
+    return json({ erro: String((e as Error)?.message || e) }, 500);
+  }
+});

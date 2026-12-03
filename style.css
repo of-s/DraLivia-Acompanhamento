@@ -1429,3 +1429,9 @@ button.pc-q { cursor: pointer; }
 .nf-grp-i em{grid-area:v;font-style:normal;font-weight:800;white-space:nowrap}
 .nf-grp-b{justify-content:flex-start}
 .nf-lista:has(.nf-grp){align-items:start}
+.pl-lista{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px}
+.pl-lista li{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.pl-lista li span{color:var(--muted);font-size:13px;font-weight:600}
+.pl-lista li i{font-style:normal;color:var(--ok)}
+.pl-lista .pl-mais{align-items:center;color:var(--muted)}
+.vazio-pl{text-align:center;padding:24px 8px;font-size:18px}

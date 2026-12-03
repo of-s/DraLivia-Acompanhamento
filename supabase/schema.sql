@@ -268,3 +268,8 @@ alter table notas add column if not exists nascimento date;
 
 -- valor fora da tabela já conferido pela equipe (ex.: desconto da Dra.)
 alter table notas add column if not exists valor_conferido boolean not null default false;
+
+-- Configuração que só as funções do servidor leem (ex.: link e código da planilha de NF). Sem acesso pelo site.
+create table if not exists config_privada (chave text primary key, valor text not null, atualizado_em timestamptz not null default now());
+alter table config_privada enable row level security;
+revoke all on config_privada from anon, authenticated;
