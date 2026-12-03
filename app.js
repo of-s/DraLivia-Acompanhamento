@@ -1296,9 +1296,9 @@
   const totalNF = n => n.valor == null || n.valor === "" ? n.valor : Number(n.valor) + (kitNF(n) ? Number(n.valor_kit) : 0);
   const dataBR = d => d ? new Date(d + (String(d).length === 10 ? "T12:00" : "")).toLocaleDateString("pt-BR") : "";
   // o que falta para a nota poder ir para o contador
-  // análise da lâmina não tem consulta: a data é a do pagamento
+  // análise da lâmina não tem consulta: a data (quando tem) é a do pagamento, e não é obrigatória para o contador emitir
   const ehAnaliseNF = n => /^an[áa]lise/i.test(n.procedimento || "");
-  const faltaNF = n => [[so(n.cpf).length === 11, "CPF"], [so(n.cep).length === 8, "CEP"], [!!n.rua, "rua"], [!!n.numero, "número"], [!!n.bairro, "bairro"], [!!n.cidade, "cidade"], [!!n.uf, "UF"], [!!n.data_consulta, ehAnaliseNF(n) ? "data do pagamento" : "data da consulta"], [n.valor != null && n.valor !== "", "valor"],
+  const faltaNF = n => [[so(n.cpf).length === 11, "CPF"], [so(n.cep).length === 8, "CEP"], [!!n.rua, "rua"], [!!n.numero, "número"], [!!n.bairro, "bairro"], [!!n.cidade, "cidade"], [!!n.uf, "UF"], [!!n.data_consulta || ehAnaliseNF(n), "data da consulta"], [n.valor != null && n.valor !== "", "valor"],
     [!n.pagador_nome || so(n.pagador_cpf).length === 11, "CPF de quem pagou"]].filter(x => !x[0]).map(x => x[1]);
   const nfFaltam = () => S.notas.filter(n => n.status === "pendente" && faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
   const nfPendentes = () => S.notas.filter(n => n.status === "pendente" && !faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
@@ -1345,7 +1345,7 @@
   const tagPrazoNF = n => { const lim = prazoNF(n), r = lim - Date.now();
     return r < 0 ? `<span class="tag late"><span class="p"></span>atrasada · venceu ${quandoCurto(lim.toISOString())}</span>` : r < D ? `<span class="tag soon">vence ${quandoCurto(lim.toISOString())}</span>` : `<span class="tag">prazo ${dm(lim.toISOString())}</span>`; };
   function descricaoNF(n) {
-    let t = `Serviços Médicos prestados pela Dra. Livia Bermanzon Horovitz (CRM 52.104301-3) Referente: ${n.procedimento}, realizada na data ${dataBR(n.data_consulta)}. Serviços Médicos prestados pelos próprios sócios no exercício da profissão regulamentada por legislação federal, isento da retenção de INSS.`;
+    let t = `Serviços Médicos prestados pela Dra. Livia Bermanzon Horovitz (CRM 52.104301-3) Referente: ${n.procedimento}${n.data_consulta ? `, realizada na data ${dataBR(n.data_consulta)}` : ""}. Serviços Médicos prestados pelos próprios sócios no exercício da profissão regulamentada por legislação federal, isento da retenção de INSS.`;
     if (/kit/i.test(n.procedimento) && n.valor_kit) t += ` Material utilizado: Kit Coleta ${reaisNF(n.valor_kit)}.`;
     if (n.pagador_nome) t += ` Pagamento feito por ${n.pagador_nome}, inscrito(a) no CPF ${fmtCPF(n.pagador_cpf)}. Informação em conformidade com o art. 73 da IN RFB 1.500/2014.`;
     return t;
