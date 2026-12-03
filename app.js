@@ -1340,8 +1340,8 @@
     </div></div><div class="sh-f"><button class="btn wa-ag big" type="submit">${ic("wa", "sm")}Salvar e abrir o WhatsApp</button></div></form>`, "sheet", "Cobrar no WhatsApp");
   }
   const nfEmitidas = () => S.notas.filter(n => n.status === "emitida").sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || ""));
-  // prazo: 48 horas úteis (2 dias úteis) a partir do pedido
-  const prazoNF = n => { let d = new Date(n.pedida_em || Date.now()), k = 0; while (k < 2) { d = new Date(d.getTime() + D); if (util(d)) k++; } return d; };
+  // prazo do contador: 48 horas úteis (2 dias úteis) a partir da data da consulta (na análise, do pagamento); sem data, a partir do pedido
+  const prazoNF = n => { let d = n.data_consulta ? new Date(n.data_consulta + "T18:00") : new Date(n.pedida_em || Date.now()), k = 0; while (k < 2) { d = new Date(d.getTime() + D); if (util(d)) k++; } return d; };
   const tagPrazoNF = n => { const lim = prazoNF(n), r = lim - Date.now();
     return r < 0 ? `<span class="tag late"><span class="p"></span>atrasada · venceu ${quandoCurto(lim.toISOString())}</span>` : r < D ? `<span class="tag soon">vence ${quandoCurto(lim.toISOString())}</span>` : `<span class="tag">prazo ${dm(lim.toISOString())}</span>`; };
   function descricaoNF(n) {
@@ -1446,6 +1446,15 @@
       ${status || n.pagador_nome ? `<div class="nf-c-tags">${status}${n.pagador_nome ? `<span class="tag">pago por ${esc(primeiroNome(n.pagador_nome))}</span>` : ""}</div>` : ""}
     </button>`;
   }
+  // painel no início da tela do contador
+  function painelContador() {
+    const P = nfPendentes(), F = nfFaltam(), atr = P.filter(atrasadaNF).length, mes = new Date().toISOString().slice(0, 7);
+    const semData = F.filter(n => faltaNF(n).includes("data da consulta")).length, dados = F.length - semData;
+    const em = S.notas.filter(n => n.status === "emitida" && (n.emitida_em || "").slice(0, 7) === mes).length;
+    const q = (n, l, sub, cls = "", v = "") => `<${v ? `button data-action="tile" data-tab="notas" data-k="nf" data-v="${v}"` : "div"} class="pc-q ${cls}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</${v ? "button" : "div"}>`;
+    return `<div class="pc">${q(P.length, "para emitir", atr ? `${atr} ${plural(atr, "atrasada", "atrasadas")} · ${P.length - atr} em dia` : P.length ? "todas em dia" : "nada agora ✨", atr ? "late" : "pri", "emitir")}
+      ${q(dados, "aguardando dados", "a equipe está completando (CPF, endereço…)")}${q(semData, "aguardando data da consulta", "pagaram e ainda vão consultar")}${q(em, "emitidas este mês", "", "ok", "emitidas")}</div>`;
+  }
   function vNotas() {
     const cont = ehContador(), nova = n => cont || !antigaNF(n), E = nfEmitidas();
     // as anteriores a outubro ficam numa aba só delas (a equipe e a Dra.); o contador vê tudo junto
@@ -1456,11 +1465,11 @@
     const k = S.f.nf, q = norm(S.f.nfBusca || "");
     let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : k === "antigas" ? ANT : E;
     if (q) { const qd = so(q); arr = arr.filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q) || (qd.length >= 3 && so(n.cpf).includes(qd))); }
-    const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis).",
+    const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis a partir da data da consulta (na análise, do pagamento)." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis a partir da data da consulta).",
       faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento. As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número.",
       antigas: "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
       semdata: "Pagaram (sinal ou consulta) e estão esperando a lâmina chegar para agendar. Quando marcar a consulta, toque em Atualizar dados e coloque a data: aí a nota segue para o contador." };
-    return `<div class="narrow">${cont ? "" : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
+    return `<div class="narrow">${cont ? painelContador() : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
       ${chips("nf", abas)}
       <div class="nf-top"><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="Buscar nome ou nº da nota" value="${esc(S.f.nfBusca || "")}" autocomplete="off"/></div>
       <button class="btn" data-action="baixarNFmenu">${ic("baixar", "sm")}Baixar</button></div>
