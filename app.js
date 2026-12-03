@@ -1551,45 +1551,47 @@
       ${!cont ? `<div style="text-align:center;margin-top:10px"><button class="btn sm" data-action="editarNota" data-id="${n.id}">${ic("edit", "sm")}Editar pedido</button></div>` : ""}
       <p class="dica-f" style="margin-top:12px">Prestador: ${NF_FIXO.prestador}</p></div>`, "sheet", "Nota fiscal");
   }
-  const paraEmitirNF = () => ehContador() ? nfPendentes() : [...nfPendentes(), ...nfFaltam()];
+  // PDF e Excel do contador: só as notas pendentes, prontas para emitir (letra maior; nome e data em negrito)
   async function baixarNFpdf() {
     try {
       if (!window.jspdf) await carregarScript("vendor/jspdf-2.5.1.umd.min.js");
       if (!window.jspdf.jsPDF.API.autoTable) await carregarScript("vendor/jspdf.plugin.autotable-3.8.2.min.js");
       const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }), W = doc.internal.pageSize.getWidth();
-      const cor = [94, 47, 90], agora = new Date();
-      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(...cor); doc.text("Notas fiscais", 14, 16);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(110);
-      doc.text(`Dra. Lívia Horovitz · gerado em ${agora.toLocaleDateString("pt-BR")} às ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`, 14, 22);
-      let y = 28;
-      const bloco = (titulo, arr, cols) => {
-        doc.setFont("helvetica", "bold"); doc.setFontSize(11.5); doc.setTextColor(...cor); doc.text(`${titulo} (${arr.length})`, 14, y + 4);
-        doc.autoTable({ startY: y + 7, head: [cols.map(c => c[0])], body: arr.length ? arr.map(n => cols.map(c => c[1](n))) : [[{ content: "Nenhuma", colSpan: cols.length }]],
-          theme: "grid", styles: { font: "helvetica", fontSize: 8, cellPadding: 1.8, lineColor: [230, 225, 233], lineWidth: .2, textColor: 40, valign: "middle" },
-          headStyles: { fillColor: cor, textColor: 255, fontStyle: "bold" }, alternateRowStyles: { fillColor: [248, 245, 249] }, margin: { left: 14, right: 14 },
-          didDrawPage: () => { doc.setFontSize(8); doc.setTextColor(150); doc.text(`página ${doc.internal.getNumberOfPages()}`, W - 14, doc.internal.pageSize.getHeight() - 6, { align: "right" }); } });
-        y = doc.lastAutoTable.finalY + 8;
-      };
-      const C = { data: ["Data", n => dataBR(n.data_consulta)], pac: ["Paciente", n => n.nome], cpf: ["CPF", n => fmtCPF(n.cpf)], proc: ["Procedimento", n => n.procedimento || ""],
-        val: ["Valor", n => reaisNF(totalNF(n)) + (kitNF(n) ? ` (${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)})` : "")], end: ["Endereço", n => [enderecoNF(n), [n.cidade, n.uf].filter(Boolean).join("/"), n.cep ? "CEP " + fmtCep(n.cep) : ""].filter(Boolean).join(" · ")],
-        pag: ["Pago por", n => n.pagador_nome ? `${n.pagador_nome} (${fmtCPF(n.pagador_cpf)})` : ""], prazo: ["Prazo", n => (atrasadaNF(n) ? "ATRASADA · " : "") + dm(prazoNF(n).toISOString())],
-        falta: ["Falta", n => faltaNF(n).join(", ")], nf: ["Nº NF", n => n.numero_nf || ""], em: ["Emitida em", n => n.emitida_em ? new Date(n.emitida_em).toLocaleDateString("pt-BR") : ""] };
-      bloco(ehContador() ? "Para emitir" : "Com o contador", nfPendentes(), [C.data, C.pac, C.cpf, C.proc, C.val, C.end, C.pag, C.prazo]);
-      if (!ehContador()) bloco("Faltam dados", nfFaltam(), [C.data, C.pac, C.cpf, C.proc, C.val, C.falta]);
-      bloco("Emitidas", nfEmitidas(), [C.nf, C.em, C.data, C.pac, C.cpf, C.proc, C.val]);
-      doc.save(`notas-fiscais-${ymd(agora)}.pdf`); toast("PDF baixado ✓");
+      const cor = [94, 47, 90], agora = new Date(), arr = nfPendentes();
+      doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...cor); doc.text(`Notas fiscais para emitir (${arr.length})`, 14, 17);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.setTextColor(110);
+      doc.text(`Dra. Lívia Horovitz · gerado em ${agora.toLocaleDateString("pt-BR")} às ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`, 14, 24);
+      const C = [["Data", n => dataBR(n.data_consulta)], ["Paciente", n => n.nome], ["CPF", n => fmtCPF(n.cpf)], ["Procedimento", n => n.procedimento || ""],
+        ["Valor", n => reaisNF(totalNF(n)) + (kitNF(n) ? `\n(${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)})` : "")],
+        ["Endereço", n => [enderecoNF(n), [n.cidade, n.uf].filter(Boolean).join("/"), n.cep ? "CEP " + fmtCep(n.cep) : ""].filter(Boolean).join(" · ")],
+        ["NF em nome de", n => n.pagador_nome ? `${n.pagador_nome}\nCPF ${fmtCPF(n.pagador_cpf)}` : ""]];
+      doc.autoTable({ startY: 30, head: [C.map(c => c[0])], body: arr.length ? arr.map(n => C.map(c => c[1](n))) : [[{ content: "Nenhuma nota pendente", colSpan: C.length }]],
+        theme: "grid", styles: { font: "helvetica", fontSize: 11, cellPadding: 3, lineColor: [225, 218, 228], lineWidth: .25, textColor: 30, valign: "middle", overflow: "linebreak" },
+        headStyles: { fillColor: cor, textColor: 255, fontStyle: "bold", fontSize: 11 }, alternateRowStyles: { fillColor: [248, 245, 249] }, margin: { left: 12, right: 12 },
+        columnStyles: { 0: { fontStyle: "bold", cellWidth: 25 }, 1: { fontStyle: "bold", cellWidth: 52 }, 2: { cellWidth: 36 }, 3: { cellWidth: 40 }, 4: { cellWidth: 27 }, 6: { cellWidth: 40 } },
+        didDrawPage: () => { doc.setFontSize(8); doc.setTextColor(150); doc.text(`página ${doc.internal.getNumberOfPages()}`, W - 12, doc.internal.pageSize.getHeight() - 6, { align: "right" }); } });
+      doc.save(`notas-para-emitir-${ymd(agora)}.pdf`); toast("PDF baixado ✓");
     } catch (e) { toast("⚠️ " + (e.message || "Não deu para gerar o PDF")); }
   }
   async function baixarNF() {
     try {
-      if (!window.XLSX) await carregarScript("vendor/xlsx-0.18.5.full.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"));
-      const linha = n => ({ "Data da consulta": dataBR(n.data_consulta), Paciente: n.nome, CPF: fmtCPF(n.cpf), Procedimento: n.procedimento, Valor: n.valor != null && n.valor !== "" ? Number(totalNF(n)) : "", "Kit coleta": kitNF(n) ? Number(n.valor_kit) : "", Status: n.status === "emitida" ? "Emitida" : faltaNF(n).length ? "Pendente: falta " + faltaNF(n).join(", ") : "Pendente",
-        "Nº NF": n.numero_nf || "", "NF em nome de / Pagador": n.pagador_nome ? `${n.pagador_nome} (CPF ${fmtCPF(n.pagador_cpf)})` : "", Telefone: fmtTelNF(n.telefone), "E-mail": n.email || "", CEP: fmtCep(n.cep || ""), Endereço: enderecoNF(n), Cidade: n.cidade || "", UF: n.uf || "",
-        "Descrição do serviço": descricaoNF(n), Observações: n.obs || "", "Pedida em": n.pedida_em ? new Date(n.pedida_em).toLocaleString("pt-BR") : "", "Lançado por": n.pedida_por || "" });
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paraEmitirNF().length ? paraEmitirNF().map(linha) : [{ Paciente: "Nada pendente" }]), "Para emitir");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(nfEmitidas().map(linha).length ? nfEmitidas().map(linha) : [{ Paciente: "Nenhuma emitida" }]), "Emitidas");
-      XLSX.writeFile(wb, `notas-fiscais-${ymd(new Date())}.xlsx`); toast("Planilha baixada ✓");
+      if (!window.__xlsxEstilo) { await carregarScript("vendor/xlsx-js-style-1.2.0.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js")); window.__xlsxEstilo = true; } // versão que grava negrito e tamanho de letra
+      const arr = nfPendentes();
+      const cols = [["Data da consulta", n => dataBR(n.data_consulta), 16, true], ["Paciente", n => n.nome, 36, true], ["CPF", n => fmtCPF(n.cpf), 17],
+        ["Procedimento", n => n.procedimento || "", 40], ["Valor", n => n.valor != null && n.valor !== "" ? Number(totalNF(n)) : "", 12], ["Kit coleta", n => kitNF(n) ? Number(n.valor_kit) : "", 11],
+        ["NF em nome de / Pagador", n => n.pagador_nome ? `${n.pagador_nome} (CPF ${fmtCPF(n.pagador_cpf)})` : "", 32], ["Telefone", n => fmtTelNF(n.telefone), 17], ["E-mail", n => n.email || "", 30],
+        ["CEP", n => fmtCep(n.cep || ""), 11], ["Endereço", n => enderecoNF(n), 44], ["Cidade", n => n.cidade || "", 18], ["UF", n => n.uf || "", 6],
+        ["Descrição do serviço", n => descricaoNF(n), 60], ["Observações", n => n.obs || "", 30]];
+      const aoa = [cols.map(c => c[0]), ...(arr.length ? arr.map(n => cols.map(c => c[1](n))) : [["Nenhuma nota pendente"]])];
+      const ws = XLSX.utils.aoa_to_sheet(aoa), borda = { style: "thin", color: { rgb: "E1DAE4" } };
+      for (let r = 0; r < aoa.length; r++) for (let c = 0; c < cols.length; c++) {
+        const ref = XLSX.utils.encode_cell({ r, c }); if (!ws[ref]) continue;
+        ws[ref].s = r === 0 ? { font: { bold: true, sz: 13, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "5E2F5A" } }, alignment: { vertical: "center", wrapText: true }, border: { bottom: borda } }
+          : { font: { sz: 13, bold: !!cols[c][3] }, alignment: { vertical: "center", wrapText: c === 13 }, border: { top: borda, bottom: borda, left: borda, right: borda }, ...(c === 4 || c === 5 ? { numFmt: '"R$" #,##0.00' } : {}) };
+      }
+      ws["!cols"] = cols.map(c => ({ wch: c[2] })); ws["!rows"] = aoa.map((_, i) => ({ hpt: i ? 30 : 26 })); ws["!freeze"] = { xSplit: 2, ySplit: 1 };
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Para emitir");
+      XLSX.writeFile(wb, `notas-para-emitir-${ymd(new Date())}.xlsx`); toast("Planilha baixada ✓");
     } catch (e) { toast("⚠️ " + e.message); }
   }
   // casca do contador: só Notas fiscais
@@ -2383,7 +2385,7 @@
       case "nfPuxarPac": { const p = pac(id), f = el.closest("form"); if (p && f) puxarPacNF(f, p); break; }
       case "baixarNF": fecharModal(); baixarNF(); break;
       case "baixarNFpdf": fecharModal(); baixarNFpdf(); break;
-      case "baixarNFmenu": abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0">Escolha o formato. Vão as notas para emitir${ehContador() ? "" : ", as que faltam dados"} e as já emitidas.</p>
+      case "baixarNFmenu": abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0">Escolha o formato. Vão só as notas <b>pendentes, prontas para emitir</b> (${nfPendentes().length}).${!ehContador() && nfFaltam().length ? ` ${nfFaltam().length === 1 ? "A 1 que ainda falta dados não vai." : `As ${nfFaltam().length} que ainda faltam dados não vão.`}` : ""}</p>
         <div class="baixar-op"><button class="btn big" data-action="baixarNFpdf">${ic("nf")}<span><b>PDF</b><small>para ver, imprimir ou mandar</small></span></button>
         <button class="btn big" data-action="baixarNF">${ic("baixar")}<span><b>Excel</b><small>planilha .xlsx, dá para editar</small></span></button></div></div>`, "sheet", "Baixar notas fiscais"); break;
       case "excluirNota": if (confirm("Excluir este pedido de nota fiscal?")) { fecharModal(); acao(() => DB.excluir("notas", id), "Pedido excluído"); } break;
