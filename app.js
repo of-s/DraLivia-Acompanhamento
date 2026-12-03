@@ -1353,6 +1353,15 @@
   const enderecoNF = n => [n.rua && `${n.rua}${n.numero ? ", " + n.numero : ""}${n.complemento ? ", " + n.complemento : ""}`, n.bairro].filter(Boolean).join(", ");
   const ultimaNF = pid => S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""))[0];
 
+  // tabela de valores (toque para preencher). Kit: o valor do kit vai no campo próprio.
+  const PRECOS_NF = [
+    [/^an[áa]lise/i, [[250, "Pix"], [300, "cartão"], [660, "pacote com 3"]]],
+    [/telemedicina/i, [[620, "à vista no Pix"], [690, "até 2x sem juros"]]],
+    [/^consulta/i, [[690, "Pix ou dinheiro"], [740, "até 2x sem juros"], [850, "3x a 10x sem juros"]]]];
+  function botoesValorNF(proc) {
+    const t = (PRECOS_NF.find(([r]) => r.test(proc || "")) || [])[1]; if (!t) return "";
+    return `<span class="nf-vals-t">${/telemedicina/i.test(proc) ? "On-line" : /^an[áa]lise/i.test(proc) ? "Análise da lâmina" : "Presencial"}:</span>` + t.map(([v, l]) => `<button type="button" class="nf-val" data-action="nfValor" data-v="${v}"><b>R$ ${v}</b><small>${l}</small></button>`).join("");
+  }
   function modalPedirNota(pid, id) {
     const n0 = id ? S.notas.find(x => x.id === id) : null; pid = n0 ? n0.paciente_id : pid;
     const p = pid ? pac(pid) : null, ult = !n0 && pid ? ultimaNF(pid) : null, base = n0 || ult || (p ? { cpf: p.cpf, nascimento: p.nascimento, email: p.email, cep: p.cep, rua: p.rua, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf } : {});
@@ -1363,6 +1372,7 @@
       <div id="nfHist">${pid && !n0 ? histNF(pid) : ""}</div>
       <div class="campo"><span class="rot">Procedimento (nome oficial da NF)</span><div class="nf-proc">${NF_PROC.map((x, i) => `<label class="ma-ch"><input type="radio" name="procedimento" value="${esc(x)}" ${(v.procedimento || (n0 ? "" : base.procedimento) || NF_PROC[0]) === x ? "checked" : ""}/><span><b>${esc(x)}</b></span></label>`).join("")}</div></div>
       <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta <small style="font-weight:600;color:var(--muted)">(análise: do pagamento)</small><input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
+      <div class="nf-vals" id="nfVals">${botoesValorNF(v.procedimento || (n0 ? "" : base.procedimento) || NF_PROC[0])}</div>
       <label class="nf-kit" ${/kit/i.test(v.procedimento || "") ? "" : "hidden"}>Valor do kit coleta (R$)<input name="valor_kit" inputmode="decimal" value="${v.valor_kit != null ? String(v.valor_kit).replace(".", ",") : ""}" placeholder="250,00"/></label>
       <div class="nf-sec">Dados para a nota ${ult && !n0 ? `<small>vieram do pedido de ${dm(ult.pedida_em)} · confira</small>` : ""}</div>
       <div class="two"><label>CPF<input name="cpf" inputmode="numeric" value="${esc(fmtCPF(base.cpf || ""))}" placeholder="000.000.000-00" autocomplete="off"/></label><label>Nascimento<input type="date" name="nascimento" value="${esc(base.nascimento || (p && p.nascimento) || "")}"/></label></div>
@@ -1529,7 +1539,7 @@
 
   document.addEventListener("change", e => {
     const f = e.target.closest && e.target.closest("form[data-form=pedirNota]"); if (!f) return;
-    if (e.target.name === "procedimento") { const k = f.querySelector(".nf-kit"); if (k) k.hidden = !/kit/i.test(e.target.value); }
+    if (e.target.name === "procedimento") { const k = f.querySelector(".nf-kit"); if (k) k.hidden = !/kit/i.test(e.target.value); const b = f.querySelector("#nfVals"); if (b) b.innerHTML = botoesValorNF(e.target.value); }
     if (e.target.name === "outro") { const k = f.querySelector(".nf-pag"); if (k) k.hidden = !e.target.checked; }
   });
   document.addEventListener("input", async e => {
@@ -2264,6 +2274,7 @@
         abrirWA(h); break; }
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
+      case "nfValor": { const i = el.closest("form") && el.closest("form").querySelector("[name=valor]"); if (i) { i.value = el.dataset.v; el.parentNode.querySelectorAll(".nf-val").forEach(x => x.classList.toggle("on", x === el)); } break; }
       case "nfPuxarPac": { const p = pac(id), f = el.closest("form"); if (p && f) puxarPacNF(f, p); break; }
       case "baixarNF": fecharModal(); baixarNF(); break;
       case "baixarNFpdf": fecharModal(); baixarNFpdf(); break;
