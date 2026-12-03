@@ -1291,6 +1291,9 @@
   const fmtCPF = v => { const c = so(v); return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : (v || ""); };
   const fmtTelNF = v => { let t = so(v); if (t.length >= 12 && t.startsWith("55")) t = t.slice(2); return t.length === 11 ? t.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3") : t.length === 10 ? t.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3") : (v || ""); };
   const reaisNF = n => n == null || n === "" ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  // valor da nota = consulta + kit coleta (como na planilha: 690 + 250 = 940)
+  const kitNF = n => /kit/i.test(n.procedimento || "") && Number(n.valor_kit) > 0;
+  const totalNF = n => n.valor == null || n.valor === "" ? n.valor : Number(n.valor) + (kitNF(n) ? Number(n.valor_kit) : 0);
   const dataBR = d => d ? new Date(d + (String(d).length === 10 ? "T12:00" : "")).toLocaleDateString("pt-BR") : "";
   // o que falta para a nota poder ir para o contador
   // análise da lâmina não tem consulta: a data é a do pagamento
@@ -1387,7 +1390,7 @@
   function notasDaPaciente(pid) {
     const arr = S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""));
     if (!arr.length) return "";
-    return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(n.numero_nf || "") : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(n.valor)}</span></button>`).join("")}</div>`;
+    return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(n.numero_nf || "") : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(totalNF(n))}</span></button>`).join("")}</div>`;
   }
   // mesma pessoa: pelo CPF; sem CPF, pela ficha ou pelo nome
   const mesmasNF = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
@@ -1399,7 +1402,7 @@
     const semFicha = !n.paciente_id && !ehContador();
     return `<button class="nf-card t-${tom} ${semFicha ? "sem-ficha" : ""}" data-action="verNota" data-id="${n.id}">
       ${semFicha ? `<span class="nf-semficha">${ic("user", "xs")}Sem cadastro de paciente</span>` : ""}
-      <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : ehAnaliseNF(n) ? "sem data do pagamento" : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
+      <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : ehAnaliseNF(n) ? "sem data do pagamento" : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(totalNF(n))}${kitNF(n) ? `<small>inclui kit ${reaisNF(n.valor_kit)}</small>` : ""}</span></div>
       ${qtd > 1 ? `<span class="nf-c-mais" data-action="nfMesma" data-id="${n.id}" role="button">${ic("nf", "xs")}${qtd} notas pendentes ${so(n.cpf).length === 11 ? "deste CPF" : "desta paciente"} · ver todas</span>` : ""}
       <div class="nf-c-proc">${esc(n.procedimento || "")}</div>
       ${falta.length ? `<div class="nf-c-falta"><span>Falta</span>${falta.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
@@ -1435,7 +1438,7 @@
     abrirModal(`<div class="sh-b"><div class="nf-cab"><b>${esc(n.nome)}</b><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
         ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} emitida ${quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
       <div class="nf-sec">Tomador</div><div class="nf-box">${campoNF("Nome", n.nome)}${campoNF("CPF", fmtCPF(n.cpf))}${campoNF("Telefone", fmtTelNF(n.telefone))}${campoNF("E-mail", n.email)}${campoNF("CEP", fmtCep(n.cep || ""))}${campoNF("Endereço", enderecoNF(n))}${campoNF("Município / UF", [n.cidade, n.uf].filter(Boolean).join(" / "), false)}</div>
-      <div class="nf-sec">Serviço</div><div class="nf-box">${campoNF("Cód. tributação", NF_FIXO.codigo)}${campoNF("Código NBS", NF_FIXO.nbs)}${campoNF("Local", NF_FIXO.local, false)}${campoNF("Valor", reaisNF(n.valor))}${campoNF("Data consulta", dataBR(n.data_consulta), false)}</div>
+      <div class="nf-sec">Serviço</div><div class="nf-box">${campoNF("Cód. tributação", NF_FIXO.codigo)}${campoNF("Código NBS", NF_FIXO.nbs)}${campoNF("Local", NF_FIXO.local, false)}${campoNF("Valor", reaisNF(totalNF(n)))}${kitNF(n) ? campoNF("Consulta + kit", `${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)}`, false) : ""}${campoNF("Data consulta", dataBR(n.data_consulta), false)}</div>
       <div class="nf-sec">Descrição do serviço</div><div class="nf-desc">${esc(desc)}<div><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(desc)}">copiar descrição</button></div></div>
       ${n.obs ? `<div class="info">${ic("duv", "sm")}<span>${esc(n.obs)}</span></div>` : ""}
       ${n.status === "pendente" && !falta.length ? `<form class="nf-emit" data-form="emitirNF"><input type="hidden" name="id" value="${n.id}"/><input name="numero_nf" inputmode="numeric" placeholder="Nº da NF" required autocomplete="off"/><button class="btn pri" type="submit">${ic("check", "sm")}Emitida</button></form>` : ""}
@@ -1463,7 +1466,7 @@
         y = doc.lastAutoTable.finalY + 8;
       };
       const C = { data: ["Data", n => dataBR(n.data_consulta)], pac: ["Paciente", n => n.nome], cpf: ["CPF", n => fmtCPF(n.cpf)], proc: ["Procedimento", n => n.procedimento || ""],
-        val: ["Valor", n => reaisNF(n.valor) + (n.valor_kit ? ` + kit ${reaisNF(n.valor_kit)}` : "")], end: ["Endereço", n => [enderecoNF(n), [n.cidade, n.uf].filter(Boolean).join("/"), n.cep ? "CEP " + fmtCep(n.cep) : ""].filter(Boolean).join(" · ")],
+        val: ["Valor", n => reaisNF(totalNF(n)) + (kitNF(n) ? ` (${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)})` : "")], end: ["Endereço", n => [enderecoNF(n), [n.cidade, n.uf].filter(Boolean).join("/"), n.cep ? "CEP " + fmtCep(n.cep) : ""].filter(Boolean).join(" · ")],
         pag: ["Pago por", n => n.pagador_nome ? `${n.pagador_nome} (${fmtCPF(n.pagador_cpf)})` : ""], prazo: ["Prazo", n => (atrasadaNF(n) ? "ATRASADA · " : "") + dm(prazoNF(n).toISOString())],
         falta: ["Falta", n => faltaNF(n).join(", ")], nf: ["Nº NF", n => n.numero_nf || ""], em: ["Emitida em", n => n.emitida_em ? new Date(n.emitida_em).toLocaleDateString("pt-BR") : ""] };
       bloco(ehContador() ? "Para emitir" : "Com o contador", nfPendentes(), [C.data, C.pac, C.cpf, C.proc, C.val, C.end, C.pag, C.prazo]);
@@ -1475,7 +1478,7 @@
   async function baixarNF() {
     try {
       if (!window.XLSX) await carregarScript("vendor/xlsx-0.18.5.full.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"));
-      const linha = n => ({ "Data da consulta": dataBR(n.data_consulta), Paciente: n.nome, CPF: fmtCPF(n.cpf), Procedimento: n.procedimento, Valor: n.valor != null ? Number(n.valor) : "", Status: n.status === "emitida" ? "Emitida" : faltaNF(n).length ? "Pendente: falta " + faltaNF(n).join(", ") : "Pendente",
+      const linha = n => ({ "Data da consulta": dataBR(n.data_consulta), Paciente: n.nome, CPF: fmtCPF(n.cpf), Procedimento: n.procedimento, Valor: n.valor != null && n.valor !== "" ? Number(totalNF(n)) : "", "Kit coleta": kitNF(n) ? Number(n.valor_kit) : "", Status: n.status === "emitida" ? "Emitida" : faltaNF(n).length ? "Pendente: falta " + faltaNF(n).join(", ") : "Pendente",
         "Nº NF": n.numero_nf || "", "NF em nome de / Pagador": n.pagador_nome ? `${n.pagador_nome} (CPF ${fmtCPF(n.pagador_cpf)})` : "", Telefone: fmtTelNF(n.telefone), "E-mail": n.email || "", CEP: fmtCep(n.cep || ""), Endereço: enderecoNF(n), Cidade: n.cidade || "", UF: n.uf || "",
         "Descrição do serviço": descricaoNF(n), Observações: n.obs || "", "Pedida em": n.pedida_em ? new Date(n.pedida_em).toLocaleString("pt-BR") : "", "Lançado por": n.pedida_por || "" });
       const wb = XLSX.utils.book_new();
