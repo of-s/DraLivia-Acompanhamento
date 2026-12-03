@@ -25,6 +25,16 @@
   const fmtData = v => { if (!v) return ""; const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + "T12:00") : new Date(v); return d.toLocaleDateString("pt-BR"); };
   const fmtDH = v => v ? new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  // nome "arrumado" para a nota: Primeira Maiúscula, "da/de/do/das/dos/e" minúsculos e, palavra por palavra,
+  // os acentos de qualquer uma das versões (ex.: nota "jessica lacerda" + cadastro "JÉSSICA Lacerda" → "Jéssica Lacerda")
+  const nomeBonito = (...vs) => {
+    const listas = vs.map(v => String(v || "").trim().split(/\s+/).filter(Boolean)), base = listas[listas.length - 1] || [];
+    const acentos = w => (w.normalize("NFD").match(/[̀-ͯ]/g) || []).length;
+    return base.map(w => {
+      let m = w; for (const l of listas) for (const x of l) if (norm(x) === norm(w) && acentos(x) > acentos(m)) m = x;
+      const b = m.toLowerCase(); return /^(da|de|do|das|dos|e|di|du)$/.test(norm(b)) ? b : b.charAt(0).toUpperCase() + b.slice(1);
+    }).join(" ");
+  };
   const primeiroNome = n => String(n || "").trim().split(/\s+/)[0] || "";
   // O número nunca aparece na tela (LGPD): só um botão que abre o WhatsApp da paciente
   const temTel = p => !!so(p && p.telefone);
@@ -1420,7 +1430,7 @@
     const val = k => esc(base[k] == null ? "" : base[k]);
     const v = n0 || {};
     abrirModal(`<form class="sh-form" data-form="pedirNota">${n0 ? `<input type="hidden" name="id" value="${n0.id}"/>` : ""}<div class="sh-b"><div class="form">
-      ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><label>Nome da paciente (como sai na nota)<input name="nome_nota" required value="${esc(n0.nome || "")}" autocomplete="off" data-nf-nome/></label><div class="nf-sug" id="nfSug">${pid ? (() => { const nc = ((pac(pid) || {}).nome || "").trim(); return `<span class="nf-lig">${ic("check", "xs")}Ligada ao cadastro de ${esc(nc)}</span>${nc && norm(nc) !== norm(n0.nome) ? ` <button type="button" class="nf-cp" data-action="nfNomeCompleto" data-v="${esc(nc)}">usar nome completo</button>` : ""}`; })() : ""}</div>` : picker(pid)}
+      ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><label>Nome da paciente (como sai na nota)<input name="nome_nota" required value="${esc(n0.nome || "")}" autocomplete="off" data-nf-nome/></label><div class="nf-sug" id="nfSug">${pid ? (() => { const atual = String(n0.nome || "").trim().replace(/\s+/g, " "), cad = (pac(pid) || {}).nome || "", nc = cad ? nomeBonito(atual, cad) : ""; return `<span class="nf-lig">${ic("check", "xs")}Ligada ao cadastro de ${esc(cad)}</span>${nc && nc !== atual ? ` <button type="button" class="nf-cp" data-action="nfNomeCompleto" data-v="${esc(nc)}">${norm(nc) === norm(atual) ? "arrumar maiúsculas e acentos" : "usar nome completo"}</button>` : ""}`; })() : ""}</div>` : picker(pid)}
       <div id="nfHist">${pid && !n0 ? histNF(pid) : ""}</div>
       <div class="campo"><span class="rot">Procedimento (nome oficial da NF)</span><div class="nf-proc">${NF_PROC.map((x, i) => `<label class="ma-ch"><input type="radio" name="procedimento" value="${esc(x)}" ${(v.procedimento || (n0 ? "" : base.procedimento) || NF_PROC[0]) === x ? "checked" : ""}/><span><b>${esc(x)}</b></span></label>`).join("")}</div></div>
       <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta <small style="font-weight:600;color:var(--muted)">(análise: do pagamento)</small><input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
@@ -2109,7 +2119,7 @@
   });
   function puxarPacNF(form, p) {
     const set = (n, v) => { const i = form.querySelector(`[name=${n}]`); if (i && v) i.value = v; };
-    set("paciente_id", p.id); set("nome_nota", (p.nome || "").trim()); set("cpf", fmtCPF(p.cpf || "")); set("nascimento", p.nascimento); set("email", p.email); set("telefone", p.telefone ? fmtTelNF(p.telefone) : "");
+    set("paciente_id", p.id); set("nome_nota", nomeBonito((form.querySelector("[name=nome_nota]") || {}).value, p.nome)); set("cpf", fmtCPF(p.cpf || "")); set("nascimento", p.nascimento); set("email", p.email); set("telefone", p.telefone ? fmtTelNF(p.telefone) : "");
     set("cep", p.cep ? fmtCep(p.cep) : ""); ["rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => set(k, p[k]));
     const box = form.querySelector("#nfSug"); if (box) box.innerHTML = `<span class="nf-lig">${ic("check", "xs")}Dados puxados do cadastro de ${esc(p.nome)}</span>`;
     toast("✓ Nome completo e dados do cadastro preenchidos · confira e salve");
