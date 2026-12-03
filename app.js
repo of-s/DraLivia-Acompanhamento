@@ -1452,8 +1452,10 @@
     const semData = F.filter(n => faltaNF(n).includes("data da consulta")).length, dados = F.length - semData;
     const em = S.notas.filter(n => n.status === "emitida" && (n.emitida_em || "").slice(0, 7) === mes).length;
     const q = (n, l, sub, cls = "", v = "") => `<${v ? `button data-action="tile" data-tab="notas" data-k="nf" data-v="${v}"` : "div"} class="pc-q ${cls}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</${v ? "button" : "div"}>`;
-    return `<div class="pc">${q(P.length, "para emitir", atr ? `${atr} ${plural(atr, "atrasada", "atrasadas")} · ${P.length - atr} em dia` : P.length ? "todas em dia" : "nada agora ✨", atr ? "late" : "pri", "emitir")}
-      ${q(dados, "aguardando dados", "a equipe está completando (CPF, endereço…)")}${q(semData, "aguardando data da consulta", "pagaram e ainda vão consultar")}${q(em, "emitidas este mês", "", "ok", "emitidas")}</div>`;
+    const tod = [...P, ...F], antAgo = tod.filter(n => refNF(n) < "2026-08-01").length, agoSet = tod.filter(n => refNF(n) >= "2026-08-01" && refNF(n) < NF_CORTE).length;
+    return `<div class="pc">${q(tod.length, "notas pendentes no total", "com o contador + aguardando equipe", "tot")}${q(P.length, "para emitir", atr ? `${atr} ${plural(atr, "atrasada", "atrasadas")} · ${P.length - atr} em dia` : P.length ? "todas em dia" : "nada agora ✨", atr ? "late" : "pri", "emitir")}
+      ${q(dados, "aguardando dados", "a equipe está completando (CPF, endereço…)")}${q(semData, "aguardando data da consulta", "pagaram e ainda vão consultar")}${q(em, "emitidas este mês", "", "ok", "emitidas")}</div>
+      ${antAgo || agoSet ? `<div class="pc-ant">${ic("hour", "sm")}<span><b>Notas antigas ainda pendentes</b> · para não esquecer e decidir o que fazer: ${[antAgo && `<b>${antAgo}</b> ${plural(antAgo, "anterior", "anteriores")} a agosto`, agoSet && `<b>${agoSet}</b> de agosto e setembro`].filter(Boolean).join(" · ")}</span></div>` : ""}`;
   }
   function vNotas() {
     const cont = ehContador(), nova = n => cont || !antigaNF(n), E = nfEmitidas();
