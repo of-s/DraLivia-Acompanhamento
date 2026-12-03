@@ -1312,6 +1312,8 @@
   }
   // não seguram a nota, mas a equipe cobra junto: e-mail e data de nascimento (da nota ou da ficha)
   const extrasNF = n => { const p = (n.paciente_id && pac(n.paciente_id)) || {}; return [[n.email || p.email, "E-mail"], [n.nascimento || p.nascimento, "Data de nascimento"]].filter(x => !x[0]).map(x => x[1]); };
+  // já foram para o contador, mas ainda tem e-mail ou data de nascimento para cobrar
+  const nfSoCobrar = () => nfPendentes().filter(n => extrasNF(n).length);
   const telNF = n => n.telefone || ((n.paciente_id && pac(n.paciente_id)) || {}).telefone || "";
   function msgCobrarNF(n) {
     const todas = S.notas.filter(x => x.status === "pendente" && pedidoPaciente(x).length).filter(x => x.id === n.id || (n.paciente_id ? x.paciente_id === n.paciente_id : norm(x.nome) === norm(n.nome)));
@@ -1401,21 +1403,21 @@
     </button>`;
   }
   function vNotas() {
-    const cont = ehContador(), F = nfFaltam(), P = nfPendentes(), E = nfEmitidas();
-    const abas = cont ? [["emitir", "Para emitir", P.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "Faltam dados", F.length], ["emitidas", "Emitidas", null]];
+    const cont = ehContador(), F = nfFaltam(), P = nfPendentes(), E = nfEmitidas(), X = cont ? [] : nfSoCobrar();
+    const abas = cont ? [["emitir", "Para emitir", P.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "A cobrar", F.length + X.length], ["emitidas", "Emitidas", null]];
     if (!abas.some(a => a[0] === S.f.nf)) S.f.nf = !cont && F.length && !P.length ? "faltam" : "emitir";
     const k = S.f.nf, q = norm(S.f.nfBusca || "");
-    let arr = k === "emitir" ? P : k === "faltam" ? F : E;
+    let arr = k === "emitir" ? P : k === "faltam" ? [...F, ...X] : E;
     if (q) { const qd = so(q); arr = arr.filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q) || (qd.length >= 3 && so(n.cpf).includes(qd))); }
     const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis).",
-      faltam: "Estes pedidos ainda não foram para o contador: complete os dados que faltam.", emitidas: "Notas já emitidas, com o número." };
+      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento.", emitidas: "Notas já emitidas, com o número." };
     return `<div class="narrow">${cont ? "" : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
       ${chips("nf", abas)}
       <div class="nf-top"><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="Buscar nome ou nº da nota" value="${esc(S.f.nfBusca || "")}" autocomplete="off"/></div>
       <button class="btn" data-action="baixarNFmenu">${ic("baixar", "sm")}Baixar</button></div>
       <p class="expl">${TXT[k]}</p>
-      ${arr.length && k === "faltam" ? [["De outubro em diante", arr.filter(n => !antigaNF(n))], ["Anteriores a outubro", arr.filter(antigaNF)]].filter(g => g[1].length).map(([t, g]) => [t, [...g].sort((a, b) => !!a.cobrado_em - !!b.cobrado_em)]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
-        : arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nenhum pedido com dados faltando" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
+      ${arr.length && k === "faltam" ? [["De outubro em diante", arr.filter(n => faltaNF(n).length && !antigaNF(n))], ["Anteriores a outubro", arr.filter(n => faltaNF(n).length && antigaNF(n))], ["Já com o contador · só cobrar e-mail ou nascimento", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, [...g].sort((a, b) => !!a.cobrado_em - !!b.cobrado_em)]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
+        : arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
   function modalNota(id) {
@@ -1486,10 +1488,11 @@
   function catNF() {
     if (!S.notas) return "";
     const P = nfPendentes(), F = nfFaltam(), tot = P.length + F.length; if (!tot) return "";
+    const X = ehContador() ? [] : nfSoCobrar();
     const Pn = P.filter(n => !antigaNF(n)), atr = Pn.filter(atrasadaNF).length, Fn = F.filter(n => !antigaNF(n)).length, ant = [...P, ...F].filter(antigaNF).length;
     const l = (n, t, c = "") => n ? `<span class="${c}"><b>${n}</b>${t}</span>` : "";
-    return `<button class="cat cat-nf ty-pag" data-action="tile" data-tab="notas" data-k="nf" data-v="${F.length ? "faltam" : "emitir"}"><span class="bol">${ic("nf", "sm")}</span><b>${tot}</b><span class="l">Notas fiscais pendentes</span>
-      <span class="nf-q">${l(Pn.length - atr, "com o contador, em dia")}${l(atr, "com o contador, atrasadas", "late")}${l(Fn, "equipe informar dados")}${l(ant, "anteriores a outubro", "ant")}</span></button>`;
+    return `<button class="cat cat-nf ty-pag" data-action="tile" data-tab="notas" data-k="nf" data-v="${F.length || X.length ? "faltam" : "emitir"}"><span class="bol">${ic("nf", "sm")}</span><b>${tot}</b><span class="l">Notas fiscais pendentes</span>
+      <span class="nf-q">${l(Pn.length - atr, "com o contador, em dia")}${l(atr, "com o contador, atrasadas", "late")}${l(Fn, "equipe informar dados")}${l(ant, "anteriores a outubro", "ant")}${l(X.length, "com o contador, mas cobrar e-mail/nascimento", "ant")}</span></button>`;
   }
   // aviso na tela Hoje da equipe: pedidos de nota sem dados completos
   function alertaNF() {
