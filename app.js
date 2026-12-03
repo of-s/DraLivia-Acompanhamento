@@ -1293,7 +1293,9 @@
   const reaisNF = n => n == null || n === "" ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const dataBR = d => d ? new Date(d + (String(d).length === 10 ? "T12:00" : "")).toLocaleDateString("pt-BR") : "";
   // o que falta para a nota poder ir para o contador
-  const faltaNF = n => [[so(n.cpf).length === 11, "CPF"], [so(n.cep).length === 8, "CEP"], [!!n.rua, "rua"], [!!n.numero, "número"], [!!n.bairro, "bairro"], [!!n.cidade, "cidade"], [!!n.uf, "UF"], [!!n.data_consulta, "data da consulta"], [n.valor != null && n.valor !== "", "valor"],
+  // análise da lâmina não tem consulta: a data é a do pagamento
+  const ehAnaliseNF = n => /^an[áa]lise/i.test(n.procedimento || "");
+  const faltaNF = n => [[so(n.cpf).length === 11, "CPF"], [so(n.cep).length === 8, "CEP"], [!!n.rua, "rua"], [!!n.numero, "número"], [!!n.bairro, "bairro"], [!!n.cidade, "cidade"], [!!n.uf, "UF"], [!!n.data_consulta, ehAnaliseNF(n) ? "data do pagamento" : "data da consulta"], [n.valor != null && n.valor !== "", "valor"],
     [!n.pagador_nome || so(n.pagador_cpf).length === 11, "CPF de quem pagou"]].filter(x => !x[0]).map(x => x[1]);
   const nfFaltam = () => S.notas.filter(n => n.status === "pendente" && faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
   const nfPendentes = () => S.notas.filter(n => n.status === "pendente" && !faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
@@ -1313,7 +1315,7 @@
   // não seguram a nota, mas a equipe cobra junto: e-mail e data de nascimento (da nota ou da ficha)
   const extrasNF = n => { const p = (n.paciente_id && pac(n.paciente_id)) || {}; return [[n.email || p.email, "E-mail"], [n.nascimento || p.nascimento, "Data de nascimento"]].filter(x => !x[0]).map(x => x[1]); };
   // pagou (sinal/consulta) mas ainda não tem data: espera a lâmina chegar para agendar
-  const nfSemData = () => S.notas.filter(n => n.status === "pendente" && !n.data_consulta).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
+  const nfSemData = () => S.notas.filter(n => n.status === "pendente" && !n.data_consulta && !ehAnaliseNF(n)).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
   // só falta a data da consulta: não é coisa para cobrar da paciente
   const soFaltaData = n => { const f = faltaNF(n); return f.length === 1 && f[0] === "data da consulta"; };
   // já foram para o contador, mas ainda tem e-mail ou data de nascimento para cobrar
@@ -1357,7 +1359,7 @@
       ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><label>Nome da paciente (como sai na nota)<input name="nome_nota" required value="${esc(n0.nome || "")}" autocomplete="off" data-nf-nome/></label><div class="nf-sug" id="nfSug">${pid ? `<span class="nf-lig">${ic("check", "xs")}Ligada ao cadastro de ${esc((pac(pid) || {}).nome || "")}</span>` : ""}</div>` : picker(pid)}
       <div id="nfHist">${pid && !n0 ? histNF(pid) : ""}</div>
       <div class="campo"><span class="rot">Procedimento (nome oficial da NF)</span><div class="nf-proc">${NF_PROC.map((x, i) => `<label class="ma-ch"><input type="radio" name="procedimento" value="${esc(x)}" ${(v.procedimento || (n0 ? "" : base.procedimento) || NF_PROC[0]) === x ? "checked" : ""}/><span><b>${esc(x)}</b></span></label>`).join("")}</div></div>
-      <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta<input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
+      <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta <small style="font-weight:600;color:var(--muted)">(análise: do pagamento)</small><input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
       <label class="nf-kit" ${/kit/i.test(v.procedimento || "") ? "" : "hidden"}>Valor do kit coleta (R$)<input name="valor_kit" inputmode="decimal" value="${v.valor_kit != null ? String(v.valor_kit).replace(".", ",") : ""}" placeholder="250,00"/></label>
       <div class="nf-sec">Dados para a nota ${ult && !n0 ? `<small>vieram do pedido de ${dm(ult.pedida_em)} · confira</small>` : ""}</div>
       <div class="two"><label>CPF<input name="cpf" inputmode="numeric" value="${esc(fmtCPF(base.cpf || ""))}" placeholder="000.000.000-00" autocomplete="off"/></label><label>Nascimento<input type="date" name="nascimento" value="${esc(base.nascimento || (p && p.nascimento) || "")}"/></label></div>
@@ -1397,7 +1399,7 @@
     const semFicha = !n.paciente_id && !ehContador();
     return `<button class="nf-card t-${tom} ${semFicha ? "sem-ficha" : ""}" data-action="verNota" data-id="${n.id}">
       ${semFicha ? `<span class="nf-semficha">${ic("user", "xs")}Sem cadastro de paciente</span>` : ""}
-      <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
+      <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : ehAnaliseNF(n) ? "sem data do pagamento" : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
       ${qtd > 1 ? `<span class="nf-c-mais" data-action="nfMesma" data-id="${n.id}" role="button">${ic("nf", "xs")}${qtd} notas pendentes ${so(n.cpf).length === 11 ? "deste CPF" : "desta paciente"} · ver todas</span>` : ""}
       <div class="nf-c-proc">${esc(n.procedimento || "")}</div>
       ${falta.length ? `<div class="nf-c-falta"><span>Falta</span>${falta.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
