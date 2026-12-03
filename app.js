@@ -1337,9 +1337,23 @@
   const emitidasDaPessoa = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
     return S.notas.filter(x => x.status === "emitida" && (x.id === n.id || (n.paciente_id && x.paciente_id === n.paciente_id) || (c && so(x.cpf) === c) || norm(x.nome) === k)).sort((a, b) => refNF(a).localeCompare(refNF(b))); };
   function msgNotasEmit(arr) {
-    const nomes = [...new Set(arr.map(n => norm(n.nome)))], pn = nomes.length === 1 ? primeiroNome(arr[0].nome) : "";
-    const lin = n => `• NF ${n.numero_nf || "—"} · ${rotuloNF(n.procedimento)}${n.data_consulta ? " · " + dataBR(n.data_consulta) : ""}${totalNF(n) ? " · " + reaisNF(totalNF(n)) : ""}`;
-    return `Olá${pn ? ", " + pn : ""}! 😊\n${arr.length === 1 ? "Segue a nota fiscal emitida" : "Seguem as notas fiscais emitidas"}${pn ? " em seu nome" : ""}:\n\n${arr.map(lin).join("\n")}\n\nQualquer dúvida, é só chamar!`;
+    arr = [...arr].sort((a, b) => (parseInt(a.numero_nf) || 0) - (parseInt(b.numero_nf) || 0));
+    const pns = [...new Set(arr.map(n => norm(primeiroNome(n.nome))))], pn = pns.length === 1 ? primeiroNome(arr[0].nome) : "";
+    const lin = n => `🧾 *NF ${n.numero_nf || "—"}*\n_${rotuloNF(n.procedimento)}_${n.data_consulta || totalNF(n) ? "\n" + [n.data_consulta && "📅 " + dataBR(n.data_consulta), totalNF(n) && "💰 " + reaisNF(totalNF(n))].filter(Boolean).join("  ·  ") : ""}`;
+    return `Olá${pn ? ", *" + pn + "*" : ""}! 😊\n${arr.length === 1 ? "Segue a *nota fiscal* emitida" : `Seguem as *${arr.length} notas fiscais* emitidas`}${pn ? " em seu nome" : ""}:\n\n${arr.map(lin).join("\n\n")}\n\n_Qualquer dúvida, é só chamar!_`;
+  }
+  // emitidas: uma caixinha por pessoa, com todas as notas dela dentro
+  function gruposEmit(arr) {
+    const pidNome = {}; for (const n of arr) if (n.paciente_id) pidNome[norm(n.nome)] = n.paciente_id;
+    const G = new Map(); for (const n of arr) { const key = n.paciente_id || pidNome[norm(n.nome)] || "n:" + norm(n.nome); if (!G.has(key)) G.set(key, []); G.get(key).push(n); }
+    return [...G.values()].map(g => g.sort((a, b) => refNF(b).localeCompare(refNF(a))));
+  }
+  function caixaEmit(g) {
+    const n0 = g.find(n => n.paciente_id) || g[0], nome = (n0.paciente_id && (pac(n0.paciente_id) || {}).nome) || n0.nome, cont = ehContador();
+    const tel = g.map(telNF).find(Boolean), h = !cont && tel ? waTexto(tel, msgNotasEmit([...g].reverse())) : "", ids = g.map(n => n.id).join(",");
+    return `<div class="nf-grp"><div class="nf-c-top">${av(nome)}<div class="nf-c-nm"><b>${esc(nome)}</b><small>${g.length === 1 ? "1 nota emitida" : `${g.length} notas emitidas`}</small></div><span class="nf-grp-q" title="${g.length} ${g.length === 1 ? "nota" : "notas"}">${g.length}</span></div>
+      <div class="nf-grp-l">${g.map(n => `<button class="nf-grp-i" data-action="verNota" data-id="${n.id}"><b>NF ${esc(n.numero_nf || "—")}</b><span>${esc(rotuloNF(n.procedimento))}</span><small>${n.data_consulta ? dataBR(n.data_consulta) : "sem data"}</small><em>${totalNF(n) ? reaisNF(totalNF(n)) : ""}</em></button>`).join("")}</div>
+      ${cont ? "" : `<div class="nf-env-b nf-grp-b"><button class="btn sm" data-action="copiarIdsEmit" data-ids="${ids}">${ic("lista", "sm")}Copiar mensagem</button>${h ? `<a class="btn wa-ag sm" href="${esc(h)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div>`}</div>`;
   }
   function modalTelNF(n) {
     abrirModal(`<form class="sh-form" data-form="telNF"><input type="hidden" name="id" value="${n.id}"/><div class="sh-b"><div class="form">
@@ -1440,7 +1454,7 @@
   }
   function linhaNF(n) {
     const qtd = n.status === "pendente" ? mesmasNF(n).length : 0;
-    const falta = faltaNF(n), emit = n.status === "emitida", extra = emit || ehContador() ? [] : extrasNF(n), tom = emit ? "ok" : falta.length ? "late" : "soon";
+    const emit = n.status === "emitida", falta = emit ? [] : faltaNF(n), extra = emit || ehContador() ? [] : extrasNF(n), tom = emit ? "ok" : falta.length ? "late" : "soon";
     const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")}${daPlanilhaNF(n) ? "" : " · " + dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
     const semFicha = !n.paciente_id && !emit && !ehContador();
     return `<button class="nf-card t-${tom} ${semFicha ? "sem-ficha" : ""}" data-action="verNota" data-id="${n.id}">
@@ -1496,10 +1510,10 @@
       <div class="nf-top"><div class="nf-busca"><select id="nfPor" aria-label="Pesquisar por">${Object.entries(BUSCA_NF).map(([v, [t]]) => `<option value="${v}" ${(S.f.nfPor || "nome") === v ? "selected" : ""}>${t}</option>`).join("")}</select><div class="busca">${ic("search")}<input type="search" id="nfBusca" placeholder="${(BUSCA_NF[S.f.nfPor] || BUSCA_NF.nome)[1]}" value="${esc(S.f.nfBusca || "")}" ${S.f.nfPor === "nome" || !S.f.nfPor ? "" : 'inputmode="numeric"'} autocomplete="off"/></div></div>
       <button class="btn" data-action="baixarNFmenu">${ic("baixar", "sm")}Baixar</button></div>
       <p class="expl">${TXT[k]}</p>
-      ${k === "emitidas" && q && arr.length && !cont ? `<div class="nf-env-b nf-env-busca"><button class="btn sm" data-action="copiarBuscaEmit">${ic("lista", "sm")}Copiar mensagem com ${arr.length === 1 ? "esta nota" : `as ${arr.length} notas`}</button></div>` : ""}
       ${arr.length && k === "antigas" ? [["Faltam dados", arr.filter(n => faltaNF(n).length)], ["Com o contador", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
         : arr.length && k === "faltam" ? [["Faltam dados da nota", arr.filter(n => faltaNF(n).length)], ["Já com o contador · só cobrar e-mail ou nascimento", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, [...g].sort((a, b) => !!a.cobrado_em - !!b.cobrado_em)]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
-        : arr.length ? `<div class="nf-lista">${(k === "emitidas" && !q ? arr.slice(0, 60) : arr).map(linhaNF).join("")}</div>${k === "emitidas" && !q && arr.length > 60 ? `<p class="expl nf-mais">Mostrando as 60 mais recentes de ${arr.length}. Para achar uma nota mais antiga, busque pelo nome.</p>` : ""}` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
+        : arr.length && k === "emitidas" ? (() => { const G = gruposEmit(arr), mx = q ? G.length : 40; return `<div class="nf-lista">${G.slice(0, mx).map(caixaEmit).join("")}</div>${G.length > mx ? `<p class="expl nf-mais">Mostrando as ${mx} pacientes com notas mais recentes (de ${G.length}). Para achar uma mais antiga, busque pelo nome, nº da nota ou CPF.</p>` : ""}`; })()
+        : arr.length ? `<div class="nf-lista">${arr.map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
   function modalNota(id) {
@@ -2334,8 +2348,8 @@
       case "waSoltoNF": { const n = S.notas.find(x => x.id === id), l = n && waLink(telNF(n)); if (l) abrirWA(l); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "copiarNotasEmit": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgNotasEmit(emitidasDaPessoa(n)), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
-      case "copiarBuscaEmit": { const arr = filtraBuscaNF(nfEmitidas()).sort((a, b) => refNF(a).localeCompare(refNF(b)));
-        if (arr.length) copiarTexto(msgNotasEmit(arr), `Mensagem com ${arr.length} ${arr.length === 1 ? "nota" : "notas"} copiada ✓`); break; }
+      case "copiarIdsEmit": { const ids = (el.dataset.ids || "").split(","), arr = S.notas.filter(n => ids.includes(n.id)).sort((a, b) => refNF(a).localeCompare(refNF(b)));
+        if (arr.length) copiarTexto(msgNotasEmit(arr), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "valorConferidoNF": { const n = S.notas.find(x => x.id === id); if (!n) break;
         DB.alterar("notas", id, { valor_conferido: true }).then(() => { n.valor_conferido = true; render(true); toast("✓ Valor conferido"); }).catch(er => toast("⚠️ " + er.message)); break; }
       case "nfValor": { const i = el.closest("form") && el.closest("form").querySelector("[name=valor]"); if (i) { i.value = el.dataset.v; el.parentNode.querySelectorAll(".nf-val").forEach(x => x.classList.toggle("on", x === el)); } break; }

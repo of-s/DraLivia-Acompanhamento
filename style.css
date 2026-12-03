@@ -1418,3 +1418,14 @@ button.pc-q { cursor: pointer; }
 .nf-busca select{flex:0 0 auto;width:auto;max-width:42%;height:52px;margin:0;border:1px solid var(--line);border-right:0;border-radius:14px 0 0 14px;background:var(--surface);font-weight:700;padding:0 28px 0 12px}
 .nf-busca .busca{flex:1;min-width:0;margin:0}
 .nf-busca .busca input{border-radius:0 14px 14px 0}
+.nf-grp{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:14px 16px 14px 18px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--ok,#2e8b57);border-radius:18px;box-shadow:var(--shadow-sm)}
+.nf-grp-q{min-width:30px;height:30px;padding:0 8px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;background:var(--ok-bg,#e6f4ea);color:var(--ok,#2e8b57);flex-shrink:0}
+.nf-grp-l{display:flex;flex-direction:column;gap:6px}
+.nf-grp-i{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"nf sv v" "nf dt v";column-gap:12px;align-items:center;padding:9px 12px;border-radius:12px;background:var(--bg-soft,rgba(127,127,127,.08));border:1px solid transparent}
+.nf-grp-i:hover,.nf-grp-i:focus-visible{border-color:var(--line)}
+.nf-grp-i b{grid-area:nf;font-size:14px;white-space:nowrap}
+.nf-grp-i span{grid-area:sv;font-weight:600;font-size:14px}
+.nf-grp-i small{grid-area:dt;color:var(--muted);font-size:12.5px}
+.nf-grp-i em{grid-area:v;font-style:normal;font-weight:800;white-space:nowrap}
+.nf-grp-b{justify-content:flex-start}
+.nf-lista:has(.nf-grp){align-items:start}
