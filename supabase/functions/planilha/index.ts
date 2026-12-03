@@ -25,7 +25,8 @@ const rest = (path: string, init: RequestInit = {}) => fetch(`${URL_SB}/rest/v1/
 // lê tudo, de 1000 em 1000 (limite do servidor)
 async function todos<T>(path: string): Promise<T[]> {
   const out: T[] = [];
-  for (let i = 0; ; i += 1000) { const a = await (await rest(path, { headers: { Range: `${i}-${i + 999}` } })).json(); if (!Array.isArray(a)) throw new Error("Não consegui ler o app: " + JSON.stringify(a).slice(0, 150)); // nunca segue com lista vazia (duplicaria tudo) out.push(...a); if (a.length < 1000) break; }
+  for (let i = 0; ; i += 1000) { const a = await (await rest(path, { headers: { Range: `${i}-${i + 999}` } })).json(); if (!Array.isArray(a)) throw new Error("Não consegui ler o app: " + JSON.stringify(a).slice(0, 150)); // nunca segue com lista vazia (duplicaria tudo)
+    out.push(...a); if (a.length < 1000) break; }
   return out;
 }
 const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
     const URL_PL = de("planilha_url") || Deno.env.get("PLANILHA_URL"), TOKEN = de("planilha_token") || Deno.env.get("PLANILHA_TOKEN");
     if (!URL_PL || !TOKEN) return json({ erro: "A planilha ainda não foi ligada ao app (falta o link do Apps Script)." }, 400);
     const r = await fetch(`${URL_PL}${URL_PL.includes("?") ? "&" : "?"}token=${encodeURIComponent(TOKEN)}`, { redirect: "follow" });
-    const txt = await r.text(); let pl: { linhas?: Linha[]; erro?: string };
+    const txt = await r.text(); let pl: { linhas?: Linha[]; erro?: string; abas?: { aba: string; lida: boolean; linhas?: number; motivo?: string }[] };
     try { pl = JSON.parse(txt); } catch { return json({ erro: "A planilha não respondeu direito. Confira se o Apps Script está publicado (Implantar → App da Web, acesso: qualquer pessoa)." }, 502); }
     if (pl.erro || !Array.isArray(pl.linhas)) return json({ erro: "Planilha: " + (pl.erro || "resposta inesperada") }, 502);
 
@@ -110,6 +111,7 @@ Deno.serve(async (req) => {
       emitidas: novasEmit.map(l => ({ ...resumo(l), k: kE(l), marcado: true })),
       pedidos: novosPed.map(l => { const p = parecidas(l); return { ...resumo(l), k: kP(l), parecidas: p, marcado: !p.length }; }),
       lidas: pl.linhas.length,
+      abas: Array.isArray(pl.abas) ? pl.abas : null, // quais abas o Apps Script leu e quais pulou (e por quê)
     };
     if (!aplicar) return json(saida);
     const vale = (k: string) => !escolhidos || escolhidos.has(k);

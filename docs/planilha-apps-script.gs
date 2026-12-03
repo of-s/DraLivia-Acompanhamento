@@ -11,7 +11,14 @@
  *  4. Salve (disquete). Implantar → Nova implantação → tipo "App da Web".
  *     Executar como: Eu · Quem pode acessar: Qualquer pessoa → Implantar → Autorizar acesso.
  *  5. Copie o link do "App da Web" (termina em /exec) e mande para o Claude.
+ * Para ATUALIZAR o código depois (o link continua o mesmo): cole o código novo mantendo as duas linhas
+ * CODIGO e ARQUIVO que já estavam, salve e vá em Implantar → Gerenciar implantações → lápis (editar)
+ * → Versão: "Nova versão" → Implantar.
  * Só quem tem o código secreto consegue ler. Ele não altera nada na planilha.
+ *
+ * Abas lidas: qualquer aba visível (menos as com "modelo" no nome) que tenha, nas 15 primeiras linhas,
+ * um cabeçalho com a palavra "Paciente". As colunas são achadas pelo nome do cabeçalho
+ * (Data, Paciente, Procedimento, Valor, Status, NF, Obs), em qualquer ordem.
  */
 const CODIGO = "COLE_AQUI_O_CODIGO";
 const ARQUIVO = "COLE_AQUI_O_ID_DA_PLANILHA";
@@ -25,26 +32,46 @@ function doGet(e) {
     temp = Drive.Files.copy({ name: "temp · leitura NF app", mimeType: MimeType.GOOGLE_SHEETS }, ARQUIVO);
     ss = SpreadsheetApp.openById(temp.id);
   }
-  try { return saida({ linhas: ler(ss) }); }
+  try { const abas = []; const linhas = ler(ss, abas); return saida({ linhas: linhas, abas: abas }); }
   finally { if (temp) DriveApp.getFileById(temp.id).setTrashed(true); }
 }
 
-function ler(ss) {
+function sem(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
+
+function ler(ss, abas) {
   const tz = Session.getScriptTimeZone(), linhas = [];
   ss.getSheets().forEach(function (sh) {
-    if (sh.isSheetHidden() || /modelo/i.test(sh.getName()) || sh.getLastRow() < 6) return;
-    if (!/paciente/i.test(String(sh.getRange(5, 2).getDisplayValue()))) return; // só as abas "Data · Paciente · Procedimento · Valor · Status · Nº NF"
-    const n = sh.getLastRow() - 5, rg = sh.getRange(6, 1, n, 8), v = rg.getValues(), d = rg.getDisplayValues();
-    let anterior = "";
+    const nomeAba = sh.getName();
+    if (sh.isSheetHidden()) { abas.push({ aba: nomeAba, lida: false, motivo: "aba oculta" }); return; }
+    if (/modelo/i.test(nomeAba)) { abas.push({ aba: nomeAba, lida: false, motivo: "aba modelo" }); return; }
+    const ult = sh.getLastRow(), ultCol = Math.max(sh.getLastColumn(), 1);
+    if (ult < 1) { abas.push({ aba: nomeAba, lida: false, motivo: "aba vazia" }); return; }
+    // acha a linha do cabeçalho (a que tem "Paciente") nas 15 primeiras linhas
+    const topo = sh.getRange(1, 1, Math.min(15, ult), ultCol).getDisplayValues();
+    let lc = -1;
+    for (let i = 0; i < topo.length; i++) if (topo[i].some(function (c) { return /paciente/.test(sem(c)); })) { lc = i; break; }
+    if (lc < 0) { abas.push({ aba: nomeAba, lida: false, motivo: "não achei o cabeçalho com \"Paciente\"" }); return; }
+    const cab = topo[lc].map(sem);
+    const col = function (re, padrao) { for (let j = 0; j < cab.length; j++) if (re.test(cab[j])) return j; return padrao; };
+    const C = { data: col(/^data|^dia/, 0), nome: col(/paciente/, 1), proc: col(/procedimento|servico/, 2), valor: col(/valor/, 3),
+      status: col(/status|situacao/, 4), nf: col(/n.? ?(da )?(nf|nota)|^nf|nota fiscal/, 5), obs: col(/obs/, 7) };
+    const ini = lc + 2, n = ult - lc - 1; // primeira linha de dados (1-based) e quantas
+    if (n < 1) { abas.push({ aba: nomeAba, lida: true, linhas: 0 }); return; }
+    const rg = sh.getRange(ini, 1, n, ultCol), v = rg.getValues(), d = rg.getDisplayValues();
+    let anterior = "", conta = 0;
     for (let i = 0; i < n; i++) {
-      let nome = String(v[i][1] || "").trim();
+      let nome = String(v[i][C.nome] || "").trim();
       if (!nome) continue;
       if (/^acima$/i.test(nome)) nome = anterior; else anterior = nome;
-      const dt = v[i][0] instanceof Date ? Utilities.formatDate(v[i][0], tz, "yyyy-MM-dd") : "";
-      const valor = typeof v[i][3] === "number" ? v[i][3] : parseFloat(String(v[i][3]).replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3})/g, "").replace(",", "."));
-      linhas.push({ aba: sh.getName(), linha: i + 6, data: dt, nome: nome, proc: String(v[i][2] || ""), valor: isFinite(valor) ? valor : null,
-        status: d[i][4], nf: d[i][5], obs: d[i][7] });
+      const bruto = v[i][C.data];
+      const dt = bruto instanceof Date ? Utilities.formatDate(bruto, tz, "yyyy-MM-dd") : "";
+      const vv = v[i][C.valor];
+      const valor = typeof vv === "number" ? vv : parseFloat(String(vv).replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3})/g, "").replace(",", "."));
+      linhas.push({ aba: nomeAba, linha: ini + i, data: dt, nome: nome, proc: String(v[i][C.proc] || ""), valor: isFinite(valor) ? valor : null,
+        status: d[i][C.status] || "", nf: d[i][C.nf] || "", obs: d[i][C.obs] || "" });
+      conta++;
     }
+    abas.push({ aba: nomeAba, lida: true, linhas: conta });
   });
   return linhas;
 }

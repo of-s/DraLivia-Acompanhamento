@@ -1313,6 +1313,8 @@
   const NF_CORTE = "2026-10-01";
   const refNF = n => n.data_consulta || n.competencia || (n.pedida_em || "").slice(0, 10);
   const antigaNF = n => refNF(n) < NF_CORTE;
+  // prontas para emitir: as do dia a dia (de outubro em diante) e as antigas, que ficam numa aba separada (para todos)
+  const nfPendRec = () => nfPendentes().filter(n => !antigaNF(n)), nfPendAnt = () => nfPendentes().filter(antigaNF);
   const atrasadaNF = n => prazoNF(n) < Date.now();
   // o que a paciente precisa mandar (CPF, endereço, CPF de quem pagou)
   function pedidoPaciente(n) {
@@ -1363,6 +1365,11 @@
       ${cont ? "" : `<div class="nf-env-b nf-grp-b"><button class="btn sm" data-action="copiarIdsEmit" data-ids="${ids}">${ic("lista", "sm")}Copiar mensagem</button>${h ? `<a class="btn wa-ag sm" href="${esc(h)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div>`}</div>`;
   }
   // prévia do "Atualizar com a planilha": mostra o que vai mudar antes de gravar
+  // abas da planilha: as puladas (sem o cabeçalho "Paciente", vazias…) aparecem como aviso; ocultas e "modelo" não
+  const abasPuladas = r => (r.abas || []).filter(a => !a.lida && !/oculta|modelo/.test(a.motivo || ""));
+  const abasInfo = r => { if (!r.abas) return ""; const lidas = r.abas.filter(a => a.lida), pul = abasPuladas(r);
+    return `${pul.map(a => `<div class="info warn">${ic("duv", "sm")}<span>Não li a aba <b>${esc(a.aba)}</b>: ${esc(a.motivo || "")}. Confira se ela tem a linha de títulos (Data, Paciente, Procedimento, Valor, Status, Nº NF).</span></div>`).join("")}
+      <p class="dica-f">Abas lidas: ${lidas.map(a => `${esc(a.aba)} (${a.linhas || 0})`).join(" · ") || "nenhuma"}</p>`; };
   function modalPlanilha(r) {
     const tot = r.baixas.length + r.emitidas.length + r.pedidos.length;
     const lin = x => `<li><label class="pl-it"><input type="checkbox" class="pl-ck" value="${esc(x.k)}" ${x.marcado ? "checked" : ""}/><div><b>${esc(x.nome)}</b><span>${esc(rotuloNF(x.proc))} · ${x.valor != null ? reaisNF(x.valor) : "<u>valor a conferir</u>"}${x.data ? " · " + dataBR(x.data) : ""}${x.nf ? ` · <i>NF ${esc(x.nf)}</i>` : ""}</span>${x.parecidas && x.parecidas.length ? `<small class="pl-par">⚠️ O app já tem nota desta pessoa: ${x.parecidas.map(esc).join(" · ")}. Só marque se for outro atendimento.</small>` : ""}<small class="pl-aba">${esc(x.aba || "")}${x.linha ? ", linha " + x.linha : ""}</small></div></label></li>`;
@@ -1371,7 +1378,7 @@
       ${sec("Dar baixa (já emitidas)", "Estavam pendentes no app e a planilha já tem o número da nota.", r.baixas)}
       ${sec("Notas emitidas novas", "Têm número na planilha e ainda não estavam no app.", r.emitidas)}
       ${sec("Pedidos novos", "Estão na planilha sem número e o app não achou igual. Os que já têm nota parecida no app vêm desmarcados.", r.pedidos)}`
-      : `<div class="vazio-pl">✨ <b>Tudo em dia</b><p class="expl">Li ${r.lidas} linhas da planilha e o app já tem tudo.</p></div>`}</div>
+      : `<div class="vazio-pl">✨ <b>Tudo em dia</b><p class="expl">Li ${r.lidas} linhas da planilha e o app já tem tudo.</p></div>`}${abasInfo(r)}</div>
       ${tot ? `<div class="sh-f"><button class="btn pri big" data-action="planilhaAplicar">${ic("check", "sm")}Atualizar os marcados</button></div>` : ""}`, "sheet", "Atualizar com a planilha");
   }
   function modalTelNF(n) {
@@ -1493,14 +1500,14 @@
   }
   // painel no início da tela do contador
   function painelContador() {
-    const P = nfPendentes(), F = nfFaltam(), atr = P.filter(atrasadaNF).length, mes = new Date().toISOString().slice(0, 7);
+    const P = nfPendRec(), F = nfFaltam().filter(n => !antigaNF(n)), atr = P.filter(atrasadaNF).length, mes = new Date().toISOString().slice(0, 7);
     const semData = F.filter(n => faltaNF(n).includes("data da consulta")).length, dados = F.length - semData;
     const em = S.notas.filter(n => n.status === "emitida" && !daPlanilhaNF(n) && (n.emitida_em || "").slice(0, 7) === mes).length;
     const q = (n, l, sub, cls = "", v = "") => `<${v ? `button data-action="tile" data-tab="notas" data-k="nf" data-v="${v}"` : "div"} class="pc-q ${cls}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</${v ? "button" : "div"}>`;
-    const tod = [...P, ...F], antAgo = tod.filter(n => refNF(n) < "2026-08-01").length, agoSet = tod.filter(n => refNF(n) >= "2026-08-01" && refNF(n) < NF_CORTE).length;
-    return `<div class="pc">${q(tod.length, "notas pendentes no total", "com o contador + aguardando equipe", "tot")}${q(P.length, "para emitir", atr ? `${atr} ${plural(atr, "atrasada", "atrasadas")} · ${P.length - atr} em dia` : P.length ? "todas em dia" : "nada agora ✨", atr ? "late" : "pri", "emitir")}
+    const tod = [...nfPendentes(), ...nfFaltam()], antAgo = tod.filter(n => refNF(n) < "2026-08-01").length, agoSet = tod.filter(n => refNF(n) >= "2026-08-01" && refNF(n) < NF_CORTE).length;
+    return `<div class="pc">${q(P.length + F.length, "notas pendentes no total", "de outubro em diante · com o contador + aguardando equipe", "tot")}${q(P.length, "para emitir", atr ? `${atr} ${plural(atr, "atrasada", "atrasadas")} · ${P.length - atr} em dia` : P.length ? "todas em dia" : "nada agora ✨", atr ? "late" : "pri", "emitir")}
       ${q(dados, "aguardando dados", "a equipe está completando (CPF, endereço…)")}${q(semData, "aguardando data da consulta", "pagaram e ainda vão consultar")}${q(em, "emitidas este mês", "", "ok", "emitidas")}</div>
-      ${antAgo || agoSet ? `<div class="pc-ant">${ic("hour", "sm")}<span><b>Notas antigas ainda pendentes</b> · para não esquecer e decidir o que fazer: ${[antAgo && `<b>${antAgo}</b> ${plural(antAgo, "anterior", "anteriores")} a agosto`, agoSet && `<b>${agoSet}</b> de agosto e setembro`].filter(Boolean).join(" · ")}</span></div>` : ""}`;
+      ${antAgo || agoSet ? `<div class="pc-ant">${ic("hour", "sm")}<span><b>Notas antigas ainda pendentes</b> · para não esquecer e decidir o que fazer: ${[antAgo && `<b>${antAgo}</b> ${plural(antAgo, "anterior", "anteriores")} a agosto`, agoSet && `<b>${agoSet}</b> de agosto e setembro`].filter(Boolean).join(" · ")}. ${nfPendAnt().length ? (nfPendAnt().length === 1 ? "A <b>1</b> que já tem todos os dados está na aba <b>Anteriores a outubro</b>." : `As <b>${nfPendAnt().length}</b> que já têm todos os dados estão na aba <b>Anteriores a outubro</b>.`) : ""}</span></div>` : ""}`;
   }
   // busca das notas: escolhe antes por onde procurar (nome, nº da nota ou CPF)
   const BUSCA_NF = { nome: ["Nome", "Digite o nome da paciente"], nf: ["Nº da nota", "Digite o número da nota"], cpf: ["CPF", "Digite o CPF"] };
@@ -1511,18 +1518,18 @@
     return arr.filter(n => norm(n.nome).includes(q));
   }
   function vNotas() {
-    const cont = ehContador(), nova = n => cont || !antigaNF(n), E = nfEmitidas();
-    // as anteriores a outubro ficam numa aba só delas (a equipe e a Dra.); o contador vê tudo junto
+    const cont = ehContador(), nova = n => !antigaNF(n), E = nfEmitidas();
+    // as anteriores a outubro ficam numa aba só delas (para todos; o contador vê só as que já têm todos os dados)
     const F = nfFaltam().filter(nova), P = nfPendentes().filter(nova), X = cont ? [] : nfSoCobrar().filter(nova), SD = cont ? [] : nfSemData().filter(nova), Fc = F.filter(n => !soFaltaData(n));
-    const ANT = cont ? [] : S.notas.filter(n => n.status === "pendente" && antigaNF(n)).sort((a, b) => refNF(a).localeCompare(refNF(b)));
-    const abas = cont ? [["emitir", "Para emitir", P.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "A cobrar", Fc.length + X.length], ["semdata", "Aguardando consulta", SD.length], ["emitidas", "Emitidas", null], ["antigas", "Anteriores a outubro", ANT.length]];
+    const ANT = cont ? nfPendAnt() : S.notas.filter(n => n.status === "pendente" && antigaNF(n)).sort((a, b) => refNF(a).localeCompare(refNF(b)));
+    const abas = cont ? [["emitir", "Para emitir", P.length], ["antigas", "Anteriores a outubro", ANT.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "A cobrar", Fc.length + X.length], ["semdata", "Aguardando consulta", SD.length], ["emitidas", "Emitidas", null], ["antigas", "Anteriores a outubro", ANT.length]];
     if (!abas.some(a => a[0] === S.f.nf)) S.f.nf = !cont && F.length && !P.length ? "faltam" : "emitir";
     const k = S.f.nf, q = norm(S.f.nfBusca || "");
     let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : k === "antigas" ? ANT : E;
     if (q) arr = filtraBuscaNF(arr);
     const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis a partir da data da consulta (na análise, do pagamento)." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis a partir da data da consulta).",
       faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento. As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número (inclui as da planilha). Busque pelo nome da paciente ou pelo nº da nota.",
-      antigas: "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
+      antigas: cont ? "Notas de antes de outubro/2026, separadas do dia a dia. Já têm todos os dados e também precisam ser emitidas." : "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
       semdata: "Pagaram (sinal ou consulta) e estão esperando a lâmina chegar para agendar. Quando marcar a consulta, toque em Atualizar dados e coloque a data: aí a nota segue para o contador." };
     return `<div class="narrow">${cont ? painelContador() : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button>${S.espiar ? "" : `<button class="btn" data-action="planilhaNF" title="Traz para o app as notas e pedidos lançados na planilha do Google">${ic("reabrir", "sm")}Atualizar com a planilha</button>`}</div>`}
       ${chips("nf", abas)}
@@ -1557,51 +1564,61 @@
       if (!window.jspdf) await carregarScript("vendor/jspdf-2.5.1.umd.min.js");
       if (!window.jspdf.jsPDF.API.autoTable) await carregarScript("vendor/jspdf.plugin.autotable-3.8.2.min.js");
       const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }), W = doc.internal.pageSize.getWidth();
-      const cor = [94, 47, 90], agora = new Date(), arr = nfPendentes();
-      doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...cor); doc.text(`Notas fiscais para emitir (${arr.length})`, 14, 17);
+      const cor = [94, 47, 90], agora = new Date(), arr = nfPendRec(), ant = nfPendAnt();
+      doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...cor); doc.text(`Notas fiscais para emitir (${arr.length + ant.length})`, 14, 17);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.setTextColor(110);
       doc.text(`Dra. Lívia Horovitz · gerado em ${agora.toLocaleDateString("pt-BR")} às ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`, 14, 24);
       const C = [["Data", n => dataBR(n.data_consulta)], ["Paciente", n => n.nome], ["CPF", n => fmtCPF(n.cpf)], ["Procedimento", n => n.procedimento || ""],
         ["Valor", n => reaisNF(totalNF(n)) + (kitNF(n) ? `\n(${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)})` : "")],
         ["Endereço", n => [enderecoNF(n), [n.cidade, n.uf].filter(Boolean).join("/"), n.cep ? "CEP " + fmtCep(n.cep) : ""].filter(Boolean).join(" · ")],
         ["NF em nome de", n => n.pagador_nome ? `${n.pagador_nome}\nCPF ${fmtCPF(n.pagador_cpf)}` : ""]];
-      doc.autoTable({ startY: 30, head: [C.map(c => c[0])], body: arr.length ? arr.map(n => C.map(c => c[1](n))) : [[{ content: "Nenhuma nota pendente", colSpan: C.length }]],
-        theme: "grid", styles: { font: "helvetica", fontSize: 11, cellPadding: 3, lineColor: [225, 218, 228], lineWidth: .25, textColor: 30, valign: "middle", overflow: "linebreak" },
-        headStyles: { fillColor: cor, textColor: 255, fontStyle: "bold", fontSize: 11 }, alternateRowStyles: { fillColor: [248, 245, 249] }, margin: { left: 12, right: 12 },
-        columnStyles: { 0: { fontStyle: "bold", cellWidth: 25 }, 1: { fontStyle: "bold", cellWidth: 52 }, 2: { cellWidth: 36 }, 3: { cellWidth: 40 }, 4: { cellWidth: 27 }, 6: { cellWidth: 40 } },
-        didDrawPage: () => { doc.setFontSize(8); doc.setTextColor(150); doc.text(`página ${doc.internal.getNumberOfPages()}`, W - 12, doc.internal.pageSize.getHeight() - 6, { align: "right" }); } });
+      let y = 30;
+      const tabela = (lista, titulo) => {
+        if (titulo) { if (y > doc.internal.pageSize.getHeight() - 40) { doc.addPage(); y = 16; } doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...cor); doc.text(titulo, 14, y + 4); y += 8; }
+        doc.autoTable({ startY: y, head: [C.map(c => c[0])], body: lista.length ? lista.map(n => C.map(c => c[1](n))) : [[{ content: "Nenhuma nota pendente", colSpan: C.length }]],
+          theme: "grid", styles: { font: "helvetica", fontSize: 11, cellPadding: 3, lineColor: [225, 218, 228], lineWidth: .25, textColor: 30, valign: "middle", overflow: "linebreak" },
+          headStyles: { fillColor: cor, textColor: 255, fontStyle: "bold", fontSize: 11 }, alternateRowStyles: { fillColor: [248, 245, 249] }, margin: { left: 12, right: 12 },
+          columnStyles: { 0: { fontStyle: "bold", cellWidth: 25 }, 1: { fontStyle: "bold", cellWidth: 52 }, 2: { cellWidth: 36 }, 3: { cellWidth: 40 }, 4: { cellWidth: 27 }, 6: { cellWidth: 40 } },
+          didDrawPage: () => { doc.setFontSize(8); doc.setTextColor(150); doc.text(`página ${doc.internal.getNumberOfPages()}`, W - 12, doc.internal.pageSize.getHeight() - 6, { align: "right" }); } });
+        y = doc.lastAutoTable.finalY + 10;
+      };
+      tabela(arr, ant.length ? `De outubro em diante (${arr.length})` : "");
+      if (ant.length) tabela(ant, `Anteriores a outubro (${ant.length})`);
       doc.save(`notas-para-emitir-${ymd(agora)}.pdf`); toast("PDF baixado ✓");
     } catch (e) { toast("⚠️ " + (e.message || "Não deu para gerar o PDF")); }
   }
   async function baixarNF() {
     try {
       if (!window.__xlsxEstilo) { await carregarScript("vendor/xlsx-js-style-1.2.0.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js")); window.__xlsxEstilo = true; } // versão que grava negrito e tamanho de letra
-      const arr = nfPendentes();
       const cols = [["Data da consulta", n => dataBR(n.data_consulta), 16, true], ["Paciente", n => n.nome, 36, true], ["CPF", n => fmtCPF(n.cpf), 17],
         ["Procedimento", n => n.procedimento || "", 40], ["Valor", n => n.valor != null && n.valor !== "" ? Number(totalNF(n)) : "", 12], ["Kit coleta", n => kitNF(n) ? Number(n.valor_kit) : "", 11],
         ["NF em nome de / Pagador", n => n.pagador_nome ? `${n.pagador_nome} (CPF ${fmtCPF(n.pagador_cpf)})` : "", 32], ["Telefone", n => fmtTelNF(n.telefone), 17], ["E-mail", n => n.email || "", 30],
         ["CEP", n => fmtCep(n.cep || ""), 11], ["Endereço", n => enderecoNF(n), 44], ["Cidade", n => n.cidade || "", 18], ["UF", n => n.uf || "", 6],
         ["Descrição do serviço", n => descricaoNF(n), 60], ["Observações", n => n.obs || "", 30]];
-      const aoa = [cols.map(c => c[0]), ...(arr.length ? arr.map(n => cols.map(c => c[1](n))) : [["Nenhuma nota pendente"]])];
-      const ws = XLSX.utils.aoa_to_sheet(aoa), borda = { style: "thin", color: { rgb: "E1DAE4" } };
-      for (let r = 0; r < aoa.length; r++) for (let c = 0; c < cols.length; c++) {
-        const ref = XLSX.utils.encode_cell({ r, c }); if (!ws[ref]) continue;
-        ws[ref].s = r === 0 ? { font: { bold: true, sz: 13, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "5E2F5A" } }, alignment: { vertical: "center", wrapText: true }, border: { bottom: borda } }
-          : { font: { sz: 13, bold: !!cols[c][3] }, alignment: { vertical: "center", wrapText: c === 13 }, border: { top: borda, bottom: borda, left: borda, right: borda }, ...(c === 4 || c === 5 ? { numFmt: '"R$" #,##0.00' } : {}) };
-      }
-      ws["!cols"] = cols.map(c => ({ wch: c[2] })); ws["!rows"] = aoa.map((_, i) => ({ hpt: i ? 30 : 26 })); ws["!freeze"] = { xSplit: 2, ySplit: 1 };
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Para emitir");
+      const folha = arr => {
+        const aoa = [cols.map(c => c[0]), ...(arr.length ? arr.map(n => cols.map(c => c[1](n))) : [["Nenhuma nota pendente"]])];
+        const ws = XLSX.utils.aoa_to_sheet(aoa), borda = { style: "thin", color: { rgb: "E1DAE4" } };
+        for (let r = 0; r < aoa.length; r++) for (let c = 0; c < cols.length; c++) {
+          const ref = XLSX.utils.encode_cell({ r, c }); if (!ws[ref]) continue;
+          ws[ref].s = r === 0 ? { font: { bold: true, sz: 13, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "5E2F5A" } }, alignment: { vertical: "center", wrapText: true }, border: { bottom: borda } }
+            : { font: { sz: 13, bold: !!cols[c][3] }, alignment: { vertical: "center", wrapText: c === 13 }, border: { top: borda, bottom: borda, left: borda, right: borda }, ...(c === 4 || c === 5 ? { numFmt: '"R$" #,##0.00' } : {}) };
+        }
+        ws["!cols"] = cols.map(c => ({ wch: c[2] })); ws["!rows"] = aoa.map((_, i) => ({ hpt: i ? 30 : 26 })); ws["!freeze"] = { xSplit: 2, ySplit: 1 };
+        return ws;
+      };
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, folha(nfPendRec()), "Para emitir");
+      if (nfPendAnt().length) XLSX.utils.book_append_sheet(wb, folha(nfPendAnt()), "Anteriores a outubro");
       XLSX.writeFile(wb, `notas-para-emitir-${ymd(new Date())}.xlsx`); toast("Planilha baixada ✓");
     } catch (e) { toast("⚠️ " + e.message); }
   }
   // casca do contador: só Notas fiscais
   function cascaContador() {
     S.tab = "notas";
-    $("#sidenav").innerHTML = `<button class="nav-i on" data-action="nav" data-tab="notas">${ic("nf")}Notas fiscais${nfPendentes().length ? `<span class="n">${nfPendentes().length}</span>` : ""}</button><button class="nav-i" data-action="senha">${ic("lock")}Trocar senha</button><button class="nav-i" data-action="recuperacao">${ic("check")}Autenticador</button>`;
-    if (S.espiar) { $("#sidenav").innerHTML = `<button class="nav-i on" data-action="nav" data-tab="notas">${ic("nf")}Notas fiscais${nfPendentes().length ? `<span class="n">${nfPendentes().length}</span>` : ""}</button><button class="nav-i" data-action="sairEspiar">${ic("voltar")}Voltar ao meu perfil</button>`; }
+    $("#sidenav").innerHTML = `<button class="nav-i on" data-action="nav" data-tab="notas">${ic("nf")}Notas fiscais${nfPendRec().length ? `<span class="n">${nfPendRec().length}</span>` : ""}</button><button class="nav-i" data-action="senha">${ic("lock")}Trocar senha</button><button class="nav-i" data-action="recuperacao">${ic("check")}Autenticador</button>`;
+    if (S.espiar) { $("#sidenav").innerHTML = `<button class="nav-i on" data-action="nav" data-tab="notas">${ic("nf")}Notas fiscais${nfPendRec().length ? `<span class="n">${nfPendRec().length}</span>` : ""}</button><button class="nav-i" data-action="sairEspiar">${ic("voltar")}Voltar ao meu perfil</button>`; }
     $("#sideEu").innerHTML = `<span class="av s" style="background:#1E7F78">CT</span><div style="flex:1;min-width:0"><div>Contador</div><small>Notas fiscais</small></div><button class="btn ghost sm" data-action="sair">Sair</button>`;
     if (S.espiar) $("#sideEu").innerHTML = `<span class="av s" style="background:#1E7F78">CT</span><div style="flex:1;min-width:0"><div>Contador</div><small>só visualizar</small></div><button class="btn ghost sm" data-action="sairEspiar">Voltar</button>`;
-    $("#tabbar").innerHTML = `<button class="on" data-action="nav" data-tab="notas">${ic("nf")}<span>Notas</span>${nfPendentes().length ? `<span class="bdg">${nfPendentes().length}</span>` : ""}</button><button data-action="senha">${ic("lock")}<span>Senha</span></button><button data-action="recuperacao">${ic("check")}<span>Autenticador</span></button><button data-action="sair">${ic("x")}<span>Sair</span></button>`;
+    $("#tabbar").innerHTML = `<button class="on" data-action="nav" data-tab="notas">${ic("nf")}<span>Notas</span>${nfPendRec().length ? `<span class="bdg">${nfPendRec().length}</span>` : ""}</button><button data-action="senha">${ic("lock")}<span>Senha</span></button><button data-action="recuperacao">${ic("check")}<span>Autenticador</span></button><button data-action="sair">${ic("x")}<span>Sair</span></button>`;
     if (S.espiar) $("#tabbar").innerHTML = `<button class="on" data-action="nav" data-tab="notas">${ic("nf")}<span>Notas</span></button><button data-action="sairEspiar">${ic("voltar")}<span>Voltar ao meu</span></button>`;
     $("#top").innerHTML = `<div class="tt"><div class="sub">Dra. Lívia Horovitz</div><h1>Notas fiscais</h1></div>`;
     document.body.classList.add("modo-contador");
@@ -2368,7 +2385,7 @@
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "waSoltoNF": { const n = S.notas.find(x => x.id === id), l = n && waLink(telNF(n)); if (l) abrirWA(l); break; }
       case "planilhaNF": { if (!DB.planilha) { toast("A planilha só funciona no app on-line."); break; } el.disabled = true; toast("Lendo a planilha…");
-        DB.planilha({ acao: "ver" }).then(r => { if (r.baixas.length + r.emitidas.length + r.pedidos.length) modalPlanilha(r); else toast("Sem importação · tá tudo atualizado ✓"); }).catch(e => toast("⚠️ " + e.message)).finally(() => { el.disabled = false; }); break; }
+        DB.planilha({ acao: "ver" }).then(r => { if (r.baixas.length + r.emitidas.length + r.pedidos.length || abasPuladas(r).length) modalPlanilha(r); else toast("Sem importação · tá tudo atualizado ✓"); }).catch(e => toast("⚠️ " + e.message)).finally(() => { el.disabled = false; }); break; }
       case "planilhaAplicar": { el.disabled = true; el.textContent = "Atualizando…";
         const esc2 = [...document.querySelectorAll(".pl-ck:checked")].map(c => c.value);
         if (!esc2.length) { toast("Nada marcado."); el.disabled = false; el.textContent = "Atualizar os marcados"; break; }
@@ -2385,7 +2402,7 @@
       case "nfPuxarPac": { const p = pac(id), f = el.closest("form"); if (p && f) puxarPacNF(f, p); break; }
       case "baixarNF": fecharModal(); baixarNF(); break;
       case "baixarNFpdf": fecharModal(); baixarNFpdf(); break;
-      case "baixarNFmenu": abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0">Escolha o formato. Vão só as notas <b>pendentes, prontas para emitir</b> (${nfPendentes().length}).${!ehContador() && nfFaltam().length ? ` ${nfFaltam().length === 1 ? "A 1 que ainda falta dados não vai." : `As ${nfFaltam().length} que ainda faltam dados não vão.`}` : ""}</p>
+      case "baixarNFmenu": abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0">Escolha o formato. Vão só as notas <b>pendentes, prontas para emitir</b>: ${nfPendRec().length}${nfPendAnt().length ? ` + ${nfPendAnt().length} anteriores a outubro, em separado` : ""}.${!ehContador() && nfFaltam().length ? ` ${nfFaltam().length === 1 ? "A 1 que ainda falta dados não vai." : `As ${nfFaltam().length} que ainda faltam dados não vão.`}` : ""}</p>
         <div class="baixar-op"><button class="btn big" data-action="baixarNFpdf">${ic("nf")}<span><b>PDF</b><small>para ver, imprimir ou mandar</small></span></button>
         <button class="btn big" data-action="baixarNF">${ic("baixar")}<span><b>Excel</b><small>planilha .xlsx, dá para editar</small></span></button></div></div>`, "sheet", "Baixar notas fiscais"); break;
       case "excluirNota": if (confirm("Excluir este pedido de nota fiscal?")) { fecharModal(); acao(() => DB.excluir("notas", id), "Pedido excluído"); } break;
