@@ -1408,3 +1408,9 @@ button.pc-q { cursor: pointer; }
 .nf-env .expl{margin:0 0 8px}
 .nf-env-b{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .nf-env-busca{justify-content:flex-start;margin:-4px 0 12px}
+.nf-cab-n{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nf-cab-b{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.btn.wa-preto{background:#16161a;color:#fff;border:1px solid #16161a}
+.btn.wa-preto .ic{color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.wa-preto{background:#000;border-color:rgba(255,255,255,.28)}}
+:root[data-theme="dark"] .btn.wa-preto{background:#000;border-color:rgba(255,255,255,.28)}

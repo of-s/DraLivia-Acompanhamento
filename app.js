@@ -1452,6 +1452,7 @@
       ${extra.length ? `<div class="nf-c-falta nf-c-extra"><span>Cobrar também</span>${extra.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
       ${!emit && (falta.length || extra.length) && !ehContador() && !S.espiar ? `<div class="nf-c-acts">${pedidoPaciente(n).length ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}${n.cobrado_em ? "Cobrar de novo" : "Cobrar no WhatsApp"}</span>` : ""}
         <span class="msg-tog ${n.cobrado_em ? "on" : ""}" data-action="cobradoNF" data-id="${n.id}" role="button" aria-pressed="${!!n.cobrado_em}" title="${n.cobrado_em ? "toque para desmarcar" : "toque quando cobrar"}">${ic(n.cobrado_em ? "check" : "wa", "xs")}${n.cobrado_em ? "Cobrado " + quandoCurto(n.cobrado_em) : "Já cobrei?"}</span>
+        ${waLink(telNF(n)) ? `<span class="btn sm wa-preto" data-action="waSoltoNF" data-id="${n.id}" role="button" title="Só abrir a conversa, sem mensagem">${ic("wa", "sm")}Abrir conversa</span>` : ""}
         <span class="btn sm nf-atual" data-action="editarNota" data-id="${n.id}" role="button">${ic("edit", "sm")}Atualizar dados</span></div>` : ""}
       ${valorForaNF(n) && !ehContador() ? `<div class="nf-c-tags"><span class="tag soon nf-conf" data-action="valorConferidoNF" data-id="${n.id}" role="button" title="Tabela: análise 250/300/660 · on-line 620/690 · presencial 690/740/850 · consulta + lâmina 940 (740 com sinal) · complemento: consulta − 250 ou − 220. Toque se o valor estiver certo (ex.: desconto da Dra.)">confira o valor · toque se estiver certo</span></div>` : ""}
       ${status || n.pagador_nome ? `<div class="nf-c-tags">${status}${n.pagador_nome ? `<span class="tag">pago por ${esc(primeiroNome(n.pagador_nome))}</span>` : ""}</div>` : ""}
@@ -1496,7 +1497,8 @@
   function modalNota(id) {
     const n = S.notas.find(x => x.id === id); if (!n) return;
     const falta = faltaNF(n), desc = descricaoNF(n), cont = ehContador();
-    abrirModal(`<div class="sh-b"><div class="nf-cab"><b>${esc(n.nome)}</b><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
+    const tW = !cont && waLink(telNF(n));
+    abrirModal(`<div class="sh-b"><div class="nf-cab"><div class="nf-cab-n"><b>${esc(n.nome)}</b><div class="nf-cab-b"><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(n.nome)}">copiar nome</button>${tW ? `<a class="btn sm wa-preto" href="${esc(tW)}" target="_blank" rel="noopener" title="Abrir o WhatsApp da paciente, sem mensagem">${ic("wa", "sm")}WhatsApp</a>` : ""}</div></div><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
         ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} ${daPlanilhaNF(n) ? "· registrada na planilha" : "emitida " + quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
       <div class="nf-sec">Tomador</div><div class="nf-box">${campoNF("Nome", n.nome)}${campoNF("CPF", fmtCPF(n.cpf))}${campoNF("Telefone", fmtTelNF(n.telefone))}${campoNF("E-mail", n.email)}${campoNF("CEP", fmtCep(n.cep || ""))}${campoNF("Endereço", enderecoNF(n))}${campoNF("Município / UF", [n.cidade, n.uf].filter(Boolean).join(" / "), false)}</div>
       <div class="nf-sec">Serviço</div><div class="nf-box">${campoNF("Cód. tributação", NF_FIXO.codigo)}${campoNF("Código NBS", NF_FIXO.nbs)}${campoNF("Local", NF_FIXO.local, false)}${campoNF("Valor", reaisNF(totalNF(n)))}${kitNF(n) ? campoNF("Consulta + kit", `${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)}`, false) : ""}${campoNF("Data consulta", dataBR(n.data_consulta), false)}</div>
@@ -2320,6 +2322,7 @@
       case "cobrarNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const h = waTexto(telNF(n), msgCobrarNF(n)); if (!h) { modalTelNF(n); break; }
         abrirWA(h); break; }
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
+      case "waSoltoNF": { const n = S.notas.find(x => x.id === id), l = n && waLink(telNF(n)); if (l) abrirWA(l); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "copiarNotasEmit": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgNotasEmit(emitidasDaPessoa(n)), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarBuscaEmit": { const q = norm(S.f.nfBusca || ""), qd = so(q); const arr = nfEmitidas().filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q) || (qd.length >= 3 && so(n.cpf).includes(qd))).sort((a, b) => refNF(a).localeCompare(refNF(b)));
