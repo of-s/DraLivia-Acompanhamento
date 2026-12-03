@@ -5,6 +5,7 @@
 //    se não havia, entra como emitida;
 //  - linha sem nº (pedido) que o app não tem: entra como pedido pendente.
 // acao "ver" só mostra o que vai mudar; acao "aplicar" grava. Só a Dra. e a equipe podem usar.
+// Publicada com verify_jwt = false (como a "senha"): o login é conferido aqui dentro, em /auth/v1/user.
 // Link do Apps Script e código secreto: tabela config_privada (planilha_url, planilha_token), sem acesso pelo site.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
@@ -76,7 +77,8 @@ Deno.serve(async (req) => {
     const visto = new Set<string>();
     const baixas: { id: string; nf: string; l: Linha }[] = [], novasEmit: Linha[] = [], novosPed: Linha[] = [];
     const usadas = new Set<string>();
-    const casa = (l: Linha, n: Nota) => mesmoNome(chaveNome(l.nome), chaveNome(n.nome)) && (l.valor == null || n.valor == null || Number(n.valor) === l.valor) && (!l.data || !n.data_consulta || n.data_consulta === l.data);
+    const kNota = new Map<string, string>(); for (const n of notas) kNota.set(n.id, chaveNome(n.nome)); // calcula uma vez só
+    const casa = (l: Linha, n: Nota) => mesmoNome(chaveNome(l.nome), kNota.get(n.id)!) && (l.valor == null || n.valor == null || Number(n.valor) === l.valor) && (!l.data || !n.data_consulta || n.data_consulta === l.data);
 
     for (const l of pl.linhas) {
       if (!l || !String(l.nome || "").trim()) continue;
@@ -99,7 +101,7 @@ Deno.serve(async (req) => {
     // cada item tem uma chave; na prévia dá para desmarcar o que não deve entrar
     const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, data: l.data, nf: l.nf, aba: l.aba, linha: l.linha });
     const kB = (x: { id: string }) => "b:" + x.id, kE = (l: Linha) => "e:" + numerosNF(l.nf).join("/"), kP = (l: Linha) => "p:" + l.aba + ":" + l.linha;
-    const parecidas = (l: Linha) => notas.filter(n => mesmoNome(chaveNome(l.nome), chaveNome(n.nome))).slice(0, 4)
+    const parecidas = (l: Linha) => notas.filter(n => mesmoNome(chaveNome(l.nome), kNota.get(n.id)!)).slice(0, 4)
       .map(n => `${n.status === "emitida" ? "NF " + (n.numero_nf || "") : "pendente"} · ${n.valor != null ? "R$ " + Number(n.valor) : "sem valor"}${n.data_consulta ? " · " + n.data_consulta.split("-").reverse().join("/") : ""}`);
     const saida = {
       baixas: baixas.map(x => ({ ...resumo(x.l), nf: x.nf, k: kB(x), marcado: true })),
