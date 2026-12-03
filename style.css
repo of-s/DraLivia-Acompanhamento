@@ -1370,3 +1370,4 @@ button.rd:not([disabled]):active .rd-b { filter: brightness(.85); }
 @media (min-width: 900px) { .nova-versao { bottom: 24px; } }
 .nf-c-extra span { color: var(--soon, #9a6a00); }
 .nf-c-extra i { color: var(--soon, #9a6a00); background: var(--soon-bg, #fdf3dc); }
+.cat-nf .nf-q span.nf-nomes { white-space: normal; }
