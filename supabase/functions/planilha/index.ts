@@ -104,7 +104,9 @@ Deno.serve(async (req) => {
     // cada item tem uma chave; na prévia dá para desmarcar o que não deve entrar
     const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, data: l.data, nf: l.nf, aba: l.aba, linha: l.linha });
     const kB = (x: { id: string }) => "b:" + x.id, kE = (l: Linha) => "e:" + numerosNF(l.nf).join("/"), kP = (l: Linha) => "p:" + l.aba + ":" + l.linha;
-    const parecidas = (l: Linha) => notas.filter(n => mesmoNome(chaveNome(l.nome), kNota.get(n.id)!)).slice(0, 4)
+    // repetida de verdade (mesmo nome + valor + data) já ficou de fora acima. Aqui só avisa a "talvez repetida":
+    // mesma pessoa no MESMO DIA com outro valor. Ter outras notas da pessoa em outros dias é normal e vem marcado.
+    const parecidas = (l: Linha) => (l.data ? notas.filter(n => n.data_consulta === l.data && mesmoNome(chaveNome(l.nome), kNota.get(n.id)!)) : []).slice(0, 4)
       .map(n => `${n.status === "emitida" ? "NF " + (n.numero_nf || "") : "pendente"} · ${n.valor != null ? "R$ " + Number(n.valor) : "sem valor"}${n.data_consulta ? " · " + n.data_consulta.split("-").reverse().join("/") : ""}`);
     const saida = {
       baixas: baixas.map(x => ({ ...resumo(x.l), nf: x.nf, k: kB(x), marcado: true })),

@@ -1372,12 +1372,12 @@
       <p class="dica-f">Abas lidas: ${lidas.map(a => `${esc(a.aba)} (${a.linhas || 0})`).join(" · ") || "nenhuma"}</p>`; };
   function modalPlanilha(r) {
     const tot = r.baixas.length + r.emitidas.length + r.pedidos.length;
-    const lin = x => `<li><label class="pl-it"><input type="checkbox" class="pl-ck" value="${esc(x.k)}" ${x.marcado ? "checked" : ""}/><div><b>${esc(x.nome)}</b><span>${esc(rotuloNF(x.proc))} · ${x.valor != null ? reaisNF(x.valor) : "<u>valor a conferir</u>"}${x.data ? " · " + dataBR(x.data) : ""}${x.nf ? ` · <i>NF ${esc(x.nf)}</i>` : ""}</span>${x.parecidas && x.parecidas.length ? `<small class="pl-par">⚠️ O app já tem nota desta pessoa: ${x.parecidas.map(esc).join(" · ")}. Só marque se for outro atendimento.</small>` : ""}<small class="pl-aba">${esc(x.aba || "")}${x.linha ? ", linha " + x.linha : ""}</small></div></label></li>`;
+    const lin = x => `<li><label class="pl-it"><input type="checkbox" class="pl-ck" value="${esc(x.k)}" ${x.marcado ? "checked" : ""}/><div><b>${esc(x.nome)}</b><span>${esc(rotuloNF(x.proc))} · ${x.valor != null ? reaisNF(x.valor) : "<u>valor a conferir</u>"}${x.data ? " · " + dataBR(x.data) : ""}${x.nf ? ` · <i>NF ${esc(x.nf)}</i>` : ""}</span>${x.parecidas && x.parecidas.length ? `<small class="pl-par">⚠️ Pode ser repetida: o app já tem nota desta pessoa no mesmo dia (${x.parecidas.map(esc).join(" · ")}). Só marque se for outro atendimento.</small>` : ""}<small class="pl-aba">${esc(x.aba || "")}${x.linha ? ", linha " + x.linha : ""}</small></div></label></li>`;
     const sec = (t, sub, a) => a.length ? `<div class="nf-sec">${t} <span class="q">${a.length}</span></div><p class="dica-f">${sub}</p><ul class="pl-lista">${a.map(lin).join("")}</ul>` : "";
     abrirModal(`<div class="sh-b">${tot ? `<p class="expl">Li ${r.lidas} linhas da planilha. Confira e <b>desmarque</b> o que não deve entrar no app:</p>
       ${sec("Dar baixa (já emitidas)", "Estavam pendentes no app e a planilha já tem o número da nota.", r.baixas)}
       ${sec("Notas emitidas novas", "Têm número na planilha e ainda não estavam no app.", r.emitidas)}
-      ${sec("Pedidos novos", "Estão na planilha sem número e o app não achou igual. Os que já têm nota parecida no app vêm desmarcados.", r.pedidos)}`
+      ${sec("Pedidos novos", "Estão na planilha sem número e ainda não estão no app. Pode ter outras notas da mesma pessoa, sem problema. Só vêm desmarcados os que podem ser repetidos (mesma pessoa, mesmo dia).", r.pedidos)}`
       : `<div class="vazio-pl">✨ <b>Tudo em dia</b><p class="expl">Li ${r.lidas} linhas da planilha e o app já tem tudo.</p></div>`}${abasInfo(r)}</div>
       ${tot ? `<div class="sh-f"><button class="btn pri big" data-action="planilhaAplicar">${ic("check", "sm")}Atualizar os marcados</button></div>` : ""}`, "sheet", "Atualizar com a planilha");
   }
