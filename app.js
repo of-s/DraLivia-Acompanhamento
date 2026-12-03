@@ -1339,7 +1339,9 @@
       <div style="text-align:center"><button type="button" class="btn sm ghost" data-action="copiarMsgNF" data-id="${n.id}">${ic("lista", "sm")}Só copiar a mensagem</button></div>
     </div></div><div class="sh-f"><button class="btn wa-ag big" type="submit">${ic("wa", "sm")}Salvar e abrir o WhatsApp</button></div></form>`, "sheet", "Cobrar no WhatsApp");
   }
-  const nfEmitidas = () => S.notas.filter(n => n.status === "emitida").sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || ""));
+  const daPlanilhaNF = n => n.emitida_por === "planilha";
+  const quandoEmit = n => n.emitida_em || n.data_consulta || n.pedida_em || "";
+  const nfEmitidas = () => S.notas.filter(n => n.status === "emitida").sort((a, b) => quandoEmit(b).localeCompare(quandoEmit(a)) || (parseInt(b.numero_nf) || 0) - (parseInt(a.numero_nf) || 0));
   // prazo do contador: 48 horas úteis (2 dias úteis) a partir da data da consulta (na análise, do pagamento); sem data, a partir do pedido
   const prazoNF = n => { let d = n.data_consulta ? new Date(n.data_consulta + "T18:00") : new Date(n.pedida_em || Date.now()), k = 0; while (k < 2) { d = new Date(d.getTime() + D); if (util(d)) k++; } return d; };
   const tagPrazoNF = n => { const lim = prazoNF(n), r = lim - Date.now();
@@ -1351,7 +1353,7 @@
     return t;
   }
   const enderecoNF = n => [n.rua && `${n.rua}${n.numero ? ", " + n.numero : ""}${n.complemento ? ", " + n.complemento : ""}`, n.bairro].filter(Boolean).join(", ");
-  const ultimaNF = pid => S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""))[0];
+  const ultimaNF = pid => S.notas.filter(n => n.paciente_id === pid && !daPlanilhaNF(n)).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""))[0];
 
   // tabela de valores (toque para preencher). Kit: o valor do kit vai no campo próprio.
   const PRECOS_NF = [
@@ -1408,7 +1410,7 @@
   }
   // lista de notas na ficha da paciente
   function notasDaPaciente(pid) {
-    const arr = S.notas.filter(n => n.paciente_id === pid).sort((a, b) => (b.pedida_em || "").localeCompare(a.pedida_em || ""));
+    const arr = S.notas.filter(n => n.paciente_id === pid).sort((a, b) => refNF(b).localeCompare(refNF(a)));
     if (!arr.length) return "";
     return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(n.numero_nf || "") : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(totalNF(n))}</span></button>`).join("")}</div>`;
   }
@@ -1430,8 +1432,8 @@
   function linhaNF(n) {
     const qtd = n.status === "pendente" ? mesmasNF(n).length : 0;
     const falta = faltaNF(n), emit = n.status === "emitida", extra = emit || ehContador() ? [] : extrasNF(n), tom = emit ? "ok" : falta.length ? "late" : "soon";
-    const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")} · ${dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
-    const semFicha = !n.paciente_id && !ehContador();
+    const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")}${daPlanilhaNF(n) ? "" : " · " + dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
+    const semFicha = !n.paciente_id && !emit && !ehContador();
     return `<button class="nf-card t-${tom} ${semFicha ? "sem-ficha" : ""}" data-action="verNota" data-id="${n.id}">
       ${semFicha ? `<span class="nf-semficha">${ic("user", "xs")}Sem cadastro de paciente</span>` : ""}
       <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : ehAnaliseNF(n) ? "sem data do pagamento" : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(totalNF(n))}${kitNF(n) ? `<small>inclui kit ${reaisNF(n.valor_kit)}</small>` : ""}</span></div>
@@ -1450,7 +1452,7 @@
   function painelContador() {
     const P = nfPendentes(), F = nfFaltam(), atr = P.filter(atrasadaNF).length, mes = new Date().toISOString().slice(0, 7);
     const semData = F.filter(n => faltaNF(n).includes("data da consulta")).length, dados = F.length - semData;
-    const em = S.notas.filter(n => n.status === "emitida" && (n.emitida_em || "").slice(0, 7) === mes).length;
+    const em = S.notas.filter(n => n.status === "emitida" && !daPlanilhaNF(n) && (n.emitida_em || "").slice(0, 7) === mes).length;
     const q = (n, l, sub, cls = "", v = "") => `<${v ? `button data-action="tile" data-tab="notas" data-k="nf" data-v="${v}"` : "div"} class="pc-q ${cls}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</${v ? "button" : "div"}>`;
     const tod = [...P, ...F], antAgo = tod.filter(n => refNF(n) < "2026-08-01").length, agoSet = tod.filter(n => refNF(n) >= "2026-08-01" && refNF(n) < NF_CORTE).length;
     return `<div class="pc">${q(tod.length, "notas pendentes no total", "com o contador + aguardando equipe", "tot")}${q(P.length, "para emitir", atr ? `${atr} ${plural(atr, "atrasada", "atrasadas")} · ${P.length - atr} em dia` : P.length ? "todas em dia" : "nada agora ✨", atr ? "late" : "pri", "emitir")}
@@ -1468,7 +1470,7 @@
     let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : k === "antigas" ? ANT : E;
     if (q) { const qd = so(q); arr = arr.filter(n => norm(n.nome).includes(q) || String(n.numero_nf || "").includes(q) || (qd.length >= 3 && so(n.cpf).includes(qd))); }
     const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis a partir da data da consulta (na análise, do pagamento)." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis a partir da data da consulta).",
-      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento. As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número.",
+      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento. As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número (inclui as da planilha). Busque pelo nome da paciente ou pelo nº da nota.",
       antigas: "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
       semdata: "Pagaram (sinal ou consulta) e estão esperando a lâmina chegar para agendar. Quando marcar a consulta, toque em Atualizar dados e coloque a data: aí a nota segue para o contador." };
     return `<div class="narrow">${cont ? painelContador() : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button></div>`}
@@ -1478,14 +1480,14 @@
       <p class="expl">${TXT[k]}</p>
       ${arr.length && k === "antigas" ? [["Faltam dados", arr.filter(n => faltaNF(n).length)], ["Com o contador", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
         : arr.length && k === "faltam" ? [["Faltam dados da nota", arr.filter(n => faltaNF(n).length)], ["Já com o contador · só cobrar e-mail ou nascimento", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, [...g].sort((a, b) => !!a.cobrado_em - !!b.cobrado_em)]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(linhaNF).join("")}</div>`).join("")
-        : arr.length ? `<div class="nf-lista">${(k === "emitidas" ? arr.slice(0, 200) : arr).map(linhaNF).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
+        : arr.length ? `<div class="nf-lista">${(k === "emitidas" && !q ? arr.slice(0, 60) : arr).map(linhaNF).join("")}</div>${k === "emitidas" && !q && arr.length > 60 ? `<p class="expl nf-mais">Mostrando as 60 mais recentes de ${arr.length}. Para achar uma nota mais antiga, busque pelo nome.</p>` : ""}` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
   function modalNota(id) {
     const n = S.notas.find(x => x.id === id); if (!n) return;
     const falta = faltaNF(n), desc = descricaoNF(n), cont = ehContador();
     abrirModal(`<div class="sh-b"><div class="nf-cab"><b>${esc(n.nome)}</b><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
-        ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} emitida ${quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
+        ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} ${daPlanilhaNF(n) ? "· registrada na planilha" : "emitida " + quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
       <div class="nf-sec">Tomador</div><div class="nf-box">${campoNF("Nome", n.nome)}${campoNF("CPF", fmtCPF(n.cpf))}${campoNF("Telefone", fmtTelNF(n.telefone))}${campoNF("E-mail", n.email)}${campoNF("CEP", fmtCep(n.cep || ""))}${campoNF("Endereço", enderecoNF(n))}${campoNF("Município / UF", [n.cidade, n.uf].filter(Boolean).join(" / "), false)}</div>
       <div class="nf-sec">Serviço</div><div class="nf-box">${campoNF("Cód. tributação", NF_FIXO.codigo)}${campoNF("Código NBS", NF_FIXO.nbs)}${campoNF("Local", NF_FIXO.local, false)}${campoNF("Valor", reaisNF(totalNF(n)))}${kitNF(n) ? campoNF("Consulta + kit", `${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)}`, false) : ""}${campoNF("Data consulta", dataBR(n.data_consulta), false)}</div>
       <div class="nf-sec">Descrição do serviço</div><div class="nf-desc">${esc(desc)}<div><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(desc)}">copiar descrição</button></div></div>
