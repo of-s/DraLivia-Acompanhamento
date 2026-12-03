@@ -1319,6 +1319,15 @@
     const ref = todas.map(x => `${/an[áa]lise/i.test(x.procedimento) ? "Análise da lâmina" : /sinal/i.test(x.procedimento) ? "Sinal da consulta" : "Consulta"}${x.data_consulta ? " de " + dataBR(x.data_consulta) : ""}`);
     return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nPrecisamos atualizar alguns dados para a emissão da sua *nota fiscal*:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_Referente: ${ref.join(" e ")}._\n\nPode me enviar por aqui? Obrigada! 💜`;
   }
+  const abrirWA = h => { if (h.startsWith("whatsapp://")) location.href = h; else window.open(h, "_blank", "noopener"); };
+  // paciente sem celular cadastrado: pede o número, guarda na nota (e na ficha, se estiver vazia) e abre o WhatsApp
+  function modalTelNF(n) {
+    abrirModal(`<form class="sh-form" data-form="telNF"><input type="hidden" name="id" value="${n.id}"/><div class="sh-b"><div class="form">
+      <p class="expl">${esc(primeiroNome(n.nome))} não tem celular cadastrado. Digite o WhatsApp dela para mandar a cobrança (fica salvo para as próximas).</p>
+      <label>Celular / WhatsApp<input name="telefone" inputmode="tel" placeholder="(21) 99999-9999" autocomplete="off" required/></label>
+      <div style="text-align:center"><button type="button" class="btn sm ghost" data-action="copiarMsgNF" data-id="${n.id}">${ic("lista", "sm")}Só copiar a mensagem</button></div>
+    </div></div><div class="sh-f"><button class="btn wa-ag big" type="submit">${ic("wa", "sm")}Salvar e abrir o WhatsApp</button></div></form>`, "sheet", "Cobrar no WhatsApp");
+  }
   const nfEmitidas = () => S.notas.filter(n => n.status === "emitida").sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || ""));
   // prazo: 48 horas úteis (2 dias úteis) a partir do pedido
   const prazoNF = n => { let d = new Date(n.pedida_em || Date.now()), k = 0; while (k < 2) { d = new Date(d.getTime() + D); if (util(d)) k++; } return d; };
@@ -1385,7 +1394,7 @@
       <div class="nf-c-proc">${esc(n.procedimento || "")}</div>
       ${falta.length ? `<div class="nf-c-falta"><span>Falta</span>${falta.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
       ${extra.length ? `<div class="nf-c-falta nf-c-extra"><span>Cobrar também</span>${extra.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
-      ${!emit && (falta.length || extra.length) && !ehContador() && !S.espiar ? `<div class="nf-c-acts">${pedidoPaciente(n).length && telNF(n) ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}${n.cobrado_em ? "Cobrar de novo" : "Cobrar no WhatsApp"}</span>` : ""}
+      ${!emit && (falta.length || extra.length) && !ehContador() && !S.espiar ? `<div class="nf-c-acts">${pedidoPaciente(n).length ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}${n.cobrado_em ? "Cobrar de novo" : "Cobrar no WhatsApp"}</span>` : ""}
         <span class="msg-tog ${n.cobrado_em ? "on" : ""}" data-action="cobradoNF" data-id="${n.id}" role="button" aria-pressed="${!!n.cobrado_em}" title="${n.cobrado_em ? "toque para desmarcar" : "toque quando cobrar"}">${ic(n.cobrado_em ? "check" : "wa", "xs")}${n.cobrado_em ? "Cobrado " + quandoCurto(n.cobrado_em) : "Já cobrei?"}</span>
         <span class="btn sm nf-atual" data-action="editarNota" data-id="${n.id}" role="button">${ic("edit", "sm")}Atualizar dados</span></div>` : ""}
       ${status || n.pagador_nome ? `<div class="nf-c-tags">${status}${n.pagador_nome ? `<span class="tag">pago por ${esc(primeiroNome(n.pagador_nome))}</span>` : ""}</div>` : ""}
@@ -2200,8 +2209,9 @@
       case "nfMesma": { const n = S.notas.find(x => x.id === id); if (!n) break; S.f.nfBusca = n.nome; render(true); window.scrollTo({ top: 0, behavior: "smooth" }); break; }
       case "cobradoNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const on = !n.cobrado_em;
         acao(() => DB.alterar("notas", id, { cobrado_em: on ? nowISO() : null, cobrado_por: on ? S.eu || null : null }), on ? "Marcado como cobrado ✓" : "Desmarcado"); break; }
-      case "cobrarNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const h = waTexto(telNF(n), msgCobrarNF(n)); if (!h) { toast("Sem WhatsApp cadastrado"); break; }
-        if (h.startsWith("whatsapp://")) location.href = h; else window.open(h, "_blank", "noopener"); break; }
+      case "cobrarNF": { const n = S.notas.find(x => x.id === id); if (!n) break; const h = waTexto(telNF(n), msgCobrarNF(n)); if (!h) { modalTelNF(n); break; }
+        abrirWA(h); break; }
+      case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "baixarNF": fecharModal(); baixarNF(); break;
       case "baixarNFpdf": fecharModal(); baixarNFpdf(); break;
@@ -2425,6 +2435,15 @@
         await carregar(); fecharModal(); render(true); const falta = faltaNF(row);
         toast(falta.length ? `Pedido salvo · falta ${falta.join(", ")} para ir ao contador` : id ? "Pedido atualizado ✓" : "Pedido enviado para o contador ✓");
       } catch (er) { toast("⚠️ " + er.message); bt.disabled = false; }
+      return;
+    }
+    if (f.dataset.form === "telNF") {
+      const fd = new FormData(f), n = S.notas.find(x => x.id === fd.get("id")), tel = so(fd.get("telefone") || ""); if (!n) return;
+      if (tel.length < 10) { toast("Confira o número com DDD"); return; }
+      const h = waTexto(tel, msgCobrarNF(n)); fecharModal(); abrirWA(h);
+      try { for (const x of mesmasNF(n)) if (!x.telefone) { await DB.alterar("notas", x.id, { telefone: tel }); x.telefone = tel; }
+        const pp = n.paciente_id && S.pacientes.find(p => p.id === n.paciente_id); if (pp && !pp.telefone) { await DB.alterar("pacientes", pp.id, { telefone: tel }); pp.telefone = tel; }
+        render(true); } catch (er) { console.warn(er); }
       return;
     }
     if (f.dataset.form === "emitirNF") {
