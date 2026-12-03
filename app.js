@@ -1346,8 +1346,9 @@
   function msgCobrarNF(n) {
     const todas = S.notas.filter(x => x.status === "pendente" && pedidoPaciente(x).length).filter(x => x.id === n.id || (n.paciente_id ? x.paciente_id === n.paciente_id : norm(x.nome) === norm(n.nome)));
     const ORD = ["CPF", "Data de nascimento", "E-mail", "CEP", "Rua", "Número da casa (ou do prédio)", "Bairro", "Cidade", "Estado"], itens = [...new Set(todas.flatMap(pedidoPaciente))].sort((a, b) => (ORD.indexOf(a) + 1 || 99) - (ORD.indexOf(b) + 1 || 99));
-    const ref = todas.map(x => `${/an[áa]lise/i.test(x.procedimento) ? "Análise da lâmina" : /sinal/i.test(x.procedimento) ? "Sinal da consulta" : "Consulta"}${x.data_consulta ? " de " + dataBR(x.data_consulta) : ""}`);
-    return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nPrecisamos atualizar alguns dados para a emissão da sua *nota fiscal*:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_Referente: ${ref.join(" e ")}._\n\nPode me enviar por aqui? Obrigada! 💜`;
+    // referência em tópicos, da mais antiga para a mais recente: "🔬 Análise da lâmina · 21/07/2026"
+    const ref = todas.slice().sort((a, b) => refNF(a).localeCompare(refNF(b))).map(x => `${/an[áa]lise/i.test(x.procedimento) ? "🔬 Análise da lâmina" : /sinal/i.test(x.procedimento) ? "🩺 Sinal da consulta" : "🩺 Consulta"}${x.data_consulta ? " · " + dataBR(x.data_consulta) : ""}`);
+    return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nPrecisamos atualizar alguns dados para a emissão da${ref.length > 1 ? "s suas *notas fiscais*" : " sua *nota fiscal*"}:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_${ref.length > 1 ? "Referentes a" : "Referente a"}:_\n${ref.join("\n")}\n\nPode me enviar por aqui? Obrigada! 💜`;
   }
   const abrirWA = h => { if (h.startsWith("whatsapp://")) location.href = h; else window.open(h, "_blank", "noopener"); };
   // paciente sem celular cadastrado: pede o número, guarda na nota (e na ficha, se estiver vazia) e abre o WhatsApp
