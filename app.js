@@ -1306,7 +1306,7 @@
   function pedidoPaciente(n) {
     const f = faltaNF(n), out = [];
     if (f.includes("CPF")) out.push("CPF");
-    [["CEP", "CEP"], ["rua", "Rua"], ["número", "Número"], ["bairro", "Bairro"], ["cidade", "Cidade"], ["UF", "Estado"]].forEach(([k, t]) => { if (f.includes(k)) out.push(t); });
+    [["CEP", "CEP"], ["rua", "Rua"], ["número", "Número da casa (ou do prédio)"], ["bairro", "Bairro"], ["cidade", "Cidade"], ["UF", "Estado"]].forEach(([k, t]) => { if (f.includes(k)) out.push(t); });
     if (f.includes("CPF de quem pagou")) out.push(`CPF de ${n.pagador_nome} (quem fez o pagamento)`);
     return [...out, ...extrasNF(n)];
   }
@@ -1315,7 +1315,7 @@
   const telNF = n => n.telefone || ((n.paciente_id && pac(n.paciente_id)) || {}).telefone || "";
   function msgCobrarNF(n) {
     const todas = S.notas.filter(x => x.status === "pendente" && pedidoPaciente(x).length).filter(x => x.id === n.id || (n.paciente_id ? x.paciente_id === n.paciente_id : norm(x.nome) === norm(n.nome)));
-    const ORD = ["CPF", "Data de nascimento", "E-mail", "CEP", "Rua", "Número", "Bairro", "Cidade", "Estado"], itens = [...new Set(todas.flatMap(pedidoPaciente))].sort((a, b) => (ORD.indexOf(a) + 1 || 99) - (ORD.indexOf(b) + 1 || 99));
+    const ORD = ["CPF", "Data de nascimento", "E-mail", "CEP", "Rua", "Número da casa (ou do prédio)", "Bairro", "Cidade", "Estado"], itens = [...new Set(todas.flatMap(pedidoPaciente))].sort((a, b) => (ORD.indexOf(a) + 1 || 99) - (ORD.indexOf(b) + 1 || 99));
     const ref = todas.map(x => `${/an[áa]lise/i.test(x.procedimento) ? "Análise da lâmina" : /sinal/i.test(x.procedimento) ? "Sinal da consulta" : "Consulta"}${x.data_consulta ? " de " + dataBR(x.data_consulta) : ""}`);
     return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nPrecisamos atualizar alguns dados para a emissão da sua *nota fiscal*:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_Referente: ${ref.join(" e ")}._\n\nPode me enviar por aqui? Obrigada! 💜`;
   }
