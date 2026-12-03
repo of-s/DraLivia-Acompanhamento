@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
     if (!quem) return json({ erro: "Só a Dra. e a equipe podem atualizar com a planilha." }, 403);
     const b = await req.json().catch(() => ({}));
     const aplicar = b.acao === "aplicar";
+    const escolhidos: Set<string> | null = Array.isArray(b.escolhidos) ? new Set(b.escolhidos.map(String)) : null;
 
     // link e código ficam na tabela config_privada (só esta função lê) ou nos segredos da função
     const cfg: { chave: string; valor: string }[] = await (await rest("config_privada?select=chave,valor&chave=in.(planilha_url,planilha_token)")).json().catch(() => []);
@@ -79,6 +80,7 @@ Deno.serve(async (req) => {
 
     for (const l of pl.linhas) {
       if (!l || !String(l.nome || "").trim()) continue;
+      if (l.valor != null && l.valor >= 10000) l.valor = null; // ex.: "740 + 300" vira 740300: deixa sem valor para conferir
       const nums = numerosNF(l.nf);
       const k = nums.length ? "nf:" + nums.join("/") : "p:" + chaveNome(l.nome) + "|" + l.data + "|" + l.valor;
       if (visto.has(k)) continue; visto.add(k);
@@ -94,25 +96,35 @@ Deno.serve(async (req) => {
       }
     }
 
-    const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, data: l.data, nf: l.nf, aba: l.aba });
-    const saida = { baixas: baixas.map(x => ({ ...resumo(x.l), nf: x.nf })), emitidas: novasEmit.map(resumo), pedidos: novosPed.map(resumo), lidas: pl.linhas.length };
+    // cada item tem uma chave; na prévia dá para desmarcar o que não deve entrar
+    const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, data: l.data, nf: l.nf, aba: l.aba, linha: l.linha });
+    const kB = (x: { id: string }) => "b:" + x.id, kE = (l: Linha) => "e:" + numerosNF(l.nf).join("/"), kP = (l: Linha) => "p:" + l.aba + ":" + l.linha;
+    const parecidas = (l: Linha) => notas.filter(n => mesmoNome(chaveNome(l.nome), chaveNome(n.nome))).slice(0, 4)
+      .map(n => `${n.status === "emitida" ? "NF " + (n.numero_nf || "") : "pendente"} · ${n.valor != null ? "R$ " + Number(n.valor) : "sem valor"}${n.data_consulta ? " · " + n.data_consulta.split("-").reverse().join("/") : ""}`);
+    const saida = {
+      baixas: baixas.map(x => ({ ...resumo(x.l), nf: x.nf, k: kB(x), marcado: true })),
+      emitidas: novasEmit.map(l => ({ ...resumo(l), k: kE(l), marcado: true })),
+      pedidos: novosPed.map(l => { const p = parecidas(l); return { ...resumo(l), k: kP(l), parecidas: p, marcado: !p.length }; }),
+      lidas: pl.linhas.length,
+    };
     if (!aplicar) return json(saida);
+    const vale = (k: string) => !escolhidos || escolhidos.has(k);
 
     const agora = new Date().toISOString();
     const pid = (nome: string) => pacPorNome.get(chaveNome(nome)) || null;
-    for (const x of baixas) {
+    for (const x of baixas.filter(x => vale(kB(x)))) {
       await rest(`notas?id=eq.${x.id}&status=eq.pendente`, { method: "PATCH", body: JSON.stringify({ status: "emitida", numero_nf: x.nf, emitida_em: agora, emitida_por: "planilha" }) });
     }
     const base = (l: Linha) => ({ nome: l.nome.trim(), procedimento: canonProc(l.proc), valor: l.valor, data_consulta: l.data || null, paciente_id: pid(l.nome), importada: true, obs: l.obs || null, pedida_por: "Planilha", pedida_em: l.data ? `${l.data}T12:00:00-03:00` : agora, criado_por: email });
     const ins = [
-      ...novasEmit.map(l => ({ ...base(l), status: "emitida", numero_nf: String(l.nf).trim(), emitida_em: l.data ? `${l.data}T12:00:00-03:00` : null, emitida_por: "planilha", valor_conferido: true })),
-      ...novosPed.map(l => ({ ...base(l), status: "pendente", numero_nf: null, emitida_em: null, emitida_por: null, valor_conferido: false })), // mesmas colunas em todas as linhas
+      ...novasEmit.filter(l => vale(kE(l))).map(l => ({ ...base(l), status: "emitida", numero_nf: String(l.nf).trim(), emitida_em: l.data ? `${l.data}T12:00:00-03:00` : null, emitida_por: "planilha", valor_conferido: true })),
+      ...novosPed.filter(l => vale(kP(l))).map(l => ({ ...base(l), status: "pendente", numero_nf: null, emitida_em: null, emitida_por: null, valor_conferido: false })), // mesmas colunas em todas as linhas
     ];
     for (let i = 0; i < ins.length; i += 200) {
       const rr = await rest("notas", { method: "POST", body: JSON.stringify(ins.slice(i, i + 200)) });
       if (!rr.ok) return json({ erro: "Não consegui gravar: " + (await rr.text()).slice(0, 200) }, 500);
     }
-    return json({ ...saida, aplicado: true });
+    return json({ ...saida, aplicado: true, gravados: ins.length + baixas.filter(x => vale(kB(x))).length });
   } catch (e) {
     return json({ erro: String((e as Error)?.message || e) }, 500);
   }

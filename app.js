@@ -1365,14 +1365,14 @@
   // prévia do "Atualizar com a planilha": mostra o que vai mudar antes de gravar
   function modalPlanilha(r) {
     const tot = r.baixas.length + r.emitidas.length + r.pedidos.length;
-    const lin = x => `<li><b>${esc(x.nome)}</b><span>${esc(rotuloNF(x.proc))}${x.valor != null ? " · " + reaisNF(x.valor) : ""}${x.data ? " · " + dataBR(x.data) : ""}${x.nf ? ` · <i>NF ${esc(x.nf)}</i>` : ""}</span></li>`;
-    const sec = (t, sub, a) => a.length ? `<div class="nf-sec">${t} <span class="q">${a.length}</span></div><p class="dica-f">${sub}</p><ul class="pl-lista">${a.slice(0, 60).map(lin).join("")}${a.length > 60 ? `<li class="pl-mais">+ ${a.length - 60}</li>` : ""}</ul>` : "";
-    abrirModal(`<div class="sh-b">${tot ? `<p class="expl">Li ${r.lidas} linhas da planilha. Confira o que vai mudar no app:</p>
+    const lin = x => `<li><label class="pl-it"><input type="checkbox" class="pl-ck" value="${esc(x.k)}" ${x.marcado ? "checked" : ""}/><div><b>${esc(x.nome)}</b><span>${esc(rotuloNF(x.proc))} · ${x.valor != null ? reaisNF(x.valor) : "<u>valor a conferir</u>"}${x.data ? " · " + dataBR(x.data) : ""}${x.nf ? ` · <i>NF ${esc(x.nf)}</i>` : ""}</span>${x.parecidas && x.parecidas.length ? `<small class="pl-par">⚠️ O app já tem nota desta pessoa: ${x.parecidas.map(esc).join(" · ")}. Só marque se for outro atendimento.</small>` : ""}<small class="pl-aba">${esc(x.aba || "")}${x.linha ? ", linha " + x.linha : ""}</small></div></label></li>`;
+    const sec = (t, sub, a) => a.length ? `<div class="nf-sec">${t} <span class="q">${a.length}</span></div><p class="dica-f">${sub}</p><ul class="pl-lista">${a.map(lin).join("")}</ul>` : "";
+    abrirModal(`<div class="sh-b">${tot ? `<p class="expl">Li ${r.lidas} linhas da planilha. Confira e <b>desmarque</b> o que não deve entrar no app:</p>
       ${sec("Dar baixa (já emitidas)", "Estavam pendentes no app e a planilha já tem o número da nota.", r.baixas)}
       ${sec("Notas emitidas novas", "Têm número na planilha e ainda não estavam no app.", r.emitidas)}
-      ${sec("Pedidos novos", "Estão na planilha sem número e o app ainda não tinha. Entram como pendentes.", r.pedidos)}`
+      ${sec("Pedidos novos", "Estão na planilha sem número e o app não achou igual. Os que já têm nota parecida no app vêm desmarcados.", r.pedidos)}`
       : `<div class="vazio-pl">✨ <b>Tudo em dia</b><p class="expl">Li ${r.lidas} linhas da planilha e o app já tem tudo.</p></div>`}</div>
-      ${tot ? `<div class="sh-f"><button class="btn pri big" data-action="planilhaAplicar">${ic("check", "sm")}Confirmar e atualizar</button></div>` : ""}`, "sheet", "Atualizar com a planilha");
+      ${tot ? `<div class="sh-f"><button class="btn pri big" data-action="planilhaAplicar">${ic("check", "sm")}Atualizar os marcados</button></div>` : ""}`, "sheet", "Atualizar com a planilha");
   }
   function modalTelNF(n) {
     abrirModal(`<form class="sh-form" data-form="telNF"><input type="hidden" name="id" value="${n.id}"/><div class="sh-b"><div class="form">
@@ -2368,7 +2368,9 @@
       case "planilhaNF": { if (!DB.planilha) { toast("A planilha só funciona no app on-line."); break; } el.disabled = true; toast("Lendo a planilha…");
         DB.planilha({ acao: "ver" }).then(modalPlanilha).catch(e => toast("⚠️ " + e.message)).finally(() => { el.disabled = false; }); break; }
       case "planilhaAplicar": { el.disabled = true; el.textContent = "Atualizando…";
-        acao(async () => { const r = await DB.planilha({ acao: "aplicar" }); fecharModal(); S.ultPl = r.baixas.length + r.emitidas.length + r.pedidos.length; }, "App atualizado com a planilha ✓"); break; }
+        const esc2 = [...document.querySelectorAll(".pl-ck:checked")].map(c => c.value);
+        if (!esc2.length) { toast("Nada marcado."); el.disabled = false; el.textContent = "Atualizar os marcados"; break; }
+        acao(async () => { await DB.planilha({ acao: "aplicar", escolhidos: esc2 }); fecharModal(); }, `App atualizado com a planilha ✓ (${esc2.length})`); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "copiarNotasEmit": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgNotasEmit(emitidasDaPessoa(n)), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarIdsEmit": { const ids = (el.dataset.ids || "").split(","), arr = S.notas.filter(n => ids.includes(n.id)).sort((a, b) => refNF(a).localeCompare(refNF(b)));

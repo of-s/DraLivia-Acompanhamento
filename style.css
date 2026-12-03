@@ -1435,3 +1435,9 @@ button.pc-q { cursor: pointer; }
 .pl-lista li i{font-style:normal;color:var(--ok)}
 .pl-lista .pl-mais{align-items:center;color:var(--muted)}
 .vazio-pl{text-align:center;padding:24px 8px;font-size:18px}
+.pl-it{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.pl-it input{width:20px;height:20px;margin-top:2px;flex-shrink:0;accent-color:var(--ok)}
+.pl-it div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pl-it u{text-decoration:none;color:var(--soon)}
+.pl-par{color:var(--late);font-size:12.5px;font-weight:600;line-height:1.35}
+.pl-aba{color:var(--muted);font-size:11.5px}
