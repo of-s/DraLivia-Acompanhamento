@@ -1354,7 +1354,7 @@
     const val = k => esc(base[k] == null ? "" : base[k]);
     const v = n0 || {};
     abrirModal(`<form class="sh-form" data-form="pedirNota">${n0 ? `<input type="hidden" name="id" value="${n0.id}"/>` : ""}<div class="sh-b"><div class="form">
-      ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><label>Nome da paciente (como sai na nota)<input name="nome_nota" required value="${esc(n0.nome || "")}" autocomplete="off"/></label>` : picker(pid)}
+      ${n0 ? `<input type="hidden" name="paciente_id" value="${pid || ""}"/><label>Nome da paciente (como sai na nota)<input name="nome_nota" required value="${esc(n0.nome || "")}" autocomplete="off" data-nf-nome/></label><div class="nf-sug" id="nfSug">${pid ? `<span class="nf-lig">${ic("check", "xs")}Ligada ao cadastro de ${esc((pac(pid) || {}).nome || "")}</span>` : ""}</div>` : picker(pid)}
       <div id="nfHist">${pid && !n0 ? histNF(pid) : ""}</div>
       <div class="campo"><span class="rot">Procedimento (nome oficial da NF)</span><div class="nf-proc">${NF_PROC.map((x, i) => `<label class="ma-ch"><input type="radio" name="procedimento" value="${esc(x)}" ${(v.procedimento || (n0 ? "" : base.procedimento) || NF_PROC[0]) === x ? "checked" : ""}/><span><b>${esc(x)}</b></span></label>`).join("")}</div></div>
       <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta<input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
@@ -1961,6 +1961,27 @@
       ${p && temTel(p) ? `<a class="btn wa" href="${waTexto(p.telefone, texto)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div></div>`;
   }
   document.addEventListener("input", e => { if (e.target.matches("[data-fv]")) mensagemFrete(e.target.form); });
+  // pedido de nota: ao digitar o nome, sugere o cadastro da paciente (só puxa os dados pessoais)
+  const tokNome = t => norm(t).split(/\s+/).filter(w => w.length >= 2 && !["de", "da", "do", "dos", "das", "e"].includes(w));
+  function sugerirPac(nome) {
+    const q = tokNome(nome); if (q.length < 1 || norm(nome).length < 3) return [];
+    return S.pacientes.map(p => { const w = tokNome(p.nome); if (!w.length || !w[0].startsWith(q[0]) && !q[0].startsWith(w[0])) return null;
+      const sc = q.filter(t => w.some(x => x.startsWith(t) || t.startsWith(x))).length; return sc >= Math.min(2, q.length) ? [sc + (norm(p.nome) === norm(nome) ? 10 : 0), p] : null; })
+      .filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]);
+  }
+  document.addEventListener("input", e => {
+    if (!e.target.matches("[data-nf-nome]")) return;
+    const box = document.getElementById("nfSug"); if (!box) return;
+    const ps = sugerirPac(e.target.value);
+    box.innerHTML = ps.length ? `<span class="nf-sug-t">Puxar dados do cadastro:</span>` + ps.map(p => `<button type="button" class="nf-sug-i" data-action="nfPuxarPac" data-id="${p.id}"><b>${esc(p.nome)}</b><small>${[p.telefone ? fmtTelNF(p.telefone) : "", p.cpf ? "CPF " + fmtCPF(p.cpf) : ""].filter(Boolean).join(" · ") || "sem dados"}</small></button>`).join("") : "";
+  });
+  function puxarPacNF(form, p) {
+    const set = (n, v) => { const i = form.querySelector(`[name=${n}]`); if (i && v) i.value = v; };
+    set("paciente_id", p.id); set("cpf", fmtCPF(p.cpf || "")); set("nascimento", p.nascimento); set("email", p.email); set("telefone", p.telefone ? fmtTelNF(p.telefone) : "");
+    set("cep", p.cep ? fmtCep(p.cep) : ""); ["rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => set(k, p[k]));
+    const box = form.querySelector("#nfSug"); if (box) box.innerHTML = `<span class="nf-lig">${ic("check", "xs")}Dados puxados do cadastro de ${esc(p.nome)}</span>`;
+    toast("✓ Dados do cadastro preenchidos · confira e salve");
+  }
   async function copiarTexto(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); return true; } catch (e) { return false; } }
 
   // máscara e cidade do CEP (ViaCEP) enquanto digita
@@ -2231,6 +2252,7 @@
         abrirWA(h); break; }
       case "copiarMsgNF": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgCobrarNF(n), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
+      case "nfPuxarPac": { const p = pac(id), f = el.closest("form"); if (p && f) puxarPacNF(f, p); break; }
       case "baixarNF": fecharModal(); baixarNF(); break;
       case "baixarNFpdf": fecharModal(); baixarNFpdf(); break;
       case "baixarNFmenu": abrirModal(`<div class="sh-b"><p class="expl" style="margin-top:0">Escolha o formato. Vão as notas para emitir${ehContador() ? "" : ", as que faltam dados"} e as já emitidas.</p>
