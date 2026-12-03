@@ -1414,3 +1414,7 @@ button.pc-q { cursor: pointer; }
 .btn.wa-preto .ic{color:#fff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.wa-preto{background:#000;border-color:rgba(255,255,255,.28)}}
 :root[data-theme="dark"] .btn.wa-preto{background:#000;border-color:rgba(255,255,255,.28)}
+.nf-busca{flex:1;display:flex;min-width:0;align-items:stretch}
+.nf-busca select{flex:0 0 auto;width:auto;max-width:42%;height:52px;margin:0;border:1px solid var(--line);border-right:0;border-radius:14px 0 0 14px;background:var(--surface);font-weight:700;padding:0 28px 0 12px}
+.nf-busca .busca{flex:1;min-width:0;margin:0}
+.nf-busca .busca input{border-radius:0 14px 14px 0}
