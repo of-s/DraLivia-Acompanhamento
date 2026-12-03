@@ -268,7 +268,7 @@
   // pedidos de nota pendentes pegam CPF, e-mail e endereço da ficha da paciente (só o que estiver vazio)
   async function sincronizarNF() {
     if (ehContador() || S.espiar || !S.notas) return;
-    const ks = ["cpf", "email", "telefone", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"];
+    const ks = ["cpf", "email", "nascimento", "telefone", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"];
     let n = 0;
     for (const nt of S.notas.filter(x => x.status !== "emitida")) {
       let p = nt.paciente_id && S.pacientes.find(x => x.id === nt.paciente_id);
@@ -287,7 +287,7 @@
 
 
   // Chave de reconhecimento: nome + final do celular. Também guarda CPF, endereço e o resto da linha do DS na ficha.
-  const CAD = ["cpf", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"];
+  const CAD = ["cpf", "nascimento", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"];
   function dadosCad(I, row) {
     const m = I.nf || {}, get = k => { const v = m[k] >= 0 ? String(row[m[k]] ?? "").trim() : ""; return /^[-–.\s]*$/.test(v) ? "" : v; };
     const d = { cpf: so(get("cpf")), cep: so(get("cep")), rua: get("rua"), numero: get("numero"), complemento: get("complemento"), bairro: get("bairro"), cidade: get("cidade"), uf: get("uf").toUpperCase().slice(0, 2) };
@@ -297,9 +297,13 @@
     const usados = new Set([...Object.values(I.map), ...Object.values(m)].filter(i => i >= 0)), ds = {};
     I.headers.forEach((h, i) => { if (!h || usados.has(i)) return; const v = String(row[i] ?? "").trim(); if (v && !/^[-–.\s]*$/.test(v)) ds[h] = v; });
     d.ds = Object.keys(ds).length ? ds : null;
+    const kn = Object.keys(ds).find(h => /nasc/i.test(h)); d.nascimento = kn ? dataNasc(ds[kn]) : "";
     return d;
   }
   const fimTel = t => so(t).slice(-8);
+  // "21/07/2001" → "2001-07-21" (01/01/2000 é o "sem data" do DS)
+  function dataNasc(v) { const m = String(v || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : "";
+    const r = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; return r === "2000-01-01" || +m[3] < 1900 ? "" : r; }
   function analisarImport() {
     const I = S.imp, m = I.map;
     const get = (row, k) => { const v = m[k] >= 0 ? String(row[m[k]] ?? "").trim() : ""; return /^[-–.\s]*$/.test(v) ? "" : v; };
@@ -366,13 +370,13 @@
     for (const row of I.rows) {
       const nome = norm(String(row[I.map.nome] ?? "")); if (!nome) continue;
       const d = dadosCad(I, row);
-      if (d.cpf || d.cep || d.rua) porNome.set(nome, d);
+      if (d.cpf || d.cep || d.rua || d.nascimento) porNome.set(nome, d);
     }
     let n = 0;
     for (const nt of (S.notas || []).filter(x => x.status !== "emitida")) {
       const pac = nt.paciente_id && S.pacientes.find(p => p.id === nt.paciente_id);
       const d = porNome.get(norm(pac ? pac.nome : nt.nome)) || porNome.get(norm(nt.nome)); if (!d) continue;
-      const patch = {}; for (const k of ["cpf", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"]) if (!nt[k] && d[k]) patch[k] = d[k];
+      const patch = {}; for (const k of CAD) if (!nt[k] && d[k]) patch[k] = d[k];
       if (Object.keys(patch).length) { await DB.alterar("notas", nt.id, patch); n++; }
     }
     return n;
@@ -488,7 +492,7 @@
       }
       case "paciente": {
         const row = { nome: v.nome.trim(), telefone: v.telefone === "__manter__" ? (pac(v.id).telefone || null) : so(v.telefone) || null, email: v.email || null, obs: v.obs || null,
-          cpf: so(v.cpf) || null, cep: so(v.cep) || null, rua: (v.rua || "").trim() || null, numero: (v.numero || "").trim() || null, complemento: (v.complemento || "").trim() || null, bairro: (v.bairro || "").trim() || null, cidade: (v.cidade || "").trim() || null, uf: (v.uf || "").trim().toUpperCase() || null };
+          cpf: so(v.cpf) || null, nascimento: v.nascimento || null, cep: so(v.cep) || null, rua: (v.rua || "").trim() || null, numero: (v.numero || "").trim() || null, complemento: (v.complemento || "").trim() || null, bairro: (v.bairro || "").trim() || null, cidade: (v.cidade || "").trim() || null, uf: (v.uf || "").trim().toUpperCase() || null };
         return acao(async () => { if (v.id) await DB.alterar("pacientes", v.id, row); else await DB.inserir("pacientes", [row]); fecharModal(); if (v.id) modalFicha(v.id); }, "✓ Paciente salva");
       }
       case "responder":
@@ -1304,12 +1308,14 @@
     if (f.includes("CPF")) out.push("CPF");
     [["CEP", "CEP"], ["rua", "Rua"], ["número", "Número"], ["bairro", "Bairro"], ["cidade", "Cidade"], ["UF", "Estado"]].forEach(([k, t]) => { if (f.includes(k)) out.push(t); });
     if (f.includes("CPF de quem pagou")) out.push(`CPF de ${n.pagador_nome} (quem fez o pagamento)`);
-    return out;
+    return [...out, ...extrasNF(n)];
   }
+  // não seguram a nota, mas a equipe cobra junto: e-mail e data de nascimento (da nota ou da ficha)
+  const extrasNF = n => { const p = (n.paciente_id && pac(n.paciente_id)) || {}; return [[n.email || p.email, "E-mail"], [n.nascimento || p.nascimento, "Data de nascimento"]].filter(x => !x[0]).map(x => x[1]); };
   const telNF = n => n.telefone || ((n.paciente_id && pac(n.paciente_id)) || {}).telefone || "";
   function msgCobrarNF(n) {
-    const todas = nfFaltam().filter(x => x.id === n.id || (n.paciente_id ? x.paciente_id === n.paciente_id : norm(x.nome) === norm(n.nome)));
-    const ORD = ["CPF", "CEP", "Rua", "Número", "Bairro", "Cidade", "Estado"], itens = [...new Set(todas.flatMap(pedidoPaciente))].sort((a, b) => (ORD.indexOf(a) + 1 || 99) - (ORD.indexOf(b) + 1 || 99));
+    const todas = S.notas.filter(x => x.status === "pendente" && pedidoPaciente(x).length).filter(x => x.id === n.id || (n.paciente_id ? x.paciente_id === n.paciente_id : norm(x.nome) === norm(n.nome)));
+    const ORD = ["CPF", "Data de nascimento", "E-mail", "CEP", "Rua", "Número", "Bairro", "Cidade", "Estado"], itens = [...new Set(todas.flatMap(pedidoPaciente))].sort((a, b) => (ORD.indexOf(a) + 1 || 99) - (ORD.indexOf(b) + 1 || 99));
     const ref = todas.map(x => `${/an[áa]lise/i.test(x.procedimento) ? "Análise da lâmina" : /sinal/i.test(x.procedimento) ? "Sinal da consulta" : "Consulta"}${x.data_consulta ? " de " + dataBR(x.data_consulta) : ""}`);
     return `Olá, ${primeiroNome(n.nome)}! Tudo bem? 😊\n\nPrecisamos atualizar alguns dados para a emissão da sua *nota fiscal*:\n\n${itens.map(i => "• " + i).join("\n")}\n\n_Referente: ${ref.join(" e ")}._\n\nPode me enviar por aqui? Obrigada! 💜`;
   }
@@ -1329,7 +1335,7 @@
 
   function modalPedirNota(pid, id) {
     const n0 = id ? S.notas.find(x => x.id === id) : null; pid = n0 ? n0.paciente_id : pid;
-    const p = pid ? pac(pid) : null, ult = !n0 && pid ? ultimaNF(pid) : null, base = n0 || ult || (p ? { cpf: p.cpf, email: p.email, cep: p.cep, rua: p.rua, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf } : {});
+    const p = pid ? pac(pid) : null, ult = !n0 && pid ? ultimaNF(pid) : null, base = n0 || ult || (p ? { cpf: p.cpf, nascimento: p.nascimento, email: p.email, cep: p.cep, rua: p.rua, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf } : {});
     const val = k => esc(base[k] == null ? "" : base[k]);
     const v = n0 || {};
     abrirModal(`<form class="sh-form" data-form="pedirNota">${n0 ? `<input type="hidden" name="id" value="${n0.id}"/>` : ""}<div class="sh-b"><div class="form">
@@ -1339,7 +1345,7 @@
       <div class="two"><label>Valor (R$)<input name="valor" inputmode="decimal" value="${v.valor != null ? String(v.valor).replace(".", ",") : ""}" placeholder="0,00" required/></label><label>Data da consulta<input type="date" name="data_consulta" value="${v.data_consulta || toDateInput(new Date())}"/></label></div>
       <label class="nf-kit" ${/kit/i.test(v.procedimento || "") ? "" : "hidden"}>Valor do kit coleta (R$)<input name="valor_kit" inputmode="decimal" value="${v.valor_kit != null ? String(v.valor_kit).replace(".", ",") : ""}" placeholder="250,00"/></label>
       <div class="nf-sec">Dados para a nota ${ult && !n0 ? `<small>vieram do pedido de ${dm(ult.pedida_em)} · confira</small>` : ""}</div>
-      <label>CPF<input name="cpf" inputmode="numeric" value="${esc(fmtCPF(base.cpf || ""))}" placeholder="000.000.000-00" autocomplete="off"/></label>
+      <div class="two"><label>CPF<input name="cpf" inputmode="numeric" value="${esc(fmtCPF(base.cpf || ""))}" placeholder="000.000.000-00" autocomplete="off"/></label><label>Nascimento<input type="date" name="nascimento" value="${esc(base.nascimento || (p && p.nascimento) || "")}"/></label></div>
       <div class="two"><label>Telefone<input name="telefone" inputmode="tel" value="${esc(fmtTelNF(base.telefone || (p && p.telefone) || ""))}"/></label><label>E-mail<input name="email" type="email" value="${val("email") || esc((p && p.email) || "")}"/></label></div>
       <label>CEP<input name="cep" inputmode="numeric" value="${esc(fmtCep(base.cep || ""))}" placeholder="00000-000" maxlength="9" data-cep data-cep-nf/></label><p class="cep-onde" id="cepNF"></p>
       <label>Rua<input name="rua" value="${val("rua")}"/></label>
@@ -1371,14 +1377,15 @@
     return S.notas.filter(x => x.status === "pendente" && (x.id === n.id || (n.paciente_id && x.paciente_id === n.paciente_id) || (c && so(x.cpf) === c) || (!n.paciente_id && !c && norm(x.nome) === k))); };
   function linhaNF(n) {
     const qtd = n.status === "pendente" ? mesmasNF(n).length : 0;
-    const falta = faltaNF(n), emit = n.status === "emitida", tom = emit ? "ok" : falta.length ? "late" : "soon";
+    const falta = faltaNF(n), emit = n.status === "emitida", extra = emit || ehContador() ? [] : extrasNF(n), tom = emit ? "ok" : falta.length ? "late" : "soon";
     const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")} · ${dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
     return `<button class="nf-card t-${tom}" data-action="verNota" data-id="${n.id}">
       <div class="nf-c-top">${av(n.nome)}<div class="nf-c-nm"><b>${esc(n.nome)}</b><small>${n.data_consulta ? (/an[áa]lise|sinal/i.test(n.procedimento || "") ? "pago em " : "consulta ") + dataBR(n.data_consulta) : "sem data da consulta"}</small></div><span class="nf-c-v">${reaisNF(n.valor)}</span></div>
       ${qtd > 1 ? `<span class="nf-c-mais" data-action="nfMesma" data-id="${n.id}" role="button">${ic("nf", "xs")}${qtd} notas pendentes ${so(n.cpf).length === 11 ? "deste CPF" : "desta paciente"} · ver todas</span>` : ""}
       <div class="nf-c-proc">${esc(n.procedimento || "")}</div>
       ${falta.length ? `<div class="nf-c-falta"><span>Falta</span>${falta.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
-      ${!emit && falta.length && !ehContador() && !S.espiar ? `<div class="nf-c-acts">${pedidoPaciente(n).length && telNF(n) ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}${n.cobrado_em ? "Cobrar de novo" : "Cobrar no WhatsApp"}</span>` : ""}
+      ${extra.length ? `<div class="nf-c-falta nf-c-extra"><span>Cobrar também</span>${extra.map(f => `<i>${esc(f)}</i>`).join("")}</div>` : ""}
+      ${!emit && (falta.length || extra.length) && !ehContador() && !S.espiar ? `<div class="nf-c-acts">${pedidoPaciente(n).length && telNF(n) ? `<span class="btn wa-ag sm nf-cobrar" data-action="cobrarNF" data-id="${n.id}" role="button">${ic("wa", "sm")}${n.cobrado_em ? "Cobrar de novo" : "Cobrar no WhatsApp"}</span>` : ""}
         <span class="msg-tog ${n.cobrado_em ? "on" : ""}" data-action="cobradoNF" data-id="${n.id}" role="button" aria-pressed="${!!n.cobrado_em}" title="${n.cobrado_em ? "toque para desmarcar" : "toque quando cobrar"}">${ic(n.cobrado_em ? "check" : "wa", "xs")}${n.cobrado_em ? "Cobrado " + quandoCurto(n.cobrado_em) : "Já cobrei?"}</span>
         <span class="btn sm nf-atual" data-action="editarNota" data-id="${n.id}" role="button">${ic("edit", "sm")}Atualizar dados</span></div>` : ""}
       ${status || n.pagador_nome ? `<div class="nf-c-tags">${status}${n.pagador_nome ? `<span class="tag">pago por ${esc(primeiroNome(n.pagador_nome))}</span>` : ""}</div>` : ""}
@@ -1731,7 +1738,7 @@
       <label>Nome completo<input name="nome" required value="${esc(p.nome || "")}"/></label>
       <label>Celular / WhatsApp<input name="telefone" inputmode="tel" placeholder="(21) 99999-9999" autocomplete="off" value="${esc(p.telefone ? fmtTelNF(p.telefone) : "")}"/></label>
       <label>E-mail<input type="email" name="email" value="${esc(p.email || "")}"/></label>
-      <label>CPF<input name="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off" value="${esc(fmtCPF(p.cpf || ""))}"/></label>
+      <div class="two"><label>CPF<input name="cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off" value="${esc(fmtCPF(p.cpf || ""))}"/></label><label>Nascimento<input type="date" name="nascimento" value="${esc(p.nascimento || "")}"/></label></div>
       <div class="two"><label>CEP<input name="cep" inputmode="numeric" placeholder="00000-000" data-cep-nf value="${esc(p.cep ? fmtCep(p.cep) : "")}"/></label><label>Número<input name="numero" value="${esc(p.numero || "")}"/></label></div>
       <label>Rua<input name="rua" value="${esc(p.rua || "")}"/></label>
       <div class="two"><label>Complemento<input name="complemento" value="${esc(p.complemento || "")}"/></label><label>Bairro<input name="bairro" value="${esc(p.bairro || "")}"/></label></div>
@@ -1742,7 +1749,7 @@
   // dados cadastrais (vindos do DS ou digitados) com botão de copiar
   function dadosFicha(p) {
     const end = [p.rua, p.numero, p.complemento, p.bairro].filter(Boolean).join(", "), cid = [p.cidade, p.uf].filter(Boolean).join(" / ");
-    const lin = [["Celular", p.telefone ? fmtTelNF(p.telefone) : ""], ["E-mail", p.email], ["CPF", p.cpf ? fmtCPF(p.cpf) : ""], ["CEP", p.cep ? fmtCep(p.cep) : ""], ["Endereço", end], ["Cidade", cid]].filter(([, v]) => v);
+    const lin = [["Celular", p.telefone ? fmtTelNF(p.telefone) : ""], ["E-mail", p.email], ["CPF", p.cpf ? fmtCPF(p.cpf) : ""], ["Nascimento", p.nascimento ? dataBR(p.nascimento) : ""], ["CEP", p.cep ? fmtCep(p.cep) : ""], ["Endereço", end], ["Cidade", cid]].filter(([, v]) => v);
     const ds = p.ds && typeof p.ds === "object" ? Object.entries(p.ds) : [];
     if (!lin.length && !ds.length) return "";
     const f = ([k, v]) => `<div class="nf-f"><span>${esc(k)}</span><b>${esc(v)}</b><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button></div>`;
@@ -2316,7 +2323,7 @@
     if (f.dataset.form === "frete" && CFG.freteModo !== "api") mensagemFrete(f);
     if (f.dataset.form === "pedirNota") { const h = f.querySelector("#nfHist"); if (h) h.innerHTML = histNF(id); const u = ultimaNF(id), p = pac(id);
       const set = (n, v) => { const i = f.querySelector(`[name=${n}]`); if (i && v && !i.value) i.value = v; };
-      for (const src of [u, p].filter(Boolean)) { set("cpf", fmtCPF(src.cpf || "")); set("email", src.email); set("cep", src.cep ? fmtCep(src.cep) : ""); ["rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => set(k, src[k])); }
+      for (const src of [u, p].filter(Boolean)) { set("cpf", fmtCPF(src.cpf || "")); set("nascimento", src.nascimento); set("email", src.email); set("cep", src.cep ? fmtCep(src.cep) : ""); ["rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => set(k, src[k])); }
       set("telefone", fmtTelNF((u && u.telefone) || p.telefone || "")); set("email", p.email); }
   }
 
@@ -2407,11 +2414,14 @@
       const id = g("id"), pid = g("paciente_id"); if (!pid) { toast("Escolha a paciente"); return; }
       const outro = !!fd.get("outro");
       const row = { paciente_id: pid, nome: (S.pacientes.find(p => p.id === pid) || {}).nome || "", procedimento: g("procedimento") || NF_PROC[0], valor: num(g("valor")), valor_kit: /kit/i.test(g("procedimento")) ? num(g("valor_kit")) : null,
-        data_consulta: g("data_consulta") || null, cpf: so(g("cpf")) || null, telefone: so(g("telefone")) || null, email: g("email") || null, cep: so(g("cep")) || null, rua: g("rua") || null, numero: g("numero") || null, complemento: g("complemento") || null,
+        data_consulta: g("data_consulta") || null, cpf: so(g("cpf")) || null, nascimento: g("nascimento") || null, telefone: so(g("telefone")) || null, email: g("email") || null, cep: so(g("cep")) || null, rua: g("rua") || null, numero: g("numero") || null, complemento: g("complemento") || null,
         bairro: g("bairro") || null, cidade: g("cidade") || null, uf: g("uf").toUpperCase() || null, pagador_nome: outro ? g("pagador_nome") || null : null, pagador_cpf: outro ? so(g("pagador_cpf")) || null : null, obs: g("obs") || null };
       const bt = f.querySelector("[type=submit]"); bt.disabled = true;
       try {
         if (id) await DB.alterar("notas", id, row); else await DB.inserir("notas", [{ ...row, status: "pendente", pedida_em: nowISO(), pedida_por: S.eu || null }]);
+        // o que foi informado na nota também completa a ficha da paciente (só o que estiver vazio lá)
+        const pp = S.pacientes.find(p => p.id === pid);
+        if (pp) { const pt = {}; ["cpf", "nascimento", "email", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => { if (row[k] && !pp[k]) pt[k] = row[k]; }); if (Object.keys(pt).length) await DB.alterar("pacientes", pid, pt).catch(e => console.warn(e)); }
         await carregar(); fecharModal(); render(true); const falta = faltaNF(row);
         toast(falta.length ? `Pedido salvo · falta ${falta.join(", ")} para ir ao contador` : id ? "Pedido atualizado ✓" : "Pedido enviado para o contador ✓");
       } catch (er) { toast("⚠️ " + er.message); bt.disabled = false; }
