@@ -58,7 +58,14 @@ function quaseIgual(a: string, b: string) { // no máximo 2 letras diferentes
 const parecido = (a: string, b: string) => { if (mesmoNome(a, b) || (a.length >= 10 && quaseIgual(a, b))) return true;
   const A = palavras(a), B = palavras(b); return A.length > 0 && B.length > 0 && A[0] === B[0] && A.slice(1).some(w => w.length > 2 && B.slice(1).includes(w)); };
 
-type Linha = { aba: string; linha: number; data: string; nome: string; proc: string; valor: number | null; status: string; nf: string; obs: string };
+type Linha = { aba: string; linha: number; data: string; nome: string; proc: string; valor: number | null; status: string; nf: string; obs: string; kit?: number | null; valorTxt?: string };
+// "740 + 300" na planilha chega como 740300 (o Apps Script tira o "+"). Separa de volta em consulta + kit, sem somar.
+// Só quando há um jeito único de separar em dois valores de R$ 100 a R$ 2.000; senão fica sem valor, para conferir.
+function separaValor(v: number): [number, number] | null {
+  const s = String(Math.round(v)), ops: [number, number][] = [];
+  for (let i = 3; i <= s.length - 3; i++) { const a = +s.slice(0, i), b = s.slice(i); if (b[0] !== "0" && a >= 100 && a <= 2000 && +b >= 100 && +b <= 2000) ops.push([a, +b]); }
+  return ops.length === 1 ? ops[0] : null;
+}
 type Nota = { id: string; nome: string; procedimento: string; valor: number | null; data_consulta: string | null; status: string; numero_nf: string | null; paciente_id: string | null; nome_planilha: string | null };
 
 Deno.serve(async (req) => {
@@ -101,7 +108,11 @@ Deno.serve(async (req) => {
 
     for (const l of pl.linhas) {
       if (!l || !String(l.nome || "").trim()) continue;
-      if (l.valor != null && l.valor >= 10000) l.valor = null; // ex.: "740 + 300" vira 740300: deixa sem valor para conferir
+      if (l.valor != null && l.valor >= 10000) { // ex.: "740 + 300" (consulta + kit) chega como 740300
+        const sp = separaValor(l.valor), kit = /kit/i.test(l.proc || "");
+        l.valorTxt = sp ? `${sp[0]} + ${sp[1]}` : "";
+        if (sp && kit) { l.valor = sp[0]; l.kit = sp[1]; } else l.valor = null; // sem kit no procedimento: deixa sem valor para conferir
+      }
       const nums = numerosNF(l.nf);
       const k = nums.length ? "nf:" + nums.join("/") : "p:" + chaveNome(l.nome) + "|" + l.data + "|" + l.valor;
       if (visto.has(k)) continue; visto.add(k);
@@ -118,7 +129,7 @@ Deno.serve(async (req) => {
     }
 
     // cada item tem uma chave; na prévia dá para desmarcar o que não deve entrar
-    const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, data: l.data, nf: l.nf, aba: l.aba, linha: l.linha });
+    const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, valorTxt: l.valorTxt || "", data: l.data, nf: l.nf, aba: l.aba, linha: l.linha });
     const kB = (x: { id: string }) => "b:" + x.id, kE = (l: Linha) => "e:" + numerosNF(l.nf).join("/"), kP = (l: Linha) => "p:" + l.aba + ":" + l.linha;
     // repetida de verdade (mesma pessoa + valor + data) já ficou de fora acima. Aqui só avisa a "talvez repetida":
     // no MESMO DIA, a mesma pessoa com outro valor, ou um nome parecido (ex.: "Bruna Ottan" × "Bruna Catarina Ottan Bruno").
@@ -140,7 +151,8 @@ Deno.serve(async (req) => {
     for (const x of baixas.filter(x => vale(kB(x)))) {
       await rest(`notas?id=eq.${x.id}&status=eq.pendente`, { method: "PATCH", body: JSON.stringify({ status: "emitida", numero_nf: x.nf, emitida_em: agora, emitida_por: "planilha" }) });
     }
-    const base = (l: Linha) => ({ nome: l.nome.trim(), procedimento: canonProc(l.proc), valor: l.valor, data_consulta: l.data || null, paciente_id: pid(l.nome), importada: true, nome_planilha: l.nome.trim(), origem_planilha: `${l.aba} · linha ${l.linha}`, obs: l.obs || null, pedida_por: "Planilha", pedida_em: l.data ? `${l.data}T12:00:00-03:00` : agora, criado_por: email });
+    const base = (l: Linha) => ({ nome: l.nome.trim(), procedimento: canonProc(l.proc), valor: l.valor, data_consulta: l.data || null, paciente_id: pid(l.nome), importada: true, nome_planilha: l.nome.trim(), origem_planilha: `${l.aba} · linha ${l.linha}`, valor_kit: l.kit ?? null,
+      obs: [l.obs, l.valorTxt && `Valor na planilha: ${l.valorTxt}`].filter(Boolean).join(" · ") || null, pedida_por: "Planilha", pedida_em: l.data ? `${l.data}T12:00:00-03:00` : agora, criado_por: email });
     const ins = [
       ...novasEmit.filter(l => vale(kE(l))).map(l => ({ ...base(l), status: "emitida", numero_nf: String(l.nf).trim(), emitida_em: l.data ? `${l.data}T12:00:00-03:00` : null, emitida_por: "planilha", valor_conferido: true })),
       ...novosPed.filter(l => vale(kP(l))).map(l => ({ ...base(l), status: "pendente", numero_nf: null, emitida_em: null, emitida_por: null, valor_conferido: false })), // mesmas colunas em todas as linhas
