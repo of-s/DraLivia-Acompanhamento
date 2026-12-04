@@ -45,9 +45,21 @@ function canonProc(p: string) {
   return p.trim();
 }
 const mesmoNome = (a: string, b: string) => !!a && !!b && (a === b || (a.length >= 8 && b.length >= 8 && (a.startsWith(b) || b.startsWith(a))));
+// "parecido": mesmo primeiro nome e mais um sobrenome em comum (ou o nome inteiro quase igual, ex.: Santoa/Santos).
+// Não é certeza (pode ser outra pessoa com o mesmo nome): serve só para avisar na prévia e vir desmarcado.
+const PART = new Set(["da", "de", "do", "das", "dos", "e", "di", "du"]);
+const palavras = (k: string) => k.split(" ").filter(w => w && !PART.has(w));
+function quaseIgual(a: string, b: string) { // no máximo 2 letras diferentes
+  if (Math.abs(a.length - b.length) > 2) return false;
+  let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) { const at = [i]; for (let j = 1; j <= b.length; j++) at[j] = Math.min(ant[j] + 1, at[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); ant = at; }
+  return ant[b.length] <= 2;
+}
+const parecido = (a: string, b: string) => { if (mesmoNome(a, b) || (a.length >= 10 && quaseIgual(a, b))) return true;
+  const A = palavras(a), B = palavras(b); return A.length > 0 && B.length > 0 && A[0] === B[0] && A.slice(1).some(w => w.length > 2 && B.slice(1).includes(w)); };
 
 type Linha = { aba: string; linha: number; data: string; nome: string; proc: string; valor: number | null; status: string; nf: string; obs: string };
-type Nota = { id: string; nome: string; procedimento: string; valor: number | null; data_consulta: string | null; status: string; numero_nf: string | null; paciente_id: string | null };
+type Nota = { id: string; nome: string; procedimento: string; valor: number | null; data_consulta: string | null; status: string; numero_nf: string | null; paciente_id: string | null; nome_planilha: string | null };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -71,7 +83,7 @@ Deno.serve(async (req) => {
     try { pl = JSON.parse(txt); } catch { return json({ erro: "A planilha não respondeu direito. Confira se o Apps Script está publicado (Implantar → App da Web, acesso: qualquer pessoa)." }, 502); }
     if (pl.erro || !Array.isArray(pl.linhas)) return json({ erro: "Planilha: " + (pl.erro || "resposta inesperada") }, 502);
 
-    const notas: Nota[] = await todos<Nota>("notas?select=id,nome,procedimento,valor,data_consulta,status,numero_nf,paciente_id&order=id");
+    const notas: Nota[] = await todos<Nota>("notas?select=id,nome,procedimento,valor,data_consulta,status,numero_nf,paciente_id,nome_planilha&order=id");
     const pacs: { id: string; nome: string }[] = await todos<{ id: string; nome: string }>("pacientes?select=id,nome&order=id");
     const pacPorNome = new Map<string, string | null>();
     for (const p of pacs) { const k = chaveNome(p.nome); pacPorNome.set(k, pacPorNome.has(k) ? null : p.id); }
@@ -81,7 +93,11 @@ Deno.serve(async (req) => {
     const baixas: { id: string; nf: string; l: Linha }[] = [], novasEmit: Linha[] = [], novosPed: Linha[] = [];
     const usadas = new Set<string>();
     const kNota = new Map<string, string>(); for (const n of notas) kNota.set(n.id, chaveNome(n.nome)); // calcula uma vez só
-    const casa = (l: Linha, n: Nota) => mesmoNome(chaveNome(l.nome), kNota.get(n.id)!) && (l.valor == null || n.valor == null || Number(n.valor) === l.valor) && (!l.data || !n.data_consulta || n.data_consulta === l.data);
+    // o nome como estava na planilha fica guardado na nota: se depois o nome for arrumado no app, a nota continua reconhecida
+    const kPlan = new Map<string, string>(); for (const n of notas) if (n.nome_planilha) kPlan.set(n.id, chaveNome(n.nome_planilha));
+    const pidL = (l: Linha) => pacPorNome.get(chaveNome(l.nome)) || null;
+    const mesmaPessoa = (l: Linha, n: Nota) => { const k = chaveNome(l.nome); return mesmoNome(k, kNota.get(n.id)!) || (kPlan.has(n.id) && kPlan.get(n.id) === k) || (!!n.paciente_id && pidL(l) === n.paciente_id); };
+    const casa = (l: Linha, n: Nota) => mesmaPessoa(l, n) && (l.valor == null || n.valor == null || Number(n.valor) === l.valor) && (!l.data || !n.data_consulta || n.data_consulta === l.data);
 
     for (const l of pl.linhas) {
       if (!l || !String(l.nome || "").trim()) continue;
@@ -104,10 +120,11 @@ Deno.serve(async (req) => {
     // cada item tem uma chave; na prévia dá para desmarcar o que não deve entrar
     const resumo = (l: Linha) => ({ nome: l.nome, proc: canonProc(l.proc), valor: l.valor, data: l.data, nf: l.nf, aba: l.aba, linha: l.linha });
     const kB = (x: { id: string }) => "b:" + x.id, kE = (l: Linha) => "e:" + numerosNF(l.nf).join("/"), kP = (l: Linha) => "p:" + l.aba + ":" + l.linha;
-    // repetida de verdade (mesmo nome + valor + data) já ficou de fora acima. Aqui só avisa a "talvez repetida":
-    // mesma pessoa no MESMO DIA com outro valor. Ter outras notas da pessoa em outros dias é normal e vem marcado.
-    const parecidas = (l: Linha) => (l.data ? notas.filter(n => n.data_consulta === l.data && mesmoNome(chaveNome(l.nome), kNota.get(n.id)!)) : []).slice(0, 4)
-      .map(n => `${n.status === "emitida" ? "NF " + (n.numero_nf || "") : "pendente"} · ${n.valor != null ? "R$ " + Number(n.valor) : "sem valor"}${n.data_consulta ? " · " + n.data_consulta.split("-").reverse().join("/") : ""}`);
+    // repetida de verdade (mesma pessoa + valor + data) já ficou de fora acima. Aqui só avisa a "talvez repetida":
+    // no MESMO DIA, a mesma pessoa com outro valor, ou um nome parecido (ex.: "Bruna Ottan" × "Bruna Catarina Ottan Bruno").
+    // Ter outras notas da pessoa em outros dias é normal e vem marcado.
+    const parecidas = (l: Linha) => (l.data ? notas.filter(n => n.data_consulta === l.data && (mesmaPessoa(l, n) || parecido(chaveNome(l.nome), kNota.get(n.id)!))) : []).slice(0, 4)
+      .map(n => `${n.nome} · ${n.status === "emitida" ? "NF " + (n.numero_nf || "") : "pendente"} · ${n.valor != null ? "R$ " + Number(n.valor) : "sem valor"}${n.data_consulta ? " · " + n.data_consulta.split("-").reverse().join("/") : ""}`);
     const saida = {
       baixas: baixas.map(x => ({ ...resumo(x.l), nf: x.nf, k: kB(x), marcado: true })),
       emitidas: novasEmit.map(l => ({ ...resumo(l), k: kE(l), marcado: true })),
@@ -123,7 +140,7 @@ Deno.serve(async (req) => {
     for (const x of baixas.filter(x => vale(kB(x)))) {
       await rest(`notas?id=eq.${x.id}&status=eq.pendente`, { method: "PATCH", body: JSON.stringify({ status: "emitida", numero_nf: x.nf, emitida_em: agora, emitida_por: "planilha" }) });
     }
-    const base = (l: Linha) => ({ nome: l.nome.trim(), procedimento: canonProc(l.proc), valor: l.valor, data_consulta: l.data || null, paciente_id: pid(l.nome), importada: true, obs: l.obs || null, pedida_por: "Planilha", pedida_em: l.data ? `${l.data}T12:00:00-03:00` : agora, criado_por: email });
+    const base = (l: Linha) => ({ nome: l.nome.trim(), procedimento: canonProc(l.proc), valor: l.valor, data_consulta: l.data || null, paciente_id: pid(l.nome), importada: true, nome_planilha: l.nome.trim(), origem_planilha: `${l.aba} · linha ${l.linha}`, obs: l.obs || null, pedida_por: "Planilha", pedida_em: l.data ? `${l.data}T12:00:00-03:00` : agora, criado_por: email });
     const ins = [
       ...novasEmit.filter(l => vale(kE(l))).map(l => ({ ...base(l), status: "emitida", numero_nf: String(l.nf).trim(), emitida_em: l.data ? `${l.data}T12:00:00-03:00` : null, emitida_por: "planilha", valor_conferido: true })),
       ...novosPed.filter(l => vale(kP(l))).map(l => ({ ...base(l), status: "pendente", numero_nf: null, emitida_em: null, emitida_por: null, valor_conferido: false })), // mesmas colunas em todas as linhas

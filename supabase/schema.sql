@@ -276,3 +276,5 @@ revoke all on config_privada from anon, authenticated;
 -- a função "planilha" usa a service_role: neste projeto ela não recebe permissões automáticas
 grant select on config_privada, pacientes to service_role;
 grant select, insert, update on notas to service_role;
+-- nome como veio da planilha (para não duplicar quando o nome é arrumado no app) e de onde veio (aba · linha)
+alter table public.notas add column if not exists nome_planilha text, add column if not exists origem_planilha text;
