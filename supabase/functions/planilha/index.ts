@@ -32,7 +32,15 @@ async function todos<T>(path: string): Promise<T[]> {
 const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 // nome sem anotações (ex.: "Fulana (nota pendente)", "Fulana - ", "Fulana Cpf 000...")
 const chaveNome = (s: unknown) => norm(s).replace(/\(.*?\)/g, " ").replace(/\bcpf\b.*$/, " ").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
-const numerosNF = (s: unknown) => (String(s ?? "").match(/\d{3,}/g) || []);
+// nº da nota: "NF 1546", "1301", "1301/1302", "NF 1569 (Cancelada) - NF 1571" (a cancelada não conta).
+// Só pega número com "NF" na frente ou célula só de números: assim CPF de pagador ("Fulano // 127.493...") não vira nº de nota.
+const numerosNF = (s: unknown) => {
+  const t = String(s ?? "").replace(/(nf\s*)?\d{3,6}\s*\(?\s*cancelad[ao]\s*\)?/gi, " ");
+  if (/virou|substitu|trocad/i.test(t)) { const u = t.match(/\d{3,6}/g); return u ? [u[u.length - 1]] : []; } // "NF 1464 virou 1482": vale a nova
+  const comNF = [...t.matchAll(/\bnf\s*[nº°.:-]*\s*(\d{3,6})\b/gi)].map(m => m[1]);
+  if (comNF.length) return comNF;
+  return /^[\s\d\/,;e-]+$/i.test(t) ? (t.match(/\d{3,6}/g) || []) : [];
+};
 const PROC = {
   analise: "Análise Microscópica do Conteúdo Vaginal", sinal: "Sinal para Agendamento de Consulta", tele: "Consulta Ginecológica (Telemedicina)",
   kit: "Consulta Ginecológica + Disponibilização de kit Coleta", acomp: "Consulta Ginecológica (Acompanhamento Ginecológico com Avaliação Microscópica do Conteúdo Vaginal)",
@@ -113,14 +121,16 @@ Deno.serve(async (req) => {
         l.valorTxt = sp ? `${sp[0]} + ${sp[1]}` : "";
         if (sp && kit) { l.valor = sp[0]; l.kit = sp[1]; } else l.valor = null; // sem kit no procedimento: deixa sem valor para conferir
       }
+      // o contador às vezes escreve o nº na coluna Status ("NF 1522"): vale também
+      if (!numerosNF(l.nf).length && numerosNF(l.status).length) l.nf = String(l.status).trim();
       const nums = numerosNF(l.nf);
-      const k = nums.length ? "nf:" + nums.join("/") : "p:" + chaveNome(l.nome) + "|" + l.data + "|" + l.valor;
+      const k = (nums.length ? "nf:" + nums.join("/") + "|" : "p:") + chaveNome(l.nome) + "|" + l.data + "|" + l.valor;
       if (visto.has(k)) continue; visto.add(k);
       if (nums.length) {
-        if (nums.some(x => nfsNoApp.has(x))) continue; // já está no app
+        // a mesma NF pode valer para duas linhas da paciente (ex.: consulta + análise): dá baixa em cada pedido pendente que casar
         const pend = notas.find(n => n.status === "pendente" && !usadas.has(n.id) && casa(l, n));
-        if (pend) { usadas.add(pend.id); baixas.push({ id: pend.id, nf: String(l.nf).trim(), l }); }
-        else novasEmit.push(l);
+        if (pend) { usadas.add(pend.id); baixas.push({ id: pend.id, nf: "NF " + nums.join(" / "), l }); }
+        else if (!nums.some(x => nfsNoApp.has(x))) novasEmit.push(l); // nota que o app ainda não tem
         nums.forEach(x => nfsNoApp.add(x));
       } else if (!/emitid/i.test(l.status)) {
         if (notas.some(n => casa(l, n))) continue; // o app já tem esse pedido (ou a nota)
@@ -154,7 +164,7 @@ Deno.serve(async (req) => {
     const base = (l: Linha) => ({ nome: l.nome.trim(), procedimento: canonProc(l.proc), valor: l.valor, data_consulta: l.data || null, paciente_id: pid(l.nome), importada: true, nome_planilha: l.nome.trim(), origem_planilha: `${l.aba} · linha ${l.linha}`, valor_kit: l.kit ?? null,
       obs: [l.obs, l.valorTxt && `Valor na planilha: ${l.valorTxt}`].filter(Boolean).join(" · ") || null, pedida_por: "Planilha", pedida_em: l.data ? `${l.data}T12:00:00-03:00` : agora, criado_por: email });
     const ins = [
-      ...novasEmit.filter(l => vale(kE(l))).map(l => ({ ...base(l), status: "emitida", numero_nf: String(l.nf).trim(), emitida_em: l.data ? `${l.data}T12:00:00-03:00` : null, emitida_por: "planilha", valor_conferido: true })),
+      ...novasEmit.filter(l => vale(kE(l))).map(l => ({ ...base(l), status: "emitida", numero_nf: "NF " + numerosNF(l.nf).join(" / "), emitida_em: l.data ? `${l.data}T12:00:00-03:00` : null, emitida_por: "planilha", valor_conferido: true })),
       ...novosPed.filter(l => vale(kP(l))).map(l => ({ ...base(l), status: "pendente", numero_nf: null, emitida_em: null, emitida_por: null, valor_conferido: false })), // mesmas colunas em todas as linhas
     ];
     for (let i = 0; i < ins.length; i += 200) {
