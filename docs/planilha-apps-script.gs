@@ -54,7 +54,11 @@ function ler(ss, abas) {
     const cab = topo[lc].map(sem);
     const col = function (re, padrao) { for (let j = 0; j < cab.length; j++) if (re.test(cab[j])) return j; return padrao; };
     const C = { data: col(/^data|^dia/, 0), nome: col(/paciente/, 1), proc: col(/procedimento|servico/, 2), valor: col(/valor/, 3),
-      status: col(/status|situacao/, 4), nf: col(/n.? ?(da )?(nf|nota)|^nf|nota fiscal/, 5), obs: col(/obs/, 7) };
+      status: col(/status|situacao/, 4), obs: col(/obs/, 7) };
+    // colunas do número da nota: "Nota", "NF", "Nº da nota", "Número"... (todas; menos "NF em nome de / Pagador")
+    const colsNF = [];
+    for (let j = 0; j < cab.length; j++) if (/\b(nota|nf|numero|n[o.]?)\b/.test(cab[j]) && !/pagador|em nome|tomador|cpf/.test(cab[j]) && j !== C.status) colsNF.push(j);
+    if (!colsNF.length) colsNF.push(5);
     const ini = lc + 2, n = ult - lc - 1; // primeira linha de dados (1-based) e quantas
     if (n < 1) { abas.push({ aba: nomeAba, lida: true, linhas: 0 }); return; }
     const rg = sh.getRange(ini, 1, n, ultCol), v = rg.getValues(), d = rg.getDisplayValues();
@@ -68,10 +72,10 @@ function ler(ss, abas) {
       const vv = v[i][C.valor];
       const valor = typeof vv === "number" ? vv : parseFloat(String(vv).replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3})/g, "").replace(",", "."));
       linhas.push({ aba: nomeAba, linha: ini + i, data: dt, nome: nome, proc: String(v[i][C.proc] || ""), valor: isFinite(valor) ? valor : null,
-        status: d[i][C.status] || "", nf: d[i][C.nf] || "", obs: d[i][C.obs] || "" });
+        status: d[i][C.status] || "", nf: colsNF.map(function (j) { return String(d[i][j] || "").trim(); }).filter(function (x, k, arr) { return x && arr.indexOf(x) === k; }).join(" "), obs: d[i][C.obs] || "" });
       conta++;
     }
-    abas.push({ aba: nomeAba, lida: true, linhas: conta });
+    abas.push({ aba: nomeAba, lida: true, linhas: conta, colunas: topo[lc].filter(String), colunaNota: colsNF.map(function (j) { return topo[lc][j] || ("coluna " + (j + 1)); }) });
   });
   return linhas;
 }
