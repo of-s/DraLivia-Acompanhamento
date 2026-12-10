@@ -497,6 +497,9 @@
         }
         const pg = v.pagamento || "pago";
         let novoId = null;
+        // pagou a consulta e a lâmina chegou: vai direto para Agendar
+        if (pg === "agendar") return comDesfazer(async () => { const lamD = new Date(lam + "T12:00").toISOString(); const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", so_lamina: false, pagamento: "pago", pago_em: lamD, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: lamD, prazo: prazoAg, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
+          `✓ Lâmina de ${nome} registrada · está pago, foi para Agendar`, () => novoId ? DB.excluir("tarefas", novoId) : null);
         return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
           pg === "pago" ? `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar` : `✓ Lâmina de ${nome} registrada · ${PAG[pg].toLowerCase()}`,
           () => novoId ? DB.excluir("tarefas", novoId) : null);
@@ -1910,6 +1913,7 @@
       <div class="campo"><span class="rot">Pagamento ok?</span><div class="opcoes">${op("pago", "Sim, está pago · marcar consulta", "Vai para Agendar", true)}${op("acomp", "Está pago · só a lâmina (acompanhamento)", "Não precisa agendar consulta")}
       ${op("pendente_complemento", "Falta complementar", "O prazo da consulta paga venceu")}${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não vale mais a consulta paga")}</div></div>${pacote}`;
     return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Está pago · dentro do acompanhamento", "Não precisa agendar consulta", true)}
+      ${op("agendar", "Está pago · agendar consulta", "Vai para Agendar")}
       ${op("pendente_lamina", "Falta pagar a lâmina", "Depois de pagar, encerra (sem consulta)")}${op("pendente_complemento", "Falta complementar", "Depois de pagar, vai para Agendar")}
       ${op("pendente_consulta", "Falta pagar nova consulta", "Depois de pagar, vai para Agendar")}</div></div>${pacote}`;
   }
