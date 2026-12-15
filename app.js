@@ -11,7 +11,7 @@
   // Modo: "supabase" (config preenchida), "artefato" (página do Claude, banco compartilhado) ou "demo"
   let MODO = "demo";
   const H = 3600e3, D = 24 * H;
-  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda", "notas"];
+  const TABELAS = ["pacientes", "pacotes", "laminas", "tarefas", "importacoes", "rotina", "demandas", "agenda", "notas", "ponto", "ponto_config"];
 
   /* ================= utilidades ================= */
   const $ = (s, el = document) => el.querySelector(s);
@@ -131,7 +131,7 @@
       aoVivo(cb) {
         let t; const avisa = () => { clearTimeout(t); t = setTimeout(cb, 500); };
         const ch = sb.channel("consultorio-ao-vivo");
-        ["tarefas", "pacotes", "laminas", "importacoes", "rotina", "demandas", "notas"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
+        ["tarefas", "pacotes", "laminas", "importacoes", "rotina", "demandas", "notas", "ponto", "ponto_config"].forEach(tab => ch.on("postgres_changes", { event: "*", schema: "public", table: tab }, avisa));
         ch.subscribe();
       }
     };
@@ -684,18 +684,18 @@
   }
 
   /* ---------- casca: menu lateral, barra inferior, topo ---------- */
-  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia", demandas: "Pedidos para a equipe", relatorio: "Relatório de consultas", notas: "Notas fiscais" };
+  const PAG_T = { hoje: "Hoje", retornos: "Retornos 72h", consultas: "Consultas", duvidas: "Dúvidas", pacotes: "Pacotes", pacientes: "Pacientes", importar: "Importar do DS", rotina: "Rotina do dia", demandas: "Pedidos para a equipe", relatorio: "Relatório de consultas", notas: "Notas fiscais", ponto: "Ponto" };
   function renderCasca() {
     if (ehContador()) return cascaContador();
     const c = contagens();
     const n = k => c[k] && c[k].n ? `<span class="n ${c[k].late ? "late" : ""}">${c[k].late || c[k].n}</span>` : "";
     const item = (k, icon) => `<button class="nav-i ${S.tab === k || (k === "pacientes" && S.tab === "importar") ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}${PAG_T[k]}${n(k)}</button>`;
-    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + item("demandas", "send") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + item("notas", "nf") + item("relatorio", "graf") + `<div class="nav-sep"></div>` + item("pacientes", "users");
+    $("#sidenav").innerHTML = item("hoje", "home") + item("rotina", "lista") + (ehDra() ? "" : item("ponto", "clock")) + item("demandas", "send") + item("retornos", "ret") + item("consultas", "cal") + item("duvidas", "duv") + item("pacotes", "box") + item("notas", "nf") + item("relatorio", "graf") + `<div class="nav-sep"></div>` + item("pacientes", "users");
     $("#sideEu").innerHTML = `<img class="av s av-foto" src="${fotoEu()}" alt=""/><div style="flex:1;min-width:0"><div>${esc(S.eu || "Equipe")}</div><small>${ehDra() ? "Visão da Dra." : "Visão da equipe"}</small></div>${MODO === "supabase" ? `<button class="btn ghost sm" data-action="sair">Sair</button>` : ""}`;
     const tb = (k, icon, label) => { const x = c[k]; return `<button class="${S.tab === k ? "on" : ""}" data-action="nav" data-tab="${k}">${ic(icon)}<span>${label}</span>${x && x.n ? `<span class="bdg">${x.late || x.n}</span>` : ""}</button>`; };
     const maisN = c.duvidas.n + c.retornos.n;
     $("#tabbar").innerHTML = tb("hoje", "home", "Hoje") + `<button class="${S.tab === "pacientes" || S.tab === "importar" ? "on" : ""}" data-action="nav" data-tab="pacientes">${ic("users")}<span>Pacientes</span></button>` + `<button class="mais" data-action="novo" data-tipo="menu" aria-label="Novo registro">${ic("plus")}</button>` + tb("consultas", "cal", "Consultas") +
-      `<button class="${["retornos", "duvidas", "pacotes", "rotina", "demandas", "relatorio", "notas"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
+      `<button class="${["retornos", "duvidas", "pacotes", "rotina", "demandas", "relatorio", "notas", "ponto"].includes(S.tab) ? "on" : ""}" data-action="mais">${ic("menu")}<span>Mais</span>${maisN ? `<span class="bdg">${maisN}</span>` : ""}</button>`;
     const nAv = avisos().length, hr = new Date().getHours();
     const titulo = S.tab === "hoje" ? `<div class="sub">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</div><h1>${hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"}${S.eu ? ", " + esc(primeiroNome(S.eu)) : ""}</h1>` : `<h1>${PAG_T[S.tab]}</h1>`;
     $("#top").innerHTML = `<div class="tt">${titulo}</div>
@@ -711,7 +711,7 @@
     S.pendRender = false;
     renderCasca();
     const v = $("#view"), y = window.scrollY;
-    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas, relatorio: vRelatorio, notas: vNotas }[S.tab];
+    const f = { hoje: vHoje, retornos: vRetornos, consultas: vConsultas, duvidas: vDuvidas, pacotes: vPacotes, pacientes: vPacientes, importar: vImportar, rotina: vRotina, demandas: vDemandas, relatorio: vRelatorio, notas: vNotas, ponto: vPonto }[S.tab];
     document.body.classList.toggle("espiando", !!S.espiar);
     v.innerHTML = (S.espiar ? `<div class="espiar-bar"><span><b>👀 Vendo como ${S.espiar === "dra" ? "a Dra. Lívia" : S.espiar === "contador" ? "o Contador" : "a Equipe"}</b><small>só visualizar, nada é alterado</small></span><button class="btn sm" data-action="sairEspiar">Voltar ao meu</button></div>` : "") + (MODO === "demo" ? `<div class="demo">Modo demonstração · dados de exemplo salvos só neste navegador.</div>` : "") + f();
     v.classList.toggle("entrar", S.entrar);
@@ -945,7 +945,7 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : catNF() ? categorias : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoPonto()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : catNF() ? categorias : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Rotina do dia (checklist da secretária) ---------- */
@@ -1243,6 +1243,206 @@
       ${falta && arr.length ? `<p class="dica-f" style="margin:0 2px 10px">Toque no WhatsApp para chamar a paciente e oferecer remarcar.</p>` : ""}
       <div class="group">${arr.map(linhaR).join("") || vazio("Ninguém aqui", "", "users", false)}</div></div>`, "sheet", `${esc(titulo)} · ${arr.length}`);
   }
+  /* ---------- Ponto (registro de jornada da equipe) ---------- */
+  const PONTO_T = [["entrada", "Entrada"], ["saida_almoco", "Saída almoço"], ["volta_almoco", "Volta almoço"], ["saida", "Saída"]];
+  const FOLGAS = ["Folga", "Feriado", "Férias", "Atestado", "Falta abonada"];
+  const DIAS_C = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  const JORNADA_PADRAO = { 1: 480, 2: 480, 3: 480, 4: 480, 5: 480 };
+  const jornadaCfg = () => { const c = (S.ponto_config || [])[0]; return c && c.minutos ? c.minutos : JORNADA_PADRAO; };
+  const jornadaMin = d => +(jornadaCfg()[new Date(d + "T12:00").getDay()] || 0);
+  const pontoDe = dia => (S.ponto || []).filter(r => r.dia === dia);
+  const marcas = dia => { const o = {}; pontoDe(dia).forEach(r => { o[r.tipo] = r; }); return o; };
+  const hm = iso => iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+  const fmtMin = m => { const s = m < 0 ? "-" : "", a = Math.abs(Math.round(m)); return `${s}${Math.floor(a / 60)}h${String(a % 60).padStart(2, "0")}`; };
+  const fmtSaldo = m => (m > 0 ? "+" : "") + fmtMin(m);
+  // minutos trabalhados no dia; com "agora", conta o período que ainda está aberto (só hoje)
+  function trabalhado(dia, agora) {
+    const m = marcas(dia), t = k => m[k] ? new Date(m[k].hora).getTime() : null;
+    const per = (a, b) => a && b && b > a ? (b - a) / 60000 : 0;
+    const ent = t("entrada"), sa = t("saida_almoco"), va = t("volta_almoco"), sai = t("saida");
+    let min = 0;
+    if (sa) { min += per(ent, sa); min += per(va, sai || (va && agora ? agora : null)); }
+    else min += per(ent, sai || (ent && agora ? agora : null));
+    return min;
+  }
+  const folgaDe = dia => (marcas(dia).folga || null);
+  // o dia entra no banco de horas quando já passou (ou, se for hoje, quando já bateu a saída)
+  function saldoDia(dia) {
+    if (folgaDe(dia)) return 0;
+    const hoje = ymd(new Date());
+    if (dia > hoje) return null;
+    if (dia === hoje && !marcas(dia).saida) return null;
+    return trabalhado(dia) - jornadaMin(dia);
+  }
+  const inicioPonto = () => (S.ponto || []).map(r => r.dia).sort()[0] || null;
+  function diasEntre(a, b) { const out = []; let x = new Date(a + "T12:00"); const fim = new Date(b + "T12:00"); while (x <= fim) { out.push(ymd(x)); x = maisDias(x, 1); } return out; }
+  function bancoHoras(ate) {
+    const ini = inicioPonto(); if (!ini) return 0;
+    return diasEntre(ini, ate || ymd(new Date())).reduce((s, d) => s + (saldoDia(d) || 0), 0);
+  }
+  const proximaMarca = dia => folgaDe(dia) ? null : PONTO_T.find(([k]) => !marcas(dia)[k]) || null;
+  const mesRef = () => { S.pontoMes = S.pontoMes || ymd(new Date()).slice(0, 7); return S.pontoMes; };
+  const diasDoMes = ym => { const [y, m] = ym.split("-").map(Number), n = new Date(y, m, 0).getDate(); return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, "0")}`); };
+  const nomeMes = ym => { const s = new Date(ym + "-15T12:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
+  function resumoMes(ym) {
+    const hoje = ymd(new Date()), dias = diasDoMes(ym).filter(d => d <= hoje);
+    const trab = dias.reduce((s, d) => s + trabalhado(d), 0), prev = dias.filter(d => !folgaDe(d) && (d < hoje || marcas(d).saida)).reduce((s, d) => s + jornadaMin(d), 0);
+    return { trab, prev, saldo: dias.reduce((s, d) => s + (saldoDia(d) || 0), 0) };
+  }
+  const jornadaTxt = () => { const c = jornadaCfg(), ds = [1, 2, 3, 4, 5, 6, 0].filter(d => +c[d]);
+    const iguais = ds.length && ds.every(d => +c[d] === +c[ds[0]]);
+    const seq = ds.join() === "1,2,3,4,5" ? "seg a sex" : ds.join() === "1,2,3,4,5,6" ? "seg a sáb" : ds.map(d => DIAS_C[d]).join(", ");
+    return iguais ? `${fmtMin(+c[ds[0]])} por dia · ${seq}` : ds.map(d => `${DIAS_C[d]} ${fmtMin(+c[d])}`).join(" · "); };
+
+  // cartão no Hoje (equipe): bate o ponto sem sair da tela
+  function cartaoPonto() {
+    if (ehDra() || ehContador()) return "";
+    const dia = ymd(new Date()), m = marcas(dia), prox = proximaMarca(dia), f = folgaDe(dia);
+    if (!jornadaMin(dia) && !pontoDe(dia).length) return "";
+    const feitas = PONTO_T.filter(([k]) => m[k]).map(([k, l]) => `${l.toLowerCase()} ${hm(m[k].hora)}`);
+    return `<section class="pt-card ${prox ? "" : "ok"}"><button class="pt-ic" data-action="nav" data-tab="ponto" aria-label="Abrir o ponto">${ic("clock")}</button>
+      <button class="pt-tx" data-action="nav" data-tab="ponto"><b>Ponto</b><small>${f ? esc(f.obs || "Folga") + " hoje" : feitas.length ? feitas.join(" · ") : "ainda não bateu hoje"}${prox && feitas.length ? ` · ${fmtMin(trabalhado(dia, Date.now()))} hoje` : ""}</small></button>
+      ${prox ? `<button class="btn pri pt-bt" data-action="baterPonto">${ic("check", "sm")}${prox[1]}</button>` : `<span class="pt-fim">${ic("check", "xs")}${f ? "" : fmtMin(trabalhado(dia)) + " · "}dia fechado</span>`}</section>`;
+  }
+
+  function vPonto() {
+    const hoje = ymd(new Date()), m = marcas(hoje), prox = proximaMarca(hoje), f = folgaDe(hoje), ym = mesRef(), so_ver = ehDra();
+    const agora = new Date(), trabHoje = trabalhado(hoje, Date.now()), jHoje = jornadaMin(hoje);
+    const pct = jHoje ? Math.min(100, Math.round(100 * trabHoje / jHoje)) : 0;
+    const slots = PONTO_T.map(([k, l], i) => { const r = m[k], vez = !f && prox && prox[0] === k;
+      return `<button class="pt-slot ${r ? "on" : ""} ${vez ? "vez" : ""}" data-action="pontoDia" data-dia="${hoje}" ${so_ver ? "disabled" : ""}><span class="pt-n">${i + 1}</span><small>${l}</small><b>${r ? hm(r.hora) : "--:--"}</b>${r && r.ajustado ? `<em>ajustado</em>` : ""}</button>`; }).join("");
+    const hero = `<section class="pt-hero">
+      <div class="pt-top"><div><span class="pt-dia">${(s => s.charAt(0).toUpperCase() + s.slice(1))(agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }))}</span><b class="pt-relogio">${hm(agora.toISOString())}</b></div>
+        <div class="pt-prog"><svg viewBox="0 0 60 60"><circle class="tr" cx="30" cy="30" r="26"/><circle class="ar" cx="30" cy="30" r="26" style="stroke-dasharray:163.4;stroke-dashoffset:${(163.4 * (1 - pct / 100)).toFixed(1)}"/></svg><span><b>${fmtMin(trabHoje)}</b><small>${jHoje ? "de " + fmtMin(jHoje) : "hoje"}</small></span></div></div>
+      ${f ? `<div class="pt-folga">${ic("check", "sm")}<b>${esc(f.obs || "Folga")}</b> hoje · não conta no banco de horas</div>` : ""}
+      <div class="pt-slots">${slots}</div>
+      ${so_ver ? "" : prox ? `<button class="btn pri big pt-bater" data-action="baterPonto">${ic("clock", "sm")}Bater ${prox[1].toLowerCase()} · ${hm(agora.toISOString())}</button>`
+        : `<div class="pt-ok">${ic("check", "sm")}${f ? "Dia de folga registrado" : `Dia fechado · ${fmtMin(trabalhado(hoje))} trabalhadas`}</div>`}
+      ${so_ver ? "" : `<button class="lnk pt-corrigir" data-action="pontoDia" data-dia="${hoje}">${ic("edit", "xs")}esqueci de bater / corrigir um horário</button>`}</section>`;
+
+    const banco = bancoHoras(), rm = resumoMes(ym);
+    const ini = maisDias(new Date(hoje + "T12:00"), -((new Date().getDay() + 6) % 7)), sem = diasEntre(ymd(ini), hoje);
+    const trabSem = sem.reduce((s, d) => s + trabalhado(d, d === hoje ? Date.now() : null), 0);
+    const stats = `<div class="pt-stats">
+      <div><small>Esta semana</small><b>${fmtMin(trabSem)}</b></div>
+      <div><small>${nomeMes(ym).split(" ")[0]}</small><b>${fmtMin(rm.trab)}</b><em>previsto ${fmtMin(rm.prev)}</em></div>
+      <div class="${banco < 0 ? "neg" : banco > 0 ? "pos" : ""}"><small>Banco de horas</small><b>${fmtSaldo(banco)}</b><em>${banco > 0 ? "horas a mais" : banco < 0 ? "horas devendo" : "em dia"}</em></div></div>`;
+
+    const linhas = diasDoMes(ym).filter(d => d <= hoje || pontoDe(d).length).reverse().map(d => {
+      const mk = marcas(d), fo = folgaDe(d), j = jornadaMin(d), s = saldoDia(d), dt = new Date(d + "T12:00");
+      if (!pontoDe(d).length && !j) return `<div class="pt-l fds"><span class="pt-d"><b>${dt.getDate()}</b>${DIAS_C[dt.getDay()]}</span><span class="pt-hs">sem expediente</span></div>`;
+      const hs = fo ? `<span class="pt-tag">${esc(fo.obs || "Folga")}</span>` : PONTO_T.map(([k]) => `<i class="${mk[k] && mk[k].ajustado ? "aj" : ""}">${mk[k] ? hm(mk[k].hora) : "--:--"}</i>`).join("");
+      return `<button class="pt-l ${d === hoje ? "hj" : ""}" data-action="pontoDia" data-dia="${d}" ${so_ver ? "disabled" : ""}><span class="pt-d"><b>${dt.getDate()}</b>${DIAS_C[dt.getDay()]}</span><span class="pt-hs">${hs}</span>
+        <span class="pt-tot"><b>${fo ? "--" : fmtMin(trabalhado(d, d === hoje ? Date.now() : null))}</b>${s == null ? (d === hoje ? `<small>agora</small>` : "") : `<small class="${s < 0 ? "neg" : s > 0 ? "pos" : ""}">${fmtSaldo(s)}</small>`}</span></button>`; }).join("");
+    const mesAtual = ym === hoje.slice(0, 7);
+    const mes = `<div class="sec-t">Espelho do mês</div>
+      <div class="pt-mesnav"><button class="icon-btn" data-action="pontoMes" data-d="-1" aria-label="Mês anterior">${ic("voltar")}</button><b>${nomeMes(ym)}</b><button class="icon-btn" data-action="pontoMes" data-d="1" aria-label="Próximo mês" ${mesAtual ? "disabled" : ""}>${ic("seta")}</button>
+        <span class="sp"></span><button class="btn sm" data-action="pontoPDF">${ic("baixar", "sm")}PDF</button><button class="btn sm" data-action="pontoXLSX">${ic("baixar", "sm")}Planilha</button></div>
+      <div class="pt-cab"><span>Dia</span><span class="pt-hs"><i>Entrada</i><i>Almoço</i><i>Volta</i><i>Saída</i></span><span class="pt-tot">Total</span></div>
+      <div class="group pt-lista">${linhas || `<div class="pt-l"><span class="pt-hs">Nenhum registro neste mês</span></div>`}</div>
+      <p class="expl">Saldo do mês: <b>${fmtSaldo(rm.saldo)}</b> · jornada ${esc(jornadaTxt())} ${so_ver ? "" : `<button class="lnk" data-action="pontoJornada">alterar</button>`}<br>Horários em itálico foram ajustados à mão. Controle interno: não substitui um ponto eletrônico homologado.</p>`;
+    return `<div class="narrow ponto">${hero}${stats}${mes}</div>`;
+  }
+
+  async function baterPonto() {
+    const dia = ymd(new Date()), prox = proximaMarca(dia);
+    if (!prox) { toast("O ponto de hoje já está completo."); return; }
+    const ult = pontoDe(dia).filter(r => r.tipo !== "folga").map(r => new Date(r.hora)).sort((a, b) => b - a)[0];
+    if (ult && Date.now() - ult < 60000) { toast("Você acabou de bater o ponto. Espere um minuto."); return; }
+    try {
+      const [novo] = await DB.inserir("ponto", [{ dia, tipo: prox[0], hora: nowISO(), ajustado: false }]);
+      await carregar(); render(true); try { navigator.vibrate && navigator.vibrate(30); } catch (e) { }
+      toast(`✓ ${prox[1]} às ${hm(novo.hora)}`, async () => { await DB.excluir("ponto", novo.id); await carregar(); render(true); toast("↩ Marcação desfeita"); });
+    } catch (e) { toast("⚠️ " + e.message); }
+  }
+  function modalPontoDia(dia) {
+    const m = marcas(dia), f = folgaDe(dia), dt = new Date(dia + "T12:00");
+    abrirModal(`<form class="sh-form" data-form="pontoDia"><input type="hidden" name="dia" value="${dia}"/><div class="sh-b"><div class="form">
+      <p class="expl" style="margin:0">${dt.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })} · jornada ${fmtMin(jornadaMin(dia))}</p>
+      <div class="pt-form4">${PONTO_T.map(([k, l]) => `<label>${l}<input type="time" name="${k}" value="${m[k] ? hm(m[k].hora) : ""}"/></label>`).join("")}</div>
+      <label>Folga, feriado ou atestado<select name="folga"><option value="">Não · dia normal</option>${FOLGAS.map(x => `<option ${f && f.obs === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+      <label>Motivo do ajuste (opcional)<input name="obs" placeholder="ex.: esqueci de bater a volta do almoço"/></label>
+      <p class="dica-f">Horário alterado à mão fica marcado como <i>ajustado</i> no espelho. Apague um horário para tirar a marcação.</p>
+    </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Salvar</button></div></form>`, "sheet", "Ponto do dia");
+  }
+  async function salvarPontoDia(f) {
+    const fd = new FormData(f), dia = fd.get("dia"), m = marcas(dia), obs = (fd.get("obs") || "").toString().trim(), folga = fd.get("folga") || "";
+    const bt = f.querySelector("[type=submit]"); bt.disabled = true;
+    try {
+      for (const [k] of PONTO_T) {
+        const v = (fd.get(k) || "").toString(), r = m[k];
+        if (!v) { if (r) await DB.excluir("ponto", r.id); continue; }
+        const hora = new Date(`${dia}T${v}:00`).toISOString();
+        if (r && hm(r.hora) === v) continue;
+        if (r) await DB.alterar("ponto", r.id, { hora, ajustado: true, obs: obs || r.obs || null });
+        else await DB.inserir("ponto", [{ dia, tipo: k, hora, ajustado: true, obs: obs || null }]);
+      }
+      const fo = m.folga;
+      if (folga && !fo) await DB.inserir("ponto", [{ dia, tipo: "folga", hora: new Date(dia + "T12:00").toISOString(), ajustado: true, obs: folga }]);
+      else if (folga && fo && fo.obs !== folga) await DB.alterar("ponto", fo.id, { obs: folga });
+      else if (!folga && fo) await DB.excluir("ponto", fo.id);
+      await carregar(); fecharModal(); render(true); toast("Ponto salvo ✓");
+    } catch (er) { toast("⚠️ " + er.message); bt.disabled = false; }
+  }
+  function modalJornada() {
+    const c = jornadaCfg();
+    abrirModal(`<form class="sh-form" data-form="pontoJornada"><div class="sh-b"><div class="form">
+      <p class="expl" style="margin:0">Horas combinadas por dia (sem contar o almoço). Deixe 0 nos dias sem expediente. É com isso que o banco de horas é calculado.</p>
+      <div class="pt-form4 sete">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label>${DIAS_C[d]}<select name="d${d}">${Array.from({ length: 25 }, (_, i) => i * 30).map(v => `<option value="${v}" ${(+c[d] || 0) === v ? "selected" : ""}>${v ? fmtMin(v) : "sem expediente"}</option>`).join("")}</select></label>`).join("")}</div>
+    </div></div><div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Salvar jornada</button></div></form>`, "sheet", "Jornada de trabalho");
+  }
+  async function salvarJornada(f) {
+    const fd = new FormData(f), minutos = {};
+    [0, 1, 2, 3, 4, 5, 6].forEach(d => { const t = +fd.get("d" + d) || 0; if (t) minutos[d] = t; });
+    try { const c = (S.ponto_config || [])[0];
+      if (c) await DB.alterar("ponto_config", c.id, { minutos }); else await DB.inserir("ponto_config", [{ minutos }]);
+      await carregar(); fecharModal(); render(true); toast("Jornada salva ✓");
+    } catch (er) { toast("⚠️ " + er.message); }
+  }
+  function linhasEspelho(ym) {
+    return diasDoMes(ym).filter(d => d <= ymd(new Date()) || pontoDe(d).length).map(d => {
+      const mk = marcas(d), fo = folgaDe(d), s = saldoDia(d), dt = new Date(d + "T12:00");
+      return { d, dia: `${ddmm(dt)} ${DIAS_C[dt.getDay()]}`, h: PONTO_T.map(([k]) => mk[k] ? hm(mk[k].hora) + (mk[k].ajustado ? "*" : "") : ""), fo: fo ? fo.obs || "Folga" : "",
+        tot: fo ? "" : trabalhado(d) ? fmtMin(trabalhado(d)) : "", prev: fo ? "" : jornadaMin(d) ? fmtMin(jornadaMin(d)) : "", saldo: s == null || (!s && !jornadaMin(d)) ? "" : fmtSaldo(s) };
+    });
+  }
+  async function baixarPontoPDF() {
+    try {
+      if (!window.jspdf) await carregarScript("vendor/jspdf-2.5.1.umd.min.js");
+      if (!window.jspdf.jsPDF.API.autoTable) await carregarScript("vendor/jspdf.plugin.autotable-3.8.2.min.js");
+      const ym = mesRef(), doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" }), W = doc.internal.pageSize.getWidth(), cor = [94, 47, 90], rm = resumoMes(ym);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(...cor); doc.text(`Espelho de ponto · ${nomeMes(ym)}`, 14, 17);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(100);
+      doc.text(`Consultório Dra. Lívia Horovitz · ${S.eu || "Equipe"} · jornada ${jornadaTxt()}`, 14, 23);
+      doc.autoTable({ startY: 28, head: [["Dia", "Entrada", "Saída almoço", "Volta almoço", "Saída", "Trabalhado", "Previsto", "Saldo"]],
+        body: linhasEspelho(ym).map(l => l.fo ? [l.dia, { content: l.fo, colSpan: 4, styles: { halign: "center", fontStyle: "italic" } }, "", "", ""] : [l.dia, ...l.h, l.tot, l.prev, l.saldo]),
+        theme: "grid", styles: { font: "helvetica", fontSize: 9.5, cellPadding: 2, halign: "center", lineColor: [225, 218, 228], lineWidth: .2, textColor: 30 },
+        headStyles: { fillColor: cor, textColor: 255, fontStyle: "bold" }, columnStyles: { 0: { halign: "left", fontStyle: "bold" } }, alternateRowStyles: { fillColor: [248, 245, 249] }, margin: { left: 12, right: 12 } });
+      let y = doc.lastAutoTable.finalY + 8;
+      doc.setFontSize(10.5); doc.setTextColor(30); doc.setFont("helvetica", "bold");
+      doc.text(`Trabalhado no mês: ${fmtMin(rm.trab)}   ·   Previsto: ${fmtMin(rm.prev)}   ·   Saldo do mês: ${fmtSaldo(rm.saldo)}   ·   Banco de horas: ${fmtSaldo(bancoHoras(diasDoMes(ym).pop()))}`, 14, y);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(120); y += 6;
+      doc.text("* horário ajustado manualmente. Controle interno de jornada.", 14, y); y += 22;
+      doc.setDrawColor(150); doc.line(14, y, 92, y); doc.line(W - 92, y, W - 14, y); doc.setFontSize(9); doc.setTextColor(80);
+      doc.text("Colaboradora", 53, y + 5, { align: "center" }); doc.text("Dra. Lívia Horovitz", W - 53, y + 5, { align: "center" });
+      doc.save(`ponto-${ym}.pdf`); toast("PDF baixado ✓");
+    } catch (e) { toast("⚠️ " + (e.message || "Não deu para gerar o PDF")); }
+  }
+  async function baixarPontoXLSX() {
+    try {
+      if (!window.__xlsxEstilo) { await carregarScript("vendor/xlsx-js-style-1.2.0.min.js").catch(() => carregarScript("https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js")); window.__xlsxEstilo = true; }
+      const ym = mesRef(), rm = resumoMes(ym), cab = ["Dia", "Entrada", "Saída almoço", "Volta almoço", "Saída", "Folga / Feriado", "Trabalhado", "Previsto", "Saldo"];
+      const aoa = [[`Espelho de ponto · ${nomeMes(ym)}`], [`Jornada: ${jornadaTxt()}`], [], cab, ...linhasEspelho(ym).map(l => [l.dia, ...l.h, l.fo, l.tot, l.prev, l.saldo]), [],
+        ["Trabalhado no mês", fmtMin(rm.trab)], ["Previsto", fmtMin(rm.prev)], ["Saldo do mês", fmtSaldo(rm.saldo)], ["* horário ajustado manualmente"]];
+      const ws = XLSX.utils.aoa_to_sheet(aoa), borda = { style: "thin", color: { rgb: "E1DAE4" } };
+      for (let c = 0; c < cab.length; c++) { const r = XLSX.utils.encode_cell({ r: 3, c }); if (ws[r]) ws[r].s = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "5E2F5A" } }, border: { bottom: borda } }; }
+      if (ws.A1) ws.A1.s = { font: { bold: true, sz: 14, color: { rgb: "5E2F5A" } } };
+      ws["!cols"] = [14, 10, 13, 13, 10, 16, 12, 11, 10].map(w => ({ wch: w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, nomeMes(ym).slice(0, 31));
+      XLSX.writeFile(wb, `ponto-${ym}.xlsx`); toast("Planilha baixada ✓");
+    } catch (e) { toast("⚠️ " + e.message); }
+  }
+
   function vRelatorio() {
     const P = S.relPrev;
     const subir = `<label class="btn pri rel-subir"><input type="file" id="agendaPdf" accept="application/pdf,.pdf" hidden/>${ic("upload", "sm")}Importar relatório do DS (PDF)</label>`;
@@ -2004,7 +2204,7 @@
     const nPend = eDra ? acAg().length + acPagar().length : fb().length + dvDra().length;
     abrirModal(`<div class="sh-b">${S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${fotoMinha}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização ${S.espiar === "contador" ? "do Contador" : eDra ? "da Equipe" : "da Dra."}</small></span>${ic("seta", "sm")}</button>`
       : `<button class="espiar-mais" data-action="espiar"><img src="${fotoOutra}" alt=""/><span><b>${eDra ? "Ver o perfil da Equipe" : "Ver o perfil da Dra."}</b><small>${nPend ? `${nPend} ${plural(nPend, "pendência", "pendências")} ${eDra ? "com a equipe" : "com ela"} agora` : `nada pendente ${eDra ? "com a equipe" : "com ela"} agora`} · só visualizar</small></span>${ic("seta", "sm")}</button>
-        <button class="espiar-mais" data-action="espiar" data-v="contador"><span class="av" style="width:46px;height:46px;border-radius:50%;background:#1E7F78;color:#fff;display:grid;place-items:center;font-weight:800;flex:none">CT</span><span><b>Ver a tela do Contador</b><small>${nfPendentes().length ? `${nfPendentes().length} ${plural(nfPendentes().length, "nota", "notas")} para ele emitir agora` : "nada para ele emitir agora"} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("notas", "nf", "Notas fiscais", nfFaltam().length + nfPendentes().length, "pag")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+        <button class="espiar-mais" data-action="espiar" data-v="contador"><span class="av" style="width:46px;height:46px;border-radius:50%;background:#1E7F78;color:#fff;display:grid;place-items:center;font-weight:800;flex:none">CT</span><span><b>Ver a tela do Contador</b><small>${nfPendentes().length ? `${nfPendentes().length} ${plural(nfPendentes().length, "nota", "notas")} para ele emitir agora` : "nada para ele emitir agora"} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${ehDra() ? "" : it("ponto", "clock", "Ponto", 0, "duv")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("notas", "nf", "Notas fiscais", nfFaltam().length + nfPendentes().length, "pag")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -2398,6 +2598,12 @@
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
       case "nav": ir(el.dataset.tab); break;
+      case "baterPonto": el.disabled = true; await baterPonto(); break;
+      case "pontoDia": modalPontoDia(el.dataset.dia); break;
+      case "pontoMes": { const [y, m] = mesRef().split("-").map(Number), d = new Date(y, m - 1 + (+el.dataset.d), 15); S.pontoMes = ymd(d).slice(0, 7); render(true); break; }
+      case "pontoJornada": modalJornada(); break;
+      case "pontoPDF": baixarPontoPDF(); break;
+      case "pontoXLSX": baixarPontoXLSX(); break;
       case "cat": S.f.inbox = S.f.inbox === el.dataset.v ? "tudo" : el.dataset.v; render(true); break;
       case "pular": pularFoco(); break;
       case "rotina": marcarRotina(el); break;
@@ -2694,6 +2900,8 @@
       return;
     }
     if (S.espiar) { toast("👀 Só visualização."); return; }
+    if (f.dataset.form === "pontoDia") { salvarPontoDia(f); return; }
+    if (f.dataset.form === "pontoJornada") { salvarJornada(f); return; }
     if (f.dataset.form === "demanda") {
       const fd = new FormData(f), freq = fd.get("freq") || "uma", id = fd.get("id");
       const row = { texto: (fd.get("texto") || "").trim(), freq, dias: freq === "semana" ? fd.getAll("dias").map(Number) : null,

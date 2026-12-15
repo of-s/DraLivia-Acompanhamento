@@ -278,3 +278,37 @@ grant select on config_privada, pacientes to service_role;
 grant select, insert, update on notas to service_role;
 -- nome como veio da planilha (para não duplicar quando o nome é arrumado no app) e de onde veio (aba · linha)
 alter table public.notas add column if not exists nome_planilha text, add column if not exists origem_planilha text;
+
+-- ponto da equipe (migração ponto_equipe): marcações do dia e jornada combinada; só Dra. e equipe
+create table if not exists public.ponto (
+  id uuid primary key default gen_random_uuid(),
+  dia date not null,
+  tipo text not null check (tipo in ('entrada','saida_almoco','volta_almoco','saida','folga')),
+  hora timestamptz not null default now(),
+  ajustado boolean not null default false,
+  obs text,
+  criado_em timestamptz not null default now(),
+  criado_por text default (auth.jwt() ->> 'email'),
+  unique (dia, tipo)
+);
+create index if not exists ponto_dia_idx on public.ponto (dia);
+create table if not exists public.ponto_config (
+  id uuid primary key default gen_random_uuid(),
+  minutos jsonb not null default '{"1":480,"2":480,"3":480,"4":480,"5":480}'::jsonb,
+  criado_em timestamptz not null default now(),
+  criado_por text default (auth.jwt() ->> 'email')
+);
+do $$ declare t text; begin
+  foreach t in array array['ponto','ponto_config'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists equipe_%I on public.%I', t, t);
+    execute format('create policy equipe_%I on public.%I for all to authenticated
+      using ((select auth.jwt() ->> ''email'') in (''livia@consultorio-livia.app'',''equipe@consultorio-livia.app''))
+      with check ((select auth.jwt() ->> ''email'') in (''livia@consultorio-livia.app'',''equipe@consultorio-livia.app''))', t, t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('revoke all on public.%I from anon', t);
+    if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename=t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
