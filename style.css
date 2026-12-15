@@ -1551,3 +1551,5 @@ button.pt-l:hover { background: var(--surface2); }
   .pt-cab { font-size: 9.5px; letter-spacing: 0; }
   .pt-form4.sete { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.pt-l.fer .pt-hs { display: block; }
+.pt-l.fer .pt-tag { display: inline-block; }

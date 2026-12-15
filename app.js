@@ -1249,7 +1249,19 @@
   const DIAS_C = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const JORNADA_PADRAO = { 1: 480, 2: 480, 3: 480, 4: 480, 5: 480 };
   const jornadaCfg = () => { const c = (S.ponto_config || [])[0]; return c && c.minutos ? c.minutos : JORNADA_PADRAO; };
-  const jornadaMin = d => +(jornadaCfg()[new Date(d + "T12:00").getDay()] || 0);
+  // Feriados do Rio de Janeiro (nacionais, estaduais e municipais), calculados para qualquer ano
+  function pascoa(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mes - 1, dia, 12); }
+  const FERIADOS_CACHE = {};
+  function feriadosRJ(y) {
+    if (FERIADOS_CACHE[y]) return FERIADOS_CACHE[y];
+    const o = {}, fx = { "01-01": "Confraternização Universal", "01-20": "São Sebastião", "04-21": "Tiradentes", "04-23": "São Jorge", "05-01": "Dia do Trabalho", "09-07": "Independência", "10-12": "Nossa Senhora Aparecida", "11-02": "Finados", "11-15": "Proclamação da República", "11-20": "Consciência Negra", "12-25": "Natal" };
+    Object.entries(fx).forEach(([md, n]) => { o[`${y}-${md}`] = n; });
+    const p = pascoa(y), rel = (n, nome) => { o[ymd(maisDias(p, n))] = nome; };
+    rel(-48, "Carnaval (segunda)"); rel(-47, "Carnaval (terça)"); rel(-2, "Sexta-feira Santa"); rel(60, "Corpus Christi");
+    return (FERIADOS_CACHE[y] = o);
+  }
+  const feriadoRJ = d => feriadosRJ(+d.slice(0, 4))[d] || null;
+  const jornadaMin = d => feriadoRJ(d) ? 0 : +(jornadaCfg()[new Date(d + "T12:00").getDay()] || 0);
   const pontoDe = dia => (S.ponto || []).filter(r => r.dia === dia);
   const marcas = dia => { const o = {}; pontoDe(dia).forEach(r => { o[r.tipo] = r; }); return o; };
   const hm = iso => iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -1269,7 +1281,8 @@
   // o dia entra no banco de horas quando já passou (ou, se for hoje, quando já bateu a saída)
   function saldoDia(dia) {
     if (folgaDe(dia)) return 0;
-    const hoje = ymd(new Date());
+    const hoje = ymd(new Date()), ini = inicioPonto();
+    if (!ini || dia < ini) return null; // antes de começar a usar o ponto não conta
     if (dia > hoje) return null;
     if (dia === hoje && !marcas(dia).saida) return null;
     return trabalhado(dia) - jornadaMin(dia);
@@ -1286,7 +1299,7 @@
   const nomeMes = ym => { const s = new Date(ym + "-15T12:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
   function resumoMes(ym) {
     const hoje = ymd(new Date()), dias = diasDoMes(ym).filter(d => d <= hoje);
-    const trab = dias.reduce((s, d) => s + trabalhado(d), 0), prev = dias.filter(d => !folgaDe(d) && (d < hoje || marcas(d).saida)).reduce((s, d) => s + jornadaMin(d), 0);
+    const trab = dias.reduce((s, d) => s + trabalhado(d), 0), prev = dias.filter(d => saldoDia(d) != null && !folgaDe(d)).reduce((s, d) => s + jornadaMin(d), 0);
     return { trab, prev, saldo: dias.reduce((s, d) => s + (saldoDia(d) || 0), 0) };
   }
   const jornadaTxt = () => { const c = jornadaCfg(), ds = [1, 2, 3, 4, 5, 6, 0].filter(d => +c[d]);
@@ -1314,7 +1327,7 @@
     const hero = `<section class="pt-hero">
       <div class="pt-top"><div><span class="pt-dia">${(s => s.charAt(0).toUpperCase() + s.slice(1))(agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }))}</span><b class="pt-relogio">${hm(agora.toISOString())}</b></div>
         <div class="pt-prog"><svg viewBox="0 0 60 60"><circle class="tr" cx="30" cy="30" r="26"/><circle class="ar" cx="30" cy="30" r="26" style="stroke-dasharray:163.4;stroke-dashoffset:${(163.4 * (1 - pct / 100)).toFixed(1)}"/></svg><span><b>${fmtMin(trabHoje)}</b><small>${jHoje ? "de " + fmtMin(jHoje) : "hoje"}</small></span></div></div>
-      ${f ? `<div class="pt-folga">${ic("check", "sm")}<b>${esc(f.obs || "Folga")}</b> hoje · não conta no banco de horas</div>` : ""}
+      ${f ? `<div class="pt-folga">${ic("check", "sm")}<b>${esc(f.obs || "Folga")}</b> hoje · não conta no banco de horas</div>` : feriadoRJ(hoje) ? `<div class="pt-folga">${ic("check", "sm")}<span><b>Feriado · ${esc(feriadoRJ(hoje))}</b> · se trabalhar, as horas entram como extra no banco</span></div>` : ""}
       <div class="pt-slots">${slots}</div>
       ${so_ver ? "" : prox ? `<button class="btn pri big pt-bater" data-action="baterPonto">${ic("clock", "sm")}Bater ${prox[1].toLowerCase()} · ${hm(agora.toISOString())}</button>`
         : `<div class="pt-ok">${ic("check", "sm")}${f ? "Dia de folga registrado" : `Dia fechado · ${fmtMin(trabalhado(hoje))} trabalhadas`}</div>`}
@@ -1330,10 +1343,11 @@
 
     const linhas = diasDoMes(ym).filter(d => d <= hoje || pontoDe(d).length).reverse().map(d => {
       const mk = marcas(d), fo = folgaDe(d), j = jornadaMin(d), s = saldoDia(d), dt = new Date(d + "T12:00");
-      if (!pontoDe(d).length && !j) return `<div class="pt-l fds"><span class="pt-d"><b>${dt.getDate()}</b>${DIAS_C[dt.getDay()]}</span><span class="pt-hs">sem expediente</span></div>`;
+      if (!pontoDe(d).length && !j) return feriadoRJ(d) ? `<button class="pt-l fer" data-action="pontoDia" data-dia="${d}" ${so_ver ? "disabled" : ""}><span class="pt-d"><b>${dt.getDate()}</b>${DIAS_C[dt.getDay()]}</span><span class="pt-hs"><span class="pt-tag">Feriado · ${esc(feriadoRJ(d))}</span></span><span class="pt-tot"></span></button>`
+        : `<div class="pt-l fds"><span class="pt-d"><b>${dt.getDate()}</b>${DIAS_C[dt.getDay()]}</span><span class="pt-hs">sem expediente</span></div>`;
       const hs = fo ? `<span class="pt-tag">${esc(fo.obs || "Folga")}</span>` : PONTO_T.map(([k]) => `<i class="${mk[k] && mk[k].ajustado ? "aj" : ""}">${mk[k] ? hm(mk[k].hora) : "--:--"}</i>`).join("");
       return `<button class="pt-l ${d === hoje ? "hj" : ""}" data-action="pontoDia" data-dia="${d}" ${so_ver ? "disabled" : ""}><span class="pt-d"><b>${dt.getDate()}</b>${DIAS_C[dt.getDay()]}</span><span class="pt-hs">${hs}</span>
-        <span class="pt-tot"><b>${fo ? "--" : fmtMin(trabalhado(d, d === hoje ? Date.now() : null))}</b>${s == null ? (d === hoje ? `<small>agora</small>` : "") : `<small class="${s < 0 ? "neg" : s > 0 ? "pos" : ""}">${fmtSaldo(s)}</small>`}</span></button>`; }).join("");
+        <span class="pt-tot"><b>${fo || !pontoDe(d).length ? "--" : fmtMin(trabalhado(d, d === hoje ? Date.now() : null))}</b>${s == null ? (d === hoje ? `<small>agora</small>` : "") : `<small class="${s < 0 ? "neg" : s > 0 ? "pos" : ""}">${fmtSaldo(s)}</small>`}</span></button>`; }).join("");
     const mesAtual = ym === hoje.slice(0, 7);
     const mes = `<div class="sec-t">Espelho do mês</div>
       <div class="pt-mesnav"><button class="icon-btn" data-action="pontoMes" data-d="-1" aria-label="Mês anterior">${ic("voltar")}</button><b>${nomeMes(ym)}</b><button class="icon-btn" data-action="pontoMes" data-d="1" aria-label="Próximo mês" ${mesAtual ? "disabled" : ""}>${ic("seta")}</button>
@@ -1358,7 +1372,7 @@
   function modalPontoDia(dia) {
     const m = marcas(dia), f = folgaDe(dia), dt = new Date(dia + "T12:00");
     abrirModal(`<form class="sh-form" data-form="pontoDia"><input type="hidden" name="dia" value="${dia}"/><div class="sh-b"><div class="form">
-      <p class="expl" style="margin:0">${dt.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })} · jornada ${fmtMin(jornadaMin(dia))}</p>
+      <p class="expl" style="margin:0">${dt.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })} · ${feriadoRJ(dia) ? `<b>feriado: ${esc(feriadoRJ(dia))}</b> (horas trabalhadas entram como extra)` : `jornada ${fmtMin(jornadaMin(dia))}`}</p>
       <div class="pt-form4">${PONTO_T.map(([k, l]) => `<label>${l}<input type="time" name="${k}" value="${m[k] ? hm(m[k].hora) : ""}"/></label>`).join("")}</div>
       <label>Folga, feriado ou atestado<select name="folga"><option value="">Não · dia normal</option>${FOLGAS.map(x => `<option ${f && f.obs === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       <label>Motivo do ajuste (opcional)<input name="obs" placeholder="ex.: esqueci de bater a volta do almoço"/></label>
@@ -1402,8 +1416,8 @@
   function linhasEspelho(ym) {
     return diasDoMes(ym).filter(d => d <= ymd(new Date()) || pontoDe(d).length).map(d => {
       const mk = marcas(d), fo = folgaDe(d), s = saldoDia(d), dt = new Date(d + "T12:00");
-      return { d, dia: `${ddmm(dt)} ${DIAS_C[dt.getDay()]}`, h: PONTO_T.map(([k]) => mk[k] ? hm(mk[k].hora) + (mk[k].ajustado ? "*" : "") : ""), fo: fo ? fo.obs || "Folga" : "",
-        tot: fo ? "" : trabalhado(d) ? fmtMin(trabalhado(d)) : "", prev: fo ? "" : jornadaMin(d) ? fmtMin(jornadaMin(d)) : "", saldo: s == null || (!s && !jornadaMin(d)) ? "" : fmtSaldo(s) };
+      return { d, dia: `${ddmm(dt)} ${DIAS_C[dt.getDay()]}`, h: PONTO_T.map(([k]) => mk[k] ? hm(mk[k].hora) + (mk[k].ajustado ? "*" : "") : ""), fo: fo ? fo.obs || "Folga" : feriadoRJ(d) && !pontoDe(d).length ? "Feriado · " + feriadoRJ(d) : "",
+        tot: fo ? "" : trabalhado(d) ? fmtMin(trabalhado(d)) : "", prev: fo || saldoDia(d) == null ? "" : jornadaMin(d) ? fmtMin(jornadaMin(d)) : "", saldo: s == null || (!s && !jornadaMin(d)) ? "" : fmtSaldo(s) };
     });
   }
   async function baixarPontoPDF() {
