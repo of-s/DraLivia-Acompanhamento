@@ -1450,3 +1450,21 @@ button.pc-q { cursor: pointer; }
 .nf-pl-t { display: flex; justify-content: space-between; width: 100%; font-size: 15px; }
 .nf-pl-p { font-size: 13px; color: var(--ink2); }
 .nf-voltar { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+
+/* ---------- Arrumação 360 (dez/26): tudo alinhado na mesma margem ---------- */
+.sec-tog { margin-left: 0; margin-right: 0; }
+.add-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.row .acts:empty { display: none; }
+@media (max-width: 640px) {
+  .add-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* celular: nome inteiro em cima, botões numa linha só embaixo, à direita */
+  .row { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 11px; }
+  .row .ava { grid-row: 1; }
+  .row .mid { grid-column: 2; padding-top: 2px; }
+  .row .nm { white-space: normal; overflow: visible; }
+  .row .acts { grid-column: 2 / -1; grid-row: auto; order: 9; justify-content: flex-end; flex-wrap: nowrap; margin-top: 8px; gap: 6px; }
+  .row .acts .tag { margin-left: auto; }
+  .row .acao.cheia { padding: 0 16px; }
+  .row .txt { grid-column: 2 / -1; }
+  .row .exp { grid-column: 1 / -1; }
+}
