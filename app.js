@@ -1881,7 +1881,8 @@
   }
   // aviso na tela Hoje da equipe: pedidos de nota sem dados completos
   function alertaNF() {
-    const arr = nfFaltam(); if (!arr.length) return "";
+    // no Hoje só o dia a dia: de novembro/2026 em diante (outubro e antes ficam só em Notas fiscais)
+    const arr = nfFaltam().filter(n => refNF(n) >= "2026-11-01"); if (!arr.length) return "";
     return `<section class="alerta-nf"><button class="ap-top" data-action="tile" data-tab="notas" data-k="nf" data-v="faltam">${ic("nf", "sm")}<b>${arr.length === 1 ? "1 nota fiscal" : arr.length + " notas fiscais"} sem dados completos</b><span class="ap-seta">${ic("seta", "sm")}</span></button>
       <p>${arr.slice(0, 3).map(n => `${esc(primeiroNome(n.nome))} (falta ${faltaNF(n).slice(0, 2).join(", ")})`).join(" · ")}${arr.length > 3 ? ` +${arr.length - 3}` : ""}. Complete para seguir para o contador.</p></section>`;
   }
