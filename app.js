@@ -2301,11 +2301,11 @@
       .filter(([, v]) => !soPreenchidos || v).map(([t, v]) => `${b(t)} ${v || "—"}`).join("\n"); };
   const opcLam = k => OPC_LAM.find(o => o[0] === k) || OPC_LAM[0];
   // já conversou com a paciente: vai direto ao ponto, só para ela confirmar (e mandar o que falta)
-  const PED_ENV = { "1pix": ["Unitário · 1 análise", "R$ 250,00 no Pix", "1 kit"], "1cartao": ["Unitário · 1 análise", "R$ 300,00 no cartão (até 2x)", "1 kit"], "3pix": ["Pacote Econômico · 3 análises", "R$ 660,00 no Pix", "3 kits"] };
+  const PED_ENV = { "1pix": ["Unitário · 1 análise", "R$ 250,00 no Pix", "1 kit"], "1cartao": ["Unitário · 1 análise", "R$ 300,00 no cartão (até 2x)", "1 kit"], "3pix": ["Econômico · 3 análises", "R$ 660,00 no Pix", "3 kits"] };
   function msgEnvioPaciente(d, k) { const [pac_, val, kits] = PED_ENV[k] || PED_ENV["1pix"], nome = primeiroNome(d.nome);
-    const dados = [d.nome, so(d.cpf) && `CPF ${fmtCPF(d.cpf)}`, d.end, [d.bairro, d.cep && `CEP ${fmtCep(d.cep)}`].filter(Boolean).join(" · "), [d.cidade, (d.uf || "").toUpperCase()].filter(Boolean).join(" - ")].filter(Boolean).join("\n");
+    const dados = linhasEnvio(d, true, true);
     const falta = d.falta.length ? `\n\nPor favor, me envie também: *${listaE(d.falta.map(x => x === "número" ? "número da casa/apartamento" : x))}*.` : "";
-    return `${nome ? nome + ", p" : "P"}oderia confirmar os dados para o envio ${kits === "1 kit" ? "do seu kit" : "dos seus kits"} de coleta?\n\n📍 *Seus dados*\n${dados}${falta}\n\n🧾 *Seu pedido*\n${pac_}\n${val}\nVocê vai receber ${kits}.\n\nA pessoa responsável pelo envio fará contato com você.`; }
+    return `${nome ? nome + ", p" : "P"}oderia confirmar os dados para o envio ${kits === "1 kit" ? "do seu kit" : "dos seus kits"} de coleta?\n\n📍 *Seus dados*\n${dados}${falta}\n\n🧾 *Seu pedido*\n*Pacote:* ${pac_}\n*Valor:* ${val}\n*Quantidade:* ${kits}\n\nA pessoa responsável pelo envio fará contato com você.`; }
   const msgEnvioCorreios = (d, k) => `${linhasEnvio(d, false)}\nQuantidade: ${k === "3pix" ? "3 kits" : "1 kit"}`;
   function modalEnvio(pid) {
     abrirModal(`<form class="sh-form" data-form="envio"><div class="sh-b"><div class="form">
