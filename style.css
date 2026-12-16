@@ -1553,3 +1553,13 @@ button.pt-l:hover { background: var(--surface2); }
 }
 .pt-l.fer .pt-hs { display: block; }
 .pt-l.fer .pt-tag { display: inline-block; }
+
+/* ---------- Envio de lâmina ---------- */
+.env-ops { display: grid; gap: 8px; }
+.env-falta { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--late-bg); color: var(--late); font-size: 13.5px; margin-bottom: 10px; }
+.env-falta .lnk { color: var(--late); font-weight: 700; }
+.env-f { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; }
+.env-f .btn { width: 100%; justify-content: center; }
+.env-f[hidden] { display: none; }
+.env-copiar { display: flex; margin: 8px auto 0; }
+@media (max-width: 640px) { .ficha-bt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ficha-bt .btn { width: 100%; justify-content: center; } }

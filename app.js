@@ -1150,6 +1150,7 @@
       ${arr.length ? `<div class="rt-g">${arr.map(linhaD).join("")}</div>` : `<div class="group">${vazio("Nenhum pedido ainda", "<span>Crie um pedido e ele aparece na rotina da equipe.</span>", "send", false)}</div>`}</div>`;
   }
   // no editar, o destaque do pagamento acompanha a escolha
+  document.addEventListener("change", e => { const fe = e.target.closest && e.target.closest("form[data-form=envio]"); if (fe && e.target.name === "opc") pintarEnvio(fe); });
   document.addEventListener("change", e => {
     if (!e.target.matches("[data-pag-sel]")) return;
     const b = $("[data-pag-banner]"); if (!b) return; const v = e.target.value, ok = v === "pago";
@@ -2063,7 +2064,7 @@
       return abrirModal(`<div class="sh-b"><div class="novo-grid">
         ${op("feedback", "ret", "Pediu retorno", "A Dra. tem 72h", "ret")}${op("duvida", "duv", "Dúvida", "Avisar a Dra.", "duv")}
         ${op("pagou", "pag", "Pagou consulta", "Aguarda a lâmina", "pag")}${souDra() ? op("chegou", "lam", "Lâmina chegou", "Vai para agendar", "lam") : ""}
-        ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`, "pac")}${op("paciente", "user", "Nova paciente", "Cadastro rápido", "con")}<button class="novo-i ty-pag" data-action="pedirNota"><span class="bol">${ic("nf")}</span><b>Pedir nota fiscal</b><span>Vai para o contador</span></button></div></div>`, "sheet", "O que aconteceu?");
+        ${op("pacote", "box", "Comprou pacote", `${CFG.laminasPorPacote} lâminas cada`, "pac")}${op("paciente", "user", "Nova paciente", "Cadastro rápido", "con")}<button class="novo-i ty-pag" data-action="pedirNota"><span class="bol">${ic("nf")}</span><b>Pedir nota fiscal</b><span>Vai para o contador</span></button><button class="novo-i ty-lam" data-action="envio"><span class="bol">${ic("send")}</span><b>Envio de lâmina</b><span>Endereço para os Correios</span></button></div></div>`, "sheet", "O que aconteceu?");
     }
     const M = {
       feedback: ["Pediu retorno", () => form("feedback", `${picker(pid)}
@@ -2198,7 +2199,7 @@
     const add6 = (t, icon, label, ty) => `<button class="add-i ty-${ty}" data-action="novo" data-tipo="${t}" data-pid="${id}"><span class="bol">${ic(icon, "sm")}</span>${label}</button>`;
     abrirModal(`<div class="sh-b">
       <div class="ficha-top">${av(p.nome, "xl")}<h2>${esc(p.nome)}</h2>${temTel(p) ? "" : `<p class="sem-tel">sem WhatsApp cadastrado</p>`}${p.email ? `<p>${esc(p.email)}</p>` : ""}
-        <div class="ficha-bt">${p.telefone ? `<a class="btn wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}<button class="btn" data-action="frete" data-pid="${id}">${ic("box", "sm")}Frete</button><button class="btn" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div></div>
+        <div class="ficha-bt">${p.telefone ? `<a class="btn wa" href="${waLink(p.telefone)}" target="_blank" rel="noopener">${ic("wa", "sm")}WhatsApp</a>` : ""}<button class="btn" data-action="frete" data-pid="${id}">${ic("box", "sm")}Frete</button><button class="btn" data-action="envio" data-pid="${id}">${ic("send", "sm")}Envio</button><button class="btn" data-action="editarPac" data-id="${id}">${ic("edit", "sm")}Editar</button></div></div>
       ${p.obs ? `<div class="info" style="margin-top:8px">${ic("edit", "sm")}<span style="white-space:pre-wrap">${esc(p.obs)}</span></div>` : ""}
       ${dadosFicha(p)}
       ${(() => { const cs = ts.filter(t => t.tipo === "acompanhamento").sort((a, b) => (a.status === "concluida") - (b.status === "concluida") || new Date(b.data_ref) - new Date(a.data_ref)).slice(0, 2);
@@ -2219,7 +2220,7 @@
     const nPend = eDra ? acAg().length + acPagar().length : fb().length + dvDra().length;
     abrirModal(`<div class="sh-b">${S.espiar ? `<button class="espiar-mais on" data-action="sairEspiar"><img src="${fotoMinha}" alt=""/><span><b>Voltar ao meu perfil</b><small>sair da visualização ${S.espiar === "contador" ? "do Contador" : eDra ? "da Equipe" : "da Dra."}</small></span>${ic("seta", "sm")}</button>`
       : `<button class="espiar-mais" data-action="espiar"><img src="${fotoOutra}" alt=""/><span><b>${eDra ? "Ver o perfil da Equipe" : "Ver o perfil da Dra."}</b><small>${nPend ? `${nPend} ${plural(nPend, "pendência", "pendências")} ${eDra ? "com a equipe" : "com ela"} agora` : `nada pendente ${eDra ? "com a equipe" : "com ela"} agora`} · só visualizar</small></span>${ic("seta", "sm")}</button>
-        <button class="espiar-mais" data-action="espiar" data-v="contador"><span class="av" style="width:46px;height:46px;border-radius:50%;background:#1E7F78;color:#fff;display:grid;place-items:center;font-weight:800;flex:none">CT</span><span><b>Ver a tela do Contador</b><small>${nfPendentes().length ? `${nfPendentes().length} ${plural(nfPendentes().length, "nota", "notas")} para ele emitir agora` : "nada para ele emitir agora"} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${ehDra() ? "" : it("ponto", "clock", "Ponto", 0, "duv")}${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("notas", "nf", "Notas fiscais", nfFaltam().length + nfPendentes().length, "pag")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
+        <button class="espiar-mais" data-action="espiar" data-v="contador"><span class="av" style="width:46px;height:46px;border-radius:50%;background:#1E7F78;color:#fff;display:grid;place-items:center;font-weight:800;flex:none">CT</span><span><b>Ver a tela do Contador</b><small>${nfPendentes().length ? `${nfPendentes().length} ${plural(nfPendentes().length, "nota", "notas")} para ele emitir agora` : "nada para ele emitir agora"} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${ehDra() ? "" : it("ponto", "clock", "Ponto", 0, "duv")}<div class="row clk" data-action="envio"><div class="ava ty-lam"><span class="av" style="background:var(--cb);color:var(--c)">${ic("send")}</span></div><div class="mid"><span class="nm">Envio de lâmina</span><div class="st"><span>endereço para a paciente confirmar e para os Correios</span></div></div></div>${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("notas", "nf", "Notas fiscais", nfFaltam().length + nfPendentes().length, "pag")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
@@ -2285,6 +2286,44 @@
   const gravarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const fmtCep = v => { const c = so(v).slice(0, 8); return c.length > 5 ? c.slice(0, 5) + "-" + c.slice(5) : c; };
   const reais = n => n == null ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  /* ---------- Envio de lâmina: dados para a paciente confirmar e para o grupo dos Correios ---------- */
+  const OPC_LAM = [["1pix", "1 lâmina", "R$ 250,00 no Pix"], ["1cartao", "1 lâmina", "R$ 300,00 no cartão"], ["6pix", "Pacote com 6 análises", "R$ 620,00 no Pix"]];
+  // junta o que tem na ficha com o que veio no último pedido de nota (o que estiver vazio na ficha)
+  function dadosEnvio(pid) {
+    const p = pac(pid) || {}, u = ultimaNF(pid) || {}, o = {};
+    ["nome", "cpf", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => { o[k] = (p[k] || u[k] || "").toString().trim(); });
+    o.nome = p.nome || u.nome || "";
+    const falta = [!so(o.cpf) && "CPF", !o.rua && "rua", !o.numero && "número", !so(o.cep) && "CEP", !o.bairro && "bairro", !o.cidade && "cidade", !o.uf && "estado"].filter(Boolean);
+    return { ...o, falta, end: [o.rua && `${o.rua}${o.numero ? ", " + o.numero : ""}${o.complemento ? " - " + o.complemento : ""}`].filter(Boolean).join("") };
+  }
+  const linhasEnvio = (d, negrito) => { const b = t => negrito ? `*${t}:*` : `${t}:`;
+    return [`${b("Nome")} ${d.nome}`, `${b("CPF")} ${fmtCPF(d.cpf) || "—"}`, `${b("Endereço")} ${d.end || "—"}`, `${b("CEP")} ${d.cep ? fmtCep(d.cep) : "—"}`, `${b("Bairro")} ${d.bairro || "—"}`, `${b("Cidade")} ${d.cidade || "—"}`, `${b("Estado")} ${(d.uf || "—").toUpperCase()}`].join("\n"); };
+  const opcLam = k => OPC_LAM.find(o => o[0] === k) || OPC_LAM[0];
+  function msgEnvioPaciente(d, k) { const [, q, v] = opcLam(k), nome = primeiroNome(d.nome);
+    return `Olá${nome ? ", " + nome : ""}! Tudo bem?\n\nPara enviarmos ${k === "6pix" ? "as suas lâminas" : "a sua lâmina"}, confira os seus dados:\n\n${linhasEnvio(d, true)}\n*Pedido:* ${q} (${v})\n\nPoderia me confirmar se esse é o endereço completo para envio das lâminas?`; }
+  const msgEnvioCorreios = (d, k) => `${linhasEnvio(d, false)}\nQuantidade: ${opcLam(k)[1]}`;
+  function modalEnvio(pid) {
+    abrirModal(`<form class="sh-form" data-form="envio"><div class="sh-b"><div class="form">
+      ${picker(pid)}
+      <div class="campo"><span class="rot">O que ela comprou</span><div class="env-ops">${OPC_LAM.map(([k, q, v], i) => `<label class="opcao"><input type="radio" name="opc" value="${k}" ${i === 0 ? "checked" : ""}/><span><b>${q}</b><small>${v}</small></span></label>`).join("")}</div></div>
+      <div id="envRes">${pid ? "" : `<p class="dica-f">Escolha a paciente para ver os dados.</p>`}</div>
+    </div></div><div class="sh-f env-f" id="envF" hidden></div></form>`, "sheet", "Envio de lâmina");
+    if (pid) pintarEnvio($("#modalCard form[data-form=envio]"));
+  }
+  function pintarEnvio(f) {
+    const res = f && f.querySelector("#envRes"), pe = f && f.querySelector("#envF"); if (!res) return;
+    const fd = new FormData(f), pid = fd.get("paciente_id"), k = fd.get("opc") || "1pix";
+    if (!pid) { res.innerHTML = `<p class="dica-f">Escolha a paciente para ver os dados.</p>`; pe.hidden = true; return; }
+    const d = dadosEnvio(pid), p = pac(pid), m = msgEnvioPaciente(d, k);
+    S.envio = { pac: m, cor: msgEnvioCorreios(d, k) };
+    res.innerHTML = `${d.falta.length ? `<div class="env-falta">${ic("duv", "sm")}<span>Falta na ficha: <b>${d.falta.join(", ")}</b>. Pergunte à paciente ou <button type="button" class="lnk" data-action="editarPac" data-id="${pid}">completar a ficha</button>.</span></div>` : ""}
+      <div class="ma-prev"><pre>${esc(m)}</pre></div>
+      <button type="button" class="lnk env-copiar" data-action="copiarEnvio" data-k="pac">${ic("check", "xs")}copiar esta mensagem</button>
+      <p class="dica-f">1) Mande para a paciente confirmar. 2) Depois que ela confirmar, toque em <b>Correios</b> e cole no grupo. Se ela corrigir algo, atualize em <b>Editar</b> na ficha.</p>`;
+    pe.hidden = false;
+    pe.innerHTML = `${temTel(p) ? `<a class="btn pri big" href="${waTexto(p.telefone, m)}" target="_blank" rel="noopener">${ic("wa", "sm")}Mandar para confirmar</a>` : `<button type="button" class="btn pri big" data-action="copiarEnvio" data-k="pac">${ic("check", "sm")}Copiar mensagem</button>`}
+      <button type="button" class="btn big" data-action="copiarEnvio" data-k="cor">${ic("box", "sm")}Correios</button>`;
+  }
   function modalFrete(pid) {
     if (CFG.freteModo !== "api") return modalFreteAtalho(pid);
     const pk = lerLS("livia_frete_pacote", CFG.fretePacote), destino = lerLS("livia_frete_destino", CFG.freteCepDestino || "");
@@ -2679,6 +2718,8 @@
       case "pendVista": { const v2 = lerVistas(); v2.push(el.dataset.k); try { localStorage.setItem("livia_pend_vistas", JSON.stringify(v2.slice(-300))); } catch (er) { } const sec = el.closest(".ap-it"); if (sec) { sec.classList.add("saindo-ap"); setTimeout(() => render(true), 300); } else render(true); break; }
       case "ativarAvisos": try { Notification.requestPermission().then(r => { toast(r === "granted" ? "Avisos ligados neste aparelho ✓" : "Avisos não liberados no aparelho"); render(true); }); } catch (er) { toast("Este aparelho não aceita avisos do site"); } break;
       case "frete": modalFrete(pid || ""); break;
+      case "envio": modalEnvio(pid || ""); break;
+      case "copiarEnvio": copiarTexto((S.envio || {})[el.dataset.k] || "", el.dataset.k === "cor" ? "Copiado ✓ · cole no grupo dos Correios" : "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break;
       case "relMes": S.relMes = el.dataset.v; render(true); break;
       case "relVer": modalRelVer(el.dataset.f); break;
       case "relConfirmar": confirmarRelatorio(); break;
@@ -2772,6 +2813,7 @@
     pk.outerHTML = picker(id);
     const cx = f.querySelector("[data-ctx=chegou]"); if (cx) cx.innerHTML = ctxChegou(id);
     if (f.dataset.form === "frete" && CFG.freteModo !== "api") mensagemFrete(f);
+    if (f.dataset.form === "envio") pintarEnvio(f);
     if (f.dataset.form === "pedirNota") { const h = f.querySelector("#nfHist"); if (h) h.innerHTML = histNF(id); const u = ultimaNF(id), p = pac(id);
       const set = (n, v) => { const i = f.querySelector(`[name=${n}]`); if (i && v && !i.value) i.value = v; };
       for (const src of [u, p].filter(Boolean)) { set("cpf", fmtCPF(src.cpf || "")); set("nascimento", src.nascimento); set("email", src.email); set("cep", src.cep ? fmtCep(src.cep) : ""); ["rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => set(k, src[k])); }
@@ -2831,6 +2873,7 @@
     const f = e.target.closest("form[data-form]");
     if (!f) return;
     if (f.dataset.form === "frete") { calcularFrete(f); return; }
+    if (f.dataset.form === "envio") return;
     if (f.dataset.form === "recConfirmar") {
       const bt = f.querySelector("[type=submit]"); bt.disabled = true;
       try { await DB.senhaFn({ acao: "confirmar", codigo: new FormData(f).get("codigo") }); fecharModal(); toast("Pronto ✓ · \"Esqueci a senha\" ativado para " + (S.eu || "este perfil")); }
