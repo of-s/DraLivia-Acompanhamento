@@ -333,13 +333,25 @@
       if (cands.length <= 1) return cands[0];
       const cad = o => o && o.ds && o.ds["Data cadastro"];
       return cands.find(p => x.telefone && p.telefone && fimTel(p.telefone) === fimTel(x.telefone)) || cands.find(p => !p.telefone && !x.telefone) ||
-        (cad(x) && cands.find(p => cad(p) === cad(x))); // trocou de celular no DS: mesmo cadastro (mesma data de cadastro)
+        (cad(x) && cands.find(p => cad(p) === cad(x))) || // trocou de celular no DS: mesmo cadastro (mesma data de cadastro)
+        porCPF(x);
     };
+    // mesmo CPF e mesmo primeiro nome = a mesma pessoa (cadastro repetido no DS)
+    const cpfOk = c => so(c).length === 11 && !/^(\d)\1+$/.test(so(c)), pn = n => norm(n).split(" ")[0];
+    const porCPF = x => cpfOk(x.cpf) && S.pacientes.find(p => so(p.cpf) === so(x.cpf) && pn(p.nome) === pn(x.nome));
+    // cadastros que a equipe já juntou: a linha antiga do DS (mesmo nome, outro celular) não volta
+    const mescla = new Map(); S.pacientes.forEach(p => (p.mesclados || []).forEach(t => { if (t && t !== fimTel(p.telefone)) mescla.set(norm(p.nome) + "|" + t, p); }));
+    const ult = x => { const v = x.ds && x.ds["Última Atividade"]; const m = v && v.match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + m[2] + m[1] : ""; };
     const vistos = new Map(); let dup = 0;
     for (const row of I.rows) {
       const nome = get(row, "nome").replace(/\s+/g, " "); if (!nome) continue;
-      const x = { nome, telefone: so(get(row, "telefone")) || so(get(row, "telefone2")), email: get(row, "email").toLowerCase(), ...dadosCad(I, row) };
-      const k = norm(nome) + "|" + fimTel(x.telefone);
+      let x = { nome, telefone: so(get(row, "telefone")) || so(get(row, "telefone2")), email: get(row, "email").toLowerCase(), ...dadosCad(I, row) };
+      if (mescla.has(norm(nome) + "|" + fimTel(x.telefone))) { dup++; continue; }
+      let k = norm(nome) + "|" + fimTel(x.telefone);
+      if (!vistos.has(k) && cpfOk(x.cpf)) { const kc = [...vistos.keys()].find(q => { const y = vistos.get(q); return so(y.cpf) === so(x.cpf) && pn(y.nome) === pn(x.nome); });
+        if (kc) { const y = vistos.get(kc), nomeLongo = x.nome.length > y.nome.length ? x.nome : y.nome; // fica a linha com atividade mais recente; os dados da outra completam
+          if (ult(x) > ult(y)) { vistos.delete(kc); vistos.set(k, x); x = y; } else k = kc;
+          vistos.get(k).nome = nomeLongo; } }
       if (vistos.has(k)) { const y = vistos.get(k); y.telefone ||= x.telefone; y.email ||= x.email; CAD.forEach(c => { y[c] ||= x[c]; }); y.ds ||= x.ds; dup++; continue; }
       vistos.set(k, x);
     }
@@ -356,7 +368,7 @@
     const sair = [], juntar = [], ficam = [];
     if (completa) for (const p of sairam) {
       if (!hist(p.id)) { sair.push(p); continue; }
-      const par = (p.telefone && all.find(x => x.ex && x.telefone && fimTel(x.telefone) === fimTel(p.telefone))) || all.find(x => x.ex && norm(x.nome) === norm(p.nome));
+      const par = (p.telefone && all.find(x => x.ex && x.telefone && fimTel(x.telefone) === fimTel(p.telefone))) || all.find(x => x.ex && norm(x.nome) === norm(p.nome)) || (cpfOk(p.cpf) && all.find(x => x.ex && so(x.ex.cpf) === so(p.cpf) && pn(x.ex.nome) === pn(p.nome)));
       if (par) juntar.push({ de: p, para: par.ex }); else ficam.push(p);
     }
     const preview = all.slice(0, 15).map(x => ({ ...x, sit: x.ex ? `<span class="badge marca">atualizar</span>` : `<span class="badge ok">nova</span>` }));

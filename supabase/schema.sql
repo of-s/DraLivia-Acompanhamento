@@ -312,3 +312,6 @@ do $$ declare t text; begin
     end if;
   end loop;
 end $$;
+
+-- cadastros juntados (mescla): finais de celular que a importação deve tratar como esta paciente
+alter table public.pacientes add column if not exists mesclados text[];
