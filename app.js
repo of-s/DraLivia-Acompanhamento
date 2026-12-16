@@ -345,8 +345,20 @@
     const usados = new Set(); // cada paciente existente só pode ser atualizada por uma linha do arquivo
     for (const x of vistos.values()) { const ex = acharExistente(x); if (ex && !usados.has(ex.id)) { usados.add(ex.id); x.ex = ex; atualizar.push(x); } else novas.push(x); }
     const all = [...vistos.values()];
+    // Quem não está mais na planilha do DS sai do app (a planilha nova substitui a anterior).
+    // Sem registros: sai. Com registros e o mesmo celular na planilha: os registros passam para esse cadastro.
+    // Com registros e sem par: fica (não se perde histórico). Planilha parcial (< 90% da base): ninguém sai.
+    const sairam = S.pacientes.filter(p => !usados.has(p.id) && (p.importacao_id || p.ds));
+    const doDS = S.pacientes.filter(p => p.importacao_id || p.ds).length, completa = all.length >= doDS * 0.9;
+    const hist = id => ["tarefas", "pacotes", "laminas", "notas", "agenda"].reduce((n, t) => n + (S[t] || []).filter(r => r.paciente_id === id).length, 0);
+    const sair = [], juntar = [], ficam = [];
+    if (completa) for (const p of sairam) {
+      if (!hist(p.id)) { sair.push(p); continue; }
+      const par = p.telefone && all.find(x => x.ex && x.telefone && fimTel(x.telefone) === fimTel(p.telefone));
+      if (par) juntar.push({ de: p, para: par.ex }); else ficam.push(p);
+    }
     const preview = all.slice(0, 15).map(x => ({ ...x, sit: x.ex ? `<span class="badge marca">atualizar</span>` : `<span class="badge ok">nova</span>` }));
-    return { novas, atualizar, dup, preview, total: all.length };
+    return { novas, atualizar, dup, preview, total: all.length, sair, juntar, ficam, completa, sobram: sairam.length };
   }
 
   async function lerArquivo(file) {
@@ -427,9 +439,16 @@
         return { id: ex.id || uid(), nome: x.nome, telefone: x.telefone || ex.telefone || null, email: x.email || ex.email || null, ...cad, ds: x.ds || ex.ds || null, importacao_id: ex.id ? (ex.importacao_id || null) : imp.id };
       });
       await DB.upsertPacientes(rows, (f, t) => { if (btn) btn.textContent = `Importando ${f} de ${t}...`; });
+      for (const { de, para } of r.juntar) for (const t of ["tarefas", "pacotes", "laminas", "notas", "agenda"])
+        for (const reg of (S[t] || []).filter(x => x.paciente_id === de.id)) await DB.alterar(t, reg.id, { paciente_id: para.id });
+      const fora = [...r.sair, ...r.juntar.map(j => j.de)].map(p => p.id);
+      if (fora.length) { if (btn) btn.textContent = "Tirando quem saiu do DS..."; await DB.excluirPacientes(fora); }
+      S.impSairam = fora.length;
       S.nfCompletadas = await completarNotasDS(); S.syncNF = false;
       S.imp = null; S.tab = "pacientes";
     }, `✓ Importação concluída · ${r.novas.length.toLocaleString("pt-BR")} ${r.novas.length === 1 ? "nova" : "novas"}${r.atualizar.length ? ` e ${r.atualizar.length.toLocaleString("pt-BR")} ${r.atualizar.length === 1 ? "atualizada" : "atualizadas"}` : ""}`);
+    const nsai = S.impSairam; S.impSairam = 0;
+    if (nsai) setTimeout(() => toast(`${nsai} ${plural(nsai, "paciente que não está", "pacientes que não estão")} mais no DS ${plural(nsai, "saiu", "saíram")} do app`), 1200);
     const nfc = S.nfCompletadas; S.nfCompletadas = 0;
     if (nfc) setTimeout(() => toast(`🧾 ${nfc} ${nfc === 1 ? "nota fiscal completada" : "notas fiscais completadas"} com CPF e endereço do DS`), 2300);
   }
@@ -2012,9 +2031,16 @@
   }
 
   /* ---------- Importar ---------- */
+  function impSaem(r) {
+    if (!r.completa && r.sobram) return `<div class="info">${ic("users", "sm")}<span>Esta planilha tem bem menos pacientes que o app (${r.total.toLocaleString("pt-BR")}). Parece não ser a lista completa do DS, então ninguém será tirado do app.</span></div>`;
+    const n = r.sair.length + r.juntar.length; if (!n && !r.ficam.length) return "";
+    const lin = (p, extra) => `<div class="row">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st"><span>${extra}</span></div></div></div>`;
+    return `<details class="imp-saem"><summary>${n ? `<b>${n} ${plural(n, "paciente não está", "pacientes não estão")} mais no DS</b> e ${plural(n, "sai", "saem")} do app` : ""}${r.ficam.length ? `${n ? " · " : ""}${r.ficam.length} ${plural(r.ficam.length, "fica", "ficam")} por ter registros` : ""} <span class="muted">· ver quem</span></summary>
+      <div class="group">${r.sair.map(p => lin(p, "sai · sem registros no app")).join("")}${r.juntar.map(j => lin(j.de, `sai · registros passam para ${esc(j.para.nome)}`)).join("")}${r.ficam.map(p => lin(p, "fica · tem registros e não achamos outro cadastro com o mesmo celular")).join("")}</div></details>`;
+  }
   function vImportar() {
     const I = S.imp;
-    let h = `<div class="narrow"><p class="expl">Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram nome, celular, e-mail, CPF, endereço e as demais colunas do DS, que aparecem na ficha da paciente. Quem já existe é atualizada, sem duplicar. Os pedidos de nota fiscal sem CPF ou endereço são completados sozinhos. Quem já existe é atualizada, sem duplicar.</p>
+    let h = `<div class="narrow"><p class="expl">Exporte a lista de pacientes no sistema DS e envie o arquivo aqui. Entram nome, celular, e-mail, CPF, endereço e as demais colunas do DS, que aparecem na ficha da paciente. Quem já existe é atualizada, sem duplicar, e quem não está mais no DS sai do app. Os pedidos de nota fiscal sem CPF ou endereço são completados sozinhos.</p>
       <label class="drop" id="dropzone"><input type="file" id="arquivo" accept=".csv,.txt,.xlsx,.xls" hidden/><div class="bol">${ic("upload", "lg")}</div><b>Toque para escolher o arquivo</b><span>ou arraste aqui · .xls, .xlsx ou .csv</span></label>`;
     if (!I) return h + `</div>`;
     const opt = sel => `<option value="-1">(não importar)</option>` + I.headers.map((c, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${esc(c || "coluna " + (i + 1))}</option>`).join("");
@@ -2024,7 +2050,8 @@
       <label>Celular / WhatsApp<select data-map="telefone">${opt(I.map.telefone)}</select></label><label>Telefone (reserva)<select data-map="telefone2">${opt(I.map.telefone2)}</select></label>
       <label>E-mail<select data-map="email">${opt(I.map.email)}</select></label></div></div>` +
       secT("2 · Resultado", r.total) + `<div class="tags-row"><span class="tag ok">${r.novas.length} ${plural(r.novas.length, "nova", "novas")}</span><span class="tag ty ty-con">${r.atualizar.length} já ${plural(r.atualizar.length, "cadastrada", "cadastradas")}</span>
-        ${r.dup ? `<span class="tag">${r.dup} repetidas juntadas</span>` : ""}</div>
+        ${r.dup ? `<span class="tag">${r.dup} repetidas juntadas</span>` : ""}${r.sair.length + r.juntar.length ? `<span class="tag ty ty-pag">${r.sair.length + r.juntar.length} saem</span>` : ""}</div>
+      ${impSaem(r)}
       <div class="group">${r.preview.map(x => `<div class="row">${av(x.nome)}<div class="mid"><span class="nm">${esc(x.nome)}</span><div class="st">${waTag(x)}</div></div><div class="acts">${x.sit.replace(/badge/g, "tag")}</div></div>`).join("")}</div>
       ${r.total > r.preview.length ? `<p class="expl">Prévia das primeiras ${r.preview.length} de ${r.total.toLocaleString("pt-BR")}.</p>` : ""}
       <div class="page-acts" style="margin-top:14px"><button class="btn pri" data-action="impConfirmar" ${r.novas.length + r.atualizar.length ? "" : "disabled"}>${ic("upload", "sm")}Importar ${(r.novas.length + r.atualizar.length).toLocaleString("pt-BR")} pacientes</button><button class="btn ghost" data-action="impCancelar">Cancelar</button></div></div>`;

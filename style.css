@@ -1563,3 +1563,8 @@ button.pt-l:hover { background: var(--surface2); }
 .env-f[hidden] { display: none; }
 .env-copiar { display: flex; margin: 8px auto 0; }
 @media (max-width: 640px) { .ficha-bt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ficha-bt .btn { width: 100%; justify-content: center; } }
+
+/* Importar: quem sai do app */
+.imp-saem{margin:12px 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.imp-saem summary{cursor:pointer;font-size:14px;line-height:1.4}
+.imp-saem .group{margin-top:10px;max-height:320px;overflow:auto}
