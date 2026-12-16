@@ -2300,7 +2300,7 @@
     return [`${b("Nome")} ${d.nome}`, `${b("CPF")} ${fmtCPF(d.cpf) || "—"}`, `${b("Endereço")} ${d.end || "—"}`, `${b("CEP")} ${d.cep ? fmtCep(d.cep) : "—"}`, `${b("Bairro")} ${d.bairro || "—"}`, `${b("Cidade")} ${d.cidade || "—"}`, `${b("Estado")} ${(d.uf || "—").toUpperCase()}`].join("\n"); };
   const opcLam = k => OPC_LAM.find(o => o[0] === k) || OPC_LAM[0];
   function msgEnvioPaciente(d, k) { const [, q, v] = opcLam(k), nome = primeiroNome(d.nome);
-    return `Olá${nome ? ", " + nome : ""}! Tudo bem?\n\nPara enviarmos ${k === "6pix" ? "as suas lâminas" : "a sua lâmina"}, confira os seus dados:\n\n${linhasEnvio(d, true)}\n*Pedido:* ${q} (${v})\n\nPoderia me confirmar se esse é o endereço completo para envio das lâminas?`; }
+    return `Olá${nome ? ", " + nome : ""}!\n\nPara enviarmos ${k === "6pix" ? "as suas lâminas" : "a sua lâmina"}, confira os seus dados:\n\n${linhasEnvio(d, true)}\n*Pedido:* ${q} (${v})\n\nPoderia me confirmar se esse é o endereço completo para envio das lâminas?`; }
   const msgEnvioCorreios = (d, k) => `${linhasEnvio(d, false)}\nQuantidade: ${opcLam(k)[1]}`;
   function modalEnvio(pid) {
     abrirModal(`<form class="sh-form" data-form="envio"><div class="sh-b"><div class="form">
