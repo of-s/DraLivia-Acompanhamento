@@ -1568,3 +1568,9 @@ button.pt-l:hover { background: var(--surface2); }
 .imp-saem{margin:12px 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .imp-saem summary{cursor:pointer;font-size:14px;line-height:1.4}
 .imp-saem .group{margin-top:10px;max-height:320px;overflow:auto}
+
+/* Nomes para a planilha: passo a passo */
+.np-passos{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+.np-passos li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--ink2)}
+.np-passos li>b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--surface2);color:var(--ink);display:grid;place-items:center;font-size:12px}
+.np-passos li b{color:var(--ink)}
