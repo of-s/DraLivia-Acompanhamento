@@ -331,7 +331,9 @@
     const acharExistente = x => {
       const cands = porNome.get(norm(x.nome)) || [];
       if (cands.length <= 1) return cands[0];
-      return cands.find(p => x.telefone && p.telefone && fimTel(p.telefone) === fimTel(x.telefone)) || cands.find(p => !p.telefone && !x.telefone);
+      const cad = o => o && o.ds && o.ds["Data cadastro"];
+      return cands.find(p => x.telefone && p.telefone && fimTel(p.telefone) === fimTel(x.telefone)) || cands.find(p => !p.telefone && !x.telefone) ||
+        (cad(x) && cands.find(p => cad(p) === cad(x))); // trocou de celular no DS: mesmo cadastro (mesma data de cadastro)
     };
     const vistos = new Map(); let dup = 0;
     for (const row of I.rows) {
@@ -354,7 +356,7 @@
     const sair = [], juntar = [], ficam = [];
     if (completa) for (const p of sairam) {
       if (!hist(p.id)) { sair.push(p); continue; }
-      const par = p.telefone && all.find(x => x.ex && x.telefone && fimTel(x.telefone) === fimTel(p.telefone));
+      const par = (p.telefone && all.find(x => x.ex && x.telefone && fimTel(x.telefone) === fimTel(p.telefone))) || all.find(x => x.ex && norm(x.nome) === norm(p.nome));
       if (par) juntar.push({ de: p, para: par.ex }); else ficam.push(p);
     }
     const preview = all.slice(0, 15).map(x => ({ ...x, sit: x.ex ? `<span class="badge marca">atualizar</span>` : `<span class="badge ok">nova</span>` }));
@@ -2036,7 +2038,7 @@
     const n = r.sair.length + r.juntar.length; if (!n && !r.ficam.length) return "";
     const lin = (p, extra) => `<div class="row">${av(p.nome)}<div class="mid"><span class="nm">${esc(p.nome)}</span><div class="st"><span>${extra}</span></div></div></div>`;
     return `<details class="imp-saem"><summary>${n ? `<b>${n} ${plural(n, "paciente não está", "pacientes não estão")} mais no DS</b> e ${plural(n, "sai", "saem")} do app` : ""}${r.ficam.length ? `${n ? " · " : ""}${r.ficam.length} ${plural(r.ficam.length, "fica", "ficam")} por ter registros` : ""} <span class="muted">· ver quem</span></summary>
-      <div class="group">${r.sair.map(p => lin(p, "sai · sem registros no app")).join("")}${r.juntar.map(j => lin(j.de, `sai · registros passam para ${esc(j.para.nome)}`)).join("")}${r.ficam.map(p => lin(p, "fica · tem registros e não achamos outro cadastro com o mesmo celular")).join("")}</div></details>`;
+      <div class="group">${r.sair.map(p => lin(p, "sai · sem registros no app")).join("")}${r.juntar.map(j => lin(j.de, `sai · registros passam para ${esc(j.para.nome)}`)).join("")}${r.ficam.map(p => lin(p, "fica · tem registros e não achamos outro cadastro com o mesmo nome ou celular")).join("")}</div></details>`;
   }
   function vImportar() {
     const I = S.imp;
@@ -2861,7 +2863,7 @@
     if (el.classList.contains("pick-q")) {
       const box = el.closest(".picker").querySelector(".opts");
       const arr = el.value.trim().length >= 2 ? filtrarPacientes(el.value, 8) : [];
-      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "s")}<span>${esc(p.nome)}</span><small>${temTel(p) ? "WhatsApp ✓" : ""}</small></div>`).join("") ||
+      box.innerHTML = arr.map((p, i) => `<div class="opt ${i === 0 ? "sel" : ""}" data-id="${p.id}">${av(p.nome, "s")}<span>${esc(p.nome)}</span><small>${arr.some(q => q !== p && norm(q.nome) === norm(p.nome)) && temTel(p) ? `cel. final ${so(p.telefone).slice(-4)}` : temTel(p) ? "WhatsApp ✓" : ""}</small></div>`).join("") ||
         (el.value.trim().length >= 2 ? `<div class="opt" style="cursor:default;color:var(--muted)">Não encontrei. Cadastre em Nova paciente.</div>` : "");
       box.classList.toggle("hidden", !box.innerHTML);
     }
