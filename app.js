@@ -2302,8 +2302,8 @@
   const opcLam = k => OPC_LAM.find(o => o[0] === k) || OPC_LAM[0];
   // já conversou com a paciente: vai direto ao ponto, só para ela confirmar (e mandar o que falta)
   function msgEnvioPaciente(d, k) { const [, q, v] = opcLam(k), nome = primeiroNome(d.nome);
-    const fim = d.falta.length ? `Por favor, me confirme se esses dados estão corretos e me envie os dados pendentes: *${listaE(d.falta.map(x => x === "número" ? "número da casa/apartamento" : x))}*.` : "Poderia me confirmar se esse é o endereço completo para envio das análises?";
-    return `${nome ? nome + "," : ""}\n\nPara enviarmos ${k === "3pix" ? "as suas análises" : "a sua análise"}, confira os seus dados:\n\n${linhasEnvio(d, true, true)}\n*Pedido:* ${q} (${v})\n\n${fim}`; }
+    const falta = d.falta.length ? `\n\nPor favor, me envie também os dados pendentes: *${listaE(d.falta.map(x => x === "número" ? "número da casa/apartamento" : x))}*.` : "";
+    return `${nome ? nome + ", p" : "P"}oderia confirmar os seus dados para envio ${k === "3pix" ? "das análises" : "da análise"}?\n\n${linhasEnvio(d, true, true)}\n*Pedido:* ${q} (${v})${falta}\n\nA pessoa responsável pelo envio fará contato com você.`; }
   const msgEnvioCorreios = (d, k) => `${linhasEnvio(d, false)}\nQuantidade: ${opcLam(k)[1]}`;
   function modalEnvio(pid) {
     abrirModal(`<form class="sh-form" data-form="envio"><div class="sh-b"><div class="form">
