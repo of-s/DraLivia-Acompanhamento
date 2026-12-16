@@ -2296,11 +2296,14 @@
     const falta = [!so(o.cpf) && "CPF", !o.rua && "rua", !o.numero && "número", !so(o.cep) && "CEP", !o.bairro && "bairro", !o.cidade && "cidade", !o.uf && "estado"].filter(Boolean);
     return { ...o, falta, end: [o.rua && `${o.rua}${o.numero ? ", " + o.numero : ""}${o.complemento ? " - " + o.complemento : ""}`].filter(Boolean).join("") };
   }
-  const linhasEnvio = (d, negrito) => { const b = t => negrito ? `*${t}:*` : `${t}:`;
-    return [`${b("Nome")} ${d.nome}`, `${b("CPF")} ${fmtCPF(d.cpf) || "—"}`, `${b("Endereço")} ${d.end || "—"}`, `${b("CEP")} ${d.cep ? fmtCep(d.cep) : "—"}`, `${b("Bairro")} ${d.bairro || "—"}`, `${b("Cidade")} ${d.cidade || "—"}`, `${b("Estado")} ${(d.uf || "—").toUpperCase()}`].join("\n"); };
+  const linhasEnvio = (d, negrito, soPreenchidos) => { const b = t => negrito ? `*${t}:*` : `${t}:`;
+    return [["Nome", d.nome], ["CPF", fmtCPF(d.cpf)], ["Endereço", d.end], ["CEP", d.cep ? fmtCep(d.cep) : ""], ["Bairro", d.bairro], ["Cidade", d.cidade], ["Estado", (d.uf || "").toUpperCase()]]
+      .filter(([, v]) => !soPreenchidos || v).map(([t, v]) => `${b(t)} ${v || "—"}`).join("\n"); };
   const opcLam = k => OPC_LAM.find(o => o[0] === k) || OPC_LAM[0];
+  // já conversou com a paciente: vai direto ao ponto, só para ela confirmar (e mandar o que falta)
   function msgEnvioPaciente(d, k) { const [, q, v] = opcLam(k), nome = primeiroNome(d.nome);
-    return `Olá${nome ? ", " + nome : ""}!\n\nPara enviarmos ${k === "3pix" ? "as suas análises" : "a sua análise"}, confira os seus dados:\n\n${linhasEnvio(d, true)}\n*Pedido:* ${q} (${v})\n\nPoderia me confirmar se esse é o endereço completo para envio das análises?`; }
+    const fim = d.falta.length ? `Por favor, me confirme se esses dados estão corretos e me envie os dados pendentes: *${listaE(d.falta.map(x => x === "número" ? "número da casa/apartamento" : x))}*.` : "Poderia me confirmar se esse é o endereço completo para envio das análises?";
+    return `${nome ? nome + "," : ""}\n\nPara enviarmos ${k === "3pix" ? "as suas análises" : "a sua análise"}, confira os seus dados:\n\n${linhasEnvio(d, true, true)}\n*Pedido:* ${q} (${v})\n\n${fim}`; }
   const msgEnvioCorreios = (d, k) => `${linhasEnvio(d, false)}\nQuantidade: ${opcLam(k)[1]}`;
   function modalEnvio(pid) {
     abrirModal(`<form class="sh-form" data-form="envio"><div class="sh-b"><div class="form">
