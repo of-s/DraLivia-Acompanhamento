@@ -1574,3 +1574,8 @@ button.pt-l:hover { background: var(--surface2); }
 .np-passos li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--ink2)}
 .np-passos li>b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--surface2);color:var(--ink);display:grid;place-items:center;font-size:12px}
 .np-passos li b{color:var(--ink)}
+
+/* Tudo em aberto: card simples ao lado de um card alto (notas) fica com o conteúdo junto, centralizado */
+.cat:not(.cat-nf) { align-content: center; justify-content: start; row-gap: 3px; }
+.cat:not(.cat-nf) b { align-self: end; }
+.cat:not(.cat-nf) .l { align-self: start; }
