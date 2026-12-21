@@ -958,13 +958,13 @@
       const wa = !S.espiar && ps.waCobrar && p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a><a class="btn wa-ag foco-wa2" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener">${ic("pag", "sm")}${atual.cobrado_em ? "Cobrar de novo" : "Cobrar"}</a>`
         : S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? (p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a>` : "") + `<button class="btn wa-ag foco-wa2" data-action="msgAgendar" data-id="${atual.id}">${ic("cal", "sm")}Agendar</button>`
         : p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
-      const novoFoco = S.focoAnt !== atual.id; S.focoAnt = atual.id;
+      const novoFoco = S.focoAnt !== atual.id || S.focoChega; S.focoAnt = atual.id; S.focoChega = false; S.focoFila = fila.map(t => t.id);
       foco = `<section class="foco ty-${ps.ty} ${atrasada(atual) ? "late" : ""} ${novoFoco ? "chega" : ""} ${fila.length > 1 ? "pilha" : ""}" data-foco="${atual.id}">
-        <div class="foco-top"><span class="foco-k">${ic(ICO_TY[ps.ty], "sm")}${ps.k}</span><span class="foco-n">${i + 1} de ${fila.length}</span></div>
+        <div class="foco-top"><span class="foco-k">${ic(ICO_TY[ps.ty], "sm")}${ps.k}</span>${fila.length > 1 ? `<span class="foco-nav"><button class="foco-seta" data-action="focoNav" data-d="-1" aria-label="Anterior">${ic("seta", "sm")}</button><span class="foco-n">${i + 1} de ${fila.length}</span><button class="foco-seta" data-action="focoNav" data-d="1" aria-label="Próxima">${ic("seta", "sm")}</button></span>` : `<span class="foco-n">1 de 1</span>`}</div>
         <button class="foco-pac" data-action="ficha" data-id="${atual.paciente_id}">${avaDe(atual, p)}<span><b>${esc(p.nome)}</b><small>${ps.sub}</small></span>${ic("seta", "sm")}</button>
         ${tagPrazo(atual) || ps.waCobrar || ps.waAcao ? `<div class="foco-tag">${tagPrazo(atual)}${(ps.waCobrar || ps.waAcao) && !S.espiar ? botaoMsg(atual) : ""}</div>` : ""}${atual.descricao ? `<p class="foco-txt">${esc(atual.descricao)}</p>` : ""}${notas(atual).length ? ultimaNota(atual, "foco-com") : ""}<button class="foco-comentar" data-action="comentar" data-id="${atual.id}">${ic("duv", "xs")}${notas(atual).length ? `Comentários (${notas(atual).length})` : "Adicionar comentário"}</button>
         <div class="foco-acts ${(ps.waAcao || (ps.waCobrar && p.telefone)) && !S.espiar ? "dois-wa" : ""}"><button class="acao cheia foco-ok" data-action="${ps.act}" data-id="${atual.id}">${ic("check", "sm")}${ps.rot}</button>${wa}${fila.length > 1 ? `<button class="btn ghost foco-pula" data-action="pular" data-id="${atual.id}">Depois${ic("seta", "sm")}</button>` : ""}</div>
-        ${fila.length > 1 ? `<div class="foco-dica">deslize → resolver · ← deixar para depois</div>` : ""}</section>`;
+        ${fila.length > 1 ? `<div class="foco-dica">deslize → resolver · ← deixar para depois</div><div class="foco-dica2">← arraste para ver as outras →</div>` : ""}</section>`;
     } else {
       foco = `<section class="foco vazio-f"><div class="ilu">${ic("check", "lg")}</div><b>Nada esperando você</b><span>Quando algo chegar, aparece aqui.</span></section>`;
     }
@@ -2317,6 +2317,14 @@
   }
 
   // "Depois": a paciente vai para o fim da fila do cartão (a lista não muda)
+  // Navegar no cartão "Próxima" sem resolver nada (setas ‹ › e arrastar no modo visualizar)
+  function navFoco(d) {
+    const ids = S.focoFila || [], f = $(".foco[data-foco]"); if (ids.length < 2 || !f) return;
+    const i = Math.max(0, ids.indexOf(f.dataset.foco)), alvo = ids[(i + d + ids.length) % ids.length];
+    S.pulados = (S.pulados || []).filter(x => x !== alvo); S.focoAnt = alvo; S.focoChega = true;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return render(true);
+    f.classList.add(d > 0 ? "pulando" : "voltando"); setTimeout(() => render(true), 230);
+  }
   function pularFoco() {
     const f = $(".foco[data-foco]"); if (!f) return;
     S.pulados = [...(S.pulados || []), f.dataset.foco];
@@ -2731,7 +2739,7 @@
     if (!el) return;
     const { action: a, id, tipo, pid, tab } = el.dataset;
     if (el.tagName === "A") return;
-    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "fecharInline", "backup", "apToggle", "comentar", "verNota", "copiarNF", "baixarNF", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
+    if (S.espiar && !["nav", "tile", "cat", "toggleSec", "filtro", "ficha", "palette", "fechar", "avisos", "mais", "sairEspiar", "tema", "pular", "focoNav", "fecharInline", "backup", "apToggle", "comentar", "verNota", "copiarNF", "baixarNF", "frete", "freteMais", "copiarFrete", "copiarCep", "relMes", "relImprimir", "relVer"].includes(a)) { toast("👀 Só visualização. Toque em \"Voltar ao meu\" para mexer."); return; }
     const t = id && S.tarefas.find(x => x.id === id);
     const fichaId = modalAberto() && $("#modalCard").dataset.ficha;
     switch (a) {
@@ -2827,6 +2835,7 @@
       case "freteMais": { const d = $("#freteMais"); d.hidden = !d.hidden; break; }
       case "trocarTel": { const c = el.closest(".tel-oculto"); c.innerHTML = `<label>Novo celular / WhatsApp<input name="telefone" inputmode="tel" placeholder="(21) 99999-9999" autocomplete="off" required/></label>`; c.querySelector("input").focus(); break; }
       case "backup": exportarTudo(el); break;
+      case "focoNav": navFoco(+el.dataset.d); break;
       case "espiar": S.espiar = el.dataset.v === "contador" ? "contador" : ehDraDeVerdade() ? "equipe" : "dra"; S.f.inbox = "tudo"; fecharModal(); if (S.espiar === "contador") { S.f.nf = "emitir"; S.f.nfBusca = ""; } ir(S.espiar === "contador" ? "notas" : "hoje"); toast(`👀 Vendo a tela ${S.espiar === "dra" ? "da Dra." : S.espiar === "contador" ? "do Contador" : "da Equipe"} · só visualizar`); break;
       case "sairEspiar": { const eraCont = S.espiar === "contador"; S.espiar = false; S.f.inbox = "tudo"; fecharModal(); ir(eraCont ? "notas" : "hoje"); break; }
       case "demanda": modalDemanda(id); break;
@@ -3124,7 +3133,7 @@
     let c = null, x0 = 0, y0 = 0, dx = 0, modo = "";
     const LIM = 100;
     document.addEventListener("touchstart", e => {
-      const f = e.target.closest(".foco[data-foco]"); if (S.espiar || !f || e.target.closest("a") || $("#modalCard")) return;
+      const f = e.target.closest(".foco[data-foco]"); if (!f || e.target.closest("a") || $("#modalCard")) return;
       c = f; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; modo = "";
     }, { passive: true });
     document.addEventListener("touchmove", e => {
@@ -3134,13 +3143,14 @@
       if (modo !== "h") return;
       dx = mx; c.classList.add("arrasta");
       c.style.setProperty("--fx", dx + "px"); c.style.setProperty("--fr", (dx / 22) + "deg");
-      c.classList.toggle("vai-ok", dx >= LIM); c.classList.toggle("vai-dep", dx <= -LIM && !!c.querySelector(".foco-pula"));
+      if (!S.espiar) { c.classList.toggle("vai-ok", dx >= LIM); c.classList.toggle("vai-dep", dx <= -LIM && !!c.querySelector(".foco-pula")); }
     }, { passive: true });
     document.addEventListener("touchend", () => {
       if (!c) return;
       const f = c, d = dx; c = null;
       f.classList.remove("arrasta", "vai-ok", "vai-dep"); f.style.setProperty("--fx", "0px"); f.style.setProperty("--fr", "0deg");
       if (modo !== "h") return;
+      if (S.espiar) { if (Math.abs(d) >= LIM) navFoco(d < 0 ? 1 : -1); return; }
       if (d >= LIM) { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { } f.querySelector(".foco-ok").click(); }
       else if (d <= -LIM && f.querySelector(".foco-pula")) pularFoco();
     });

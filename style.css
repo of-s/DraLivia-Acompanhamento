@@ -1599,3 +1599,12 @@ body.modo-central #top, body.modo-central #view { display: none; }
 /* Cartões "Ver o perfil…" no Mais: subtítulo numa linha só */
 .espiar-mais > span { min-width: 0; }
 .espiar-mais small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Cartão "Próxima": setas ‹ › para ver as outras sem resolver */
+.foco-nav { display: inline-flex; align-items: center; gap: 4px; }
+.foco-seta { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; cursor: pointer; padding: 0; }
+.foco-seta:first-child .ic { transform: rotate(180deg); }
+.foco-seta:active { background: rgba(255,255,255,.32); }
+.foco.voltando { transform: translateX(120%) rotate(10deg); opacity: 0; }
+.foco-dica2 { display: none; text-align: center; font-size: 11.5px; font-weight: 600; opacity: .75; margin-top: 10px; }
+.espiando .foco-dica2 { display: block; }
+@media (pointer: fine) { .foco-dica2 { display: none !important; } }
