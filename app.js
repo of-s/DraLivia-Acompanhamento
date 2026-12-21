@@ -760,7 +760,7 @@
   /* ---------- Central de atendimento (a antiga "Agenda"): fica numa camada fixa ao lado da tela,
      para não recarregar (nem perder o que se digitou) quando o app se atualiza ao vivo ---------- */
   function vCentral() { return `<div class="central-sp"></div>`; }
-  function centralSrc(pid) { const p = pid && pac(pid), q = new URLSearchParams({ embed: "1", v: "20261221e" }); // v: troque ao mudar central/index.html
+  function centralSrc(pid) { const p = pid && pac(pid), q = new URLSearchParams({ embed: "1", v: "20261221g" }); // v: troque ao mudar central/index.html
     if (p) { q.set("nome", primeiroNome(p.nome)); if (p.telefone) q.set("tel", so(p.telefone).replace(/^55(?=\d{10,11}$)/, "")); }
     return "central/index.html?" + q; }
   function mostrarCentral() {

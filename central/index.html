@@ -3264,6 +3264,9 @@ render();
 .topbar:not(.dados-open) #unitField,.topbar:not(.dados-open) #fieldsName,.topbar:not(.dados-open) #fieldsDate,.topbar:not(.dados-open) .ctrl-row,.topbar:not(.dados-open) #morePanel{display:none!important}
 .topbar.dados-open #morePanel{max-height:none}
 .ar{display:flex;flex-direction:column;gap:14px;padding-bottom:84px}
+.ar>*{flex-shrink:0}
+#arHint .wiz-hint{margin:10px 0 0;line-height:1.35}
+#arHint:empty{display:none}
 .topbar.ctrls-hidden .resumo{margin-bottom:0}
 .ar-l{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tan);margin:0 0 6px}
 .ar-chips{display:flex;flex-wrap:wrap;gap:7px}
