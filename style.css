@@ -1586,3 +1586,16 @@ body.modo-central #top, body.modo-central #view { display: none; }
 .central-layer[hidden] { display: none; }
 .central-layer iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
 .ficha-bt .central-bt { grid-column: 1 / -1; }
+
+/* Mais (e listas de navegação): uma linha só, seta/número à direita, sem quebra de texto */
+@media (max-width: 640px) {
+  .row.clk:not(:has(.acts)) { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .row.clk:not(:has(.acts)) > .chev, .row.clk:not(:has(.acts)) > .tag { grid-column: 3; grid-row: 1; align-self: center; margin: 0; }
+  .row.clk:not(:has(.acts)) .mid { padding-top: 0; min-width: 0; }
+  .row.clk:not(:has(.acts)) .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row.clk:not(:has(.acts)) .st { min-width: 0; }
+  .row.clk:not(:has(.acts)) .st span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* Cartões "Ver o perfil…" no Mais: subtítulo numa linha só */
+.espiar-mais > span { min-width: 0; }
+.espiar-mais small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
