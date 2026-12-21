@@ -765,15 +765,15 @@
     return "central/index.html?" + q; }
   function mostrarCentral() {
     let L = $("#centralLayer"); const on = S.tab === "central" && !ehDra();
-    if (!L) { if (!on) return; L = document.createElement("div"); L.id = "centralLayer"; L.className = "view central-layer";
+    if (!L) { if (!on) return; L = document.createElement("div"); L.id = "centralLayer"; L.className = "central-layer";
       L.innerHTML = `<iframe title="Central de atendimento" src="${centralSrc(S.centralPid)}" allow="clipboard-write"></iframe>`; $("#view").after(L); S.centralSrc = centralSrc(S.centralPid); }
     else if (on && S.centralPid !== undefined) { const src = centralSrc(S.centralPid); if (src !== S.centralSrc) { L.querySelector("iframe").src = src; S.centralSrc = src; } }
     S.centralPid = undefined;
-    L.hidden = !on; $("#view").classList.toggle("v-central", on); if (on) ajustarCentral();
+    L.hidden = !on; document.body.classList.toggle("modo-central", on); if (on) ajustarCentral();
   }
   function ajustarCentral() { const L = $("#centralLayer"); if (!L || L.hidden) return;
     const tb = $("#tabbar"), tbH = tb && getComputedStyle(tb).display !== "none" ? tb.offsetHeight : 0;
-    L.style.height = Math.max(420, innerHeight - L.getBoundingClientRect().top - tbH - 10) + "px"; }
+    L.style.height = Math.max(420, innerHeight - L.getBoundingClientRect().top - tbH) + "px"; }
   addEventListener("resize", () => ajustarCentral());
   // 9 · Blocos que surgem: só quando se entra numa tela (atualizações ao vivo não piscam)
   let olhoSurge;

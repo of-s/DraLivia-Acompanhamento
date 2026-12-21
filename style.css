@@ -1580,10 +1580,9 @@ button.pt-l:hover { background: var(--surface2); }
 .cat:not(.cat-nf) b { align-self: end; }
 .cat:not(.cat-nf) .l { align-self: start; }
 
-/* Central de atendimento dentro do app */
-.view.central-layer{padding-block:0 6px}
-.view.v-central{padding-bottom:0}
-.central-sp{height:6px}
-.central-layer[hidden]{display:none}
-.central-layer iframe{display:block;width:100%;height:100%;border:0;border-radius:18px;background:#fff;box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}
-.ficha-bt .central-bt{grid-column:1/-1}
+/* Central de atendimento: página do app em tela cheia (só a barra de baixo / menu lateral ficam) */
+body.modo-central #top, body.modo-central #view { display: none; }
+.central-layer { padding-top: env(safe-area-inset-top, 0px); background: var(--bg); }
+.central-layer[hidden] { display: none; }
+.central-layer iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+.ficha-bt .central-bt { grid-column: 1 / -1; }

@@ -2,7 +2,21 @@
 <html lang="pt-BR">
 <head>
 <script>/* Aberta dentro do app Acompanhamento (já logado): pula a senha da Central */
-try{ if(window.self!==window.top && /[?&]embed=1/.test(location.search)) sessionStorage.setItem("livia_auth_v1","1"); }catch(e){}</script>
+try{ if(window.self!==window.top && /[?&]embed=1/.test(location.search)){ sessionStorage.setItem("livia_auth_v1","1"); document.documentElement.classList.add("embed"); } }catch(e){}</script>
+<style>/* Dentro do app: vira uma página do app (sem capa decorada, sem logo repetido) */
+html.embed .cover-deco,html.embed .cover-logo-ring,html.embed .cover-name,html.embed .cover-sub,html.embed .cover-ig,html.embed .cover-foot,html.embed .topbar .brandbar{display:none!important}
+html.embed .cover{background:var(--cream)!important;padding:14px 16px 28px;justify-content:flex-start}
+html.embed .cover-inner{margin:0 auto;max-width:640px}
+html.embed .cover-greet{margin-top:4px}
+html.embed .cover-btns{margin-top:18px}
+html.embed .topbar{padding-top:10px}
+@media (prefers-color-scheme: dark){
+  html.embed{--cream:#0F0C11;--card:#1A161D;--line:#2D2731;--chip:#221D26}
+  html.embed body,html.embed .cover,html.embed .topbar{background:#0F0C11!important}
+  html.embed .cover-date{background:#1A161D;border-color:#2D2731;color:#CDC4D2}
+}
+html.embed .cover-date{width:auto}
+</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Dra. Livia Horovitz</title>
