@@ -3270,8 +3270,11 @@ render();
 .ar-c{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 13px;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;line-height:1.15}
 .ar-c small{display:block;font-size:.68rem;font-weight:600;opacity:.65}
 .ar-c.on{background:var(--brown);border-color:var(--brown);color:#fff}
-.ar-h{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
-.ar-h .ar-c{border-radius:10px;padding:8px 4px;text-align:center}
+.ar-hh{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ar-mm{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ar-hh .ar-c,.ar-mm .ar-c{border-radius:10px;padding:10px 2px;text-align:center}
+.ar-c:disabled{opacity:.3;cursor:default}
+.ar-sel{margin-top:10px;font-weight:800;font-size:1rem;color:var(--brown)}
 .ar-in{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:.95rem}
 .ar-in:focus{outline:none;border-color:var(--brown)}
 .ar-note{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:.84rem}
@@ -3284,7 +3287,7 @@ render();
 (function(){
   if(typeof state==="undefined") return;
   // ---- horários de 10 em 10 em todos os tipos ----
-  const H10={online:[13*60,16*60+30],presencial:[9*60+30,12*60],retorno:[13*60,17*60],acompanhamento:[9*60,18*60]};
+  const H10={online:[12*60,17*60+30],presencial:[8*60,17*60+30],retorno:[8*60,17*60+30],acompanhamento:[8*60,17*60+30]}; // segunda (online) a partir das 12h; demais dias a partir das 8h; até 17h30, de 10 em 10
   window.wizSlots=function(){ const r=H10[state.wizTipo]||H10.online; return genSlots(r[0],r[1],10); };
   window.slotsFor=function(uf){
     if(state.cat==="retorno") return state.retTipo==="acompanhamento"?genSlots(H10.acompanhamento[0],H10.acompanhamento[1],10):genSlots(H10.retorno[0],H10.retorno[1],10);
@@ -3292,6 +3295,7 @@ render();
     if(uf && UNIT_DAY[uf]) return genSlots(H10.presencial[0],H10.presencial[1],10);
     return genSlots(H10.presencial[0],H10.presencial[1],10).concat(genSlots(H10.online[0],H10.online[1],10));
   };
+  try{ UNIT_DAY["Online"].txt="às segundas, das 12h às 17h30"; }catch(e){}
   try{ populateHora(); }catch(e){}
 
   // ---- topo: uma linha com o resumo; toca para editar ----
@@ -3332,27 +3336,32 @@ render();
       const dias=proxDias(), dSel=state.arDia||"", noChips=dSel&&!dias.some(x=>iso(x)===dSel);
       h+='<div><div class="ar-l">Dia</div><div class="ar-chips">'+dias.map(x=>chip("data-ard",iso(x),dSel===iso(x),WD[x.getDay()]+" "+String(x.getDate()).padStart(2,"0")+"/"+String(x.getMonth()+1).padStart(2,"0"))).join("")+chip("data-ard","outro",noChips||state.arDiaOutro,"📆 Outro dia")+'</div>'+
         ((noChips||state.arDiaOutro)?'<input id="arDiaIn" class="ar-in" type="date" style="margin-top:8px" value="'+esc(dSel)+'">':'')+'<div id="arHint">'+(dSel?wizDayHint(dSel):"")+'</div></div>';
-      const hs=wizSlots(), hSel=state.arHora||"", hOutro=state.arHoraOutro||(hSel&&hs.indexOf(hSel)<0);
-      h+='<div><div class="ar-l">Horário</div><div class="ar-h">'+hs.map(s=>chip("data-arh",s,hSel===s,fmtHHmm(s).replace(/^0/,""))).join("")+chip("data-arh","outro",hOutro,"⏰ outro")+'</div>'+
-        (hOutro?'<input id="arHoraIn" class="ar-in" type="time" style="margin-top:8px" value="'+esc(hSel)+'">':'')+'</div>';
+      const hSel=state.arHora||"", hh=state.arHH||(hSel?hSel.slice(0,2):""), mm=state.arMM||(hSel?hSel.slice(3,5):"");
+      const seg=dSel&&new Date(dSel+"T00:00:00").getDay()===1; // segunda: a partir das 12h; demais dias: a partir das 8h
+      const HS=(seg?["12","13","14","15","16","17"]:["08","09","10","11","12","13","14","15","16","17"]), MS=["00","10","20","30","40","50"];
+      h+='<div><div class="ar-l">Hora</div><div class="ar-hh">'+HS.map(x=>chip("data-arhh",x,hh===x,(+x)+"h")).join("")+'</div>'+
+        '<div class="ar-l" style="margin-top:10px">Minutos</div><div class="ar-mm">'+MS.map(x=>'<button type="button" class="ar-c'+(mm===x?" on":"")+'" data-armm="'+x+'"'+(hh==="17"&&+x>30?" disabled":"")+'>'+x+'</button>').join("")+'</div>'+
+        (hh&&mm?'<div class="ar-sel">⏰ '+(+hh)+'h'+(mm==="00"?"":mm)+'</div>':'')+'</div>';
     }
     const falta=!t?"Escolha o tipo":!presOk?"Escolha a unidade":!(state.paciente||"").trim()?"Escreva o nome da paciente":!state.arDia?"Escolha o dia":!state.arHora?"Escolha o horário":"";
     h+='<button class="ar-go" data-arfim '+(falta?"disabled":"")+'>Gerar agenda ›</button>'+(falta?'<div class="ar-falta">'+falta+'</div>':'');
     h+='<button class="wiz-nav home" data-wiz-home>⌂ Menu inicial</button></section>';
     content.innerHTML=h;
     const re=()=>{ const y=window.scrollY; render(); window.scrollTo(0,y); };
-    content.querySelectorAll("[data-art]").forEach(b=>b.addEventListener("click",()=>{ state.wizTipo=b.dataset.art; if(state.wizTipo!=="presencial"&&state.wizTipo!=="online") state.unidade=""; if(state.wizTipo==="online") state.unidade="Online"; else if(state.unidade==="Online") state.unidade=""; state.arHora=""; re(); }));
+    content.querySelectorAll("[data-art]").forEach(b=>b.addEventListener("click",()=>{ state.wizTipo=b.dataset.art; if(state.wizTipo!=="presencial"&&state.wizTipo!=="online") state.unidade=""; if(state.wizTipo==="online") state.unidade="Online"; else if(state.unidade==="Online") state.unidade=""; re(); }));
     content.querySelectorAll("[data-aru]").forEach(b=>b.addEventListener("click",()=>{ state.unidade=b.dataset.aru; re(); }));
-    content.querySelectorAll("[data-ard]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.ard==="outro"){ state.arDiaOutro=true; } else { state.arDia=b.dataset.ard; state.arDiaOutro=false; } re(); }));
-    content.querySelectorAll("[data-arh]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.arh==="outro"){ state.arHoraOutro=true; } else { state.arHora=b.dataset.arh; state.arHoraOutro=false; } re(); }));
+    const ajHora=()=>{ if(state.arDia&&new Date(state.arDia+"T00:00:00").getDay()===1&&state.arHH&&+state.arHH<12){ state.arHH=""; state.arMM=""; state.arHora=""; } };
+    content.querySelectorAll("[data-ard]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.ard==="outro"){ state.arDiaOutro=true; } else { state.arDia=b.dataset.ard; state.arDiaOutro=false; ajHora(); } re(); }));
+    const setH=()=>{ state.arHora=(state.arHH&&state.arMM)?state.arHH+":"+state.arMM:""; re(); };
+    content.querySelectorAll("[data-arhh]").forEach(b=>b.addEventListener("click",()=>{ state.arHH=b.dataset.arhh; if(state.arHH==="17"&&+(state.arMM||0)>30) state.arMM=""; if(!state.arMM) state.arMM="00"; setH(); }));
+    content.querySelectorAll("[data-armm]").forEach(b=>b.addEventListener("click",()=>{ state.arMM=b.dataset.armm; if(!state.arHH) return re(); setH(); }));
     const nm=content.querySelector("#arNome"); if(nm){ nm.addEventListener("input",()=>{ state.paciente=nm.value; const p=document.getElementById("paciente"); if(p) p.value=nm.value; const g=content.querySelector("[data-arfim]"); if(g&&(!!nm.value.trim())!==!g.disabled) { g.disabled=!nm.value.trim()||!state.wizTipo||!state.arDia||!state.arHora; const f=content.querySelector(".ar-falta"); if(f) f.textContent=g.disabled?(nm.value.trim()?"":"Escreva o nome da paciente"):""; } }); nm.addEventListener("change",re); }
-    const di=content.querySelector("#arDiaIn"); if(di) di.addEventListener("change",()=>{ state.arDia=di.value; re(); });
-    const hi=content.querySelector("#arHoraIn"); if(hi) hi.addEventListener("change",()=>{ state.arHora=hi.value; re(); });
+    const di=content.querySelector("#arDiaIn"); if(di) di.addEventListener("change",()=>{ state.arDia=di.value; ajHora(); re(); });
     const go=content.querySelector("[data-arfim]"); if(go) go.addEventListener("click",()=>{ state.paciente=(nm?nm.value:state.paciente||"").trim(); wizSetData(state.arDia,state.arHora); state.wizStep="fim"; render(); window.scrollTo(0,0); });
     content.querySelectorAll("[data-wiz-home]").forEach(b=>b.addEventListener("click",()=>{ state.wiz=false; if(typeof showCover==="function") showCover(); }));
   };
   // "Nova agenda": volta para a tela única limpa (mantém a paciente)
-  document.addEventListener("click",function(e){ if(e.target.closest("[data-wiz-restart]")){ state.arDia=""; state.arHora=""; state.arDiaOutro=false; state.arHoraOutro=false; } },true);
+  document.addEventListener("click",function(e){ if(e.target.closest("[data-wiz-restart]")){ state.arDia=""; state.arHora=""; state.arHH=""; state.arMM=""; state.arDiaOutro=false; } },true);
 })();</script>
 
 <script>/* Acompanhamento: ?nome=...&tel=... já preenche a paciente */
