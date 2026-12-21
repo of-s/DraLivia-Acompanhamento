@@ -3255,6 +3255,106 @@ render();
   if(fab){ fab.addEventListener('click', showCover); }
 })();
 </script>
+<style>/* ===== Acompanhamento: topo resumido + Criar agenda numa tela só ===== */
+.resumo{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:.86rem;text-align:left;cursor:pointer}
+.resumo .rs-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resumo .rs-t b{font-weight:700}
+.resumo .rs-v{opacity:.55;font-style:normal}
+.resumo .rs-e{flex:none;font-size:.78rem;font-weight:700;color:var(--brown)}
+.topbar:not(.dados-open) #unitField,.topbar:not(.dados-open) #fieldsName,.topbar:not(.dados-open) #fieldsDate,.topbar:not(.dados-open) .ctrl-row,.topbar:not(.dados-open) #morePanel{display:none!important}
+.topbar.dados-open #morePanel{max-height:none}
+.ar{display:flex;flex-direction:column;gap:14px;padding-bottom:84px}
+.topbar.ctrls-hidden .resumo{margin-bottom:0}
+.ar-l{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tan);margin:0 0 6px}
+.ar-chips{display:flex;flex-wrap:wrap;gap:7px}
+.ar-c{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 13px;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;line-height:1.15}
+.ar-c small{display:block;font-size:.68rem;font-weight:600;opacity:.65}
+.ar-c.on{background:var(--brown);border-color:var(--brown);color:#fff}
+.ar-h{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
+.ar-h .ar-c{border-radius:10px;padding:8px 4px;text-align:center}
+.ar-in{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:.95rem}
+.ar-in:focus{outline:none;border-color:var(--brown)}
+.ar-note{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:.84rem}
+.ar-note summary{cursor:pointer;font-weight:700}
+.ar-go{width:100%;padding:13px;border:0;border-radius:14px;background:var(--brown);color:#fff;font:inherit;font-size:1rem;font-weight:800;cursor:pointer}
+.ar-go:disabled{opacity:.45;cursor:default}
+.ar-falta{font-size:.78rem;color:var(--tan);text-align:center;margin-top:-6px}
+</style>
+<script>/* Acompanhamento: topo resumido (uma linha) e Criar agenda numa tela só, horários de 10 em 10 */
+(function(){
+  if(typeof state==="undefined") return;
+  // ---- horários de 10 em 10 em todos os tipos ----
+  const H10={online:[13*60,16*60+30],presencial:[9*60+30,12*60],retorno:[13*60,17*60],acompanhamento:[9*60,18*60]};
+  window.wizSlots=function(){ const r=H10[state.wizTipo]||H10.online; return genSlots(r[0],r[1],10); };
+  window.slotsFor=function(uf){
+    if(state.cat==="retorno") return state.retTipo==="acompanhamento"?genSlots(H10.acompanhamento[0],H10.acompanhamento[1],10):genSlots(H10.retorno[0],H10.retorno[1],10);
+    if(uf==="Online") return genSlots(H10.online[0],H10.online[1],10);
+    if(uf && UNIT_DAY[uf]) return genSlots(H10.presencial[0],H10.presencial[1],10);
+    return genSlots(H10.presencial[0],H10.presencial[1],10).concat(genSlots(H10.online[0],H10.online[1],10));
+  };
+  try{ populateHora(); }catch(e){}
+
+  // ---- topo: uma linha com o resumo; toca para editar ----
+  const bar=document.querySelector(".topbar"), ctr=document.getElementById("topCtrls");
+  if(bar&&ctr){
+    const rb=document.createElement("button"); rb.type="button"; rb.className="resumo"; rb.id="resumoBtn";
+    ctr.parentNode.insertBefore(rb, ctr);
+    rb.addEventListener("click",function(){ const o=bar.classList.toggle("dados-open"); pintaResumo(); if(o){ const i=document.getElementById("paciente"); if(i&&!i.value) i.focus(); } });
+    let ultimo="";
+    window.pintaResumo=function(){
+      const nome=(state.paciente||"").trim(), data=(state.data||"").trim(), un=(state.unidade||"").trim();
+      const p=[nome?"👤 <b>"+esc(nome)+"</b>":"👤 <i class='rs-v'>sem paciente</i>", data?"📅 "+esc(data):"", un?"📍 "+esc(un):""].filter(Boolean).join(" · ");
+      const html='<span class="rs-t">'+p+'</span><span class="rs-e">'+(bar.classList.contains("dados-open")?"Fechar ▴":"✏️ Editar")+'</span>';
+      if(html!==ultimo){ rb.innerHTML=html; ultimo=html; }
+    };
+    pintaResumo(); setInterval(pintaResumo,500);
+  }
+
+  // ---- Criar agenda numa tela só ----
+  const orig=window.renderWizard;
+  const WD=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  function proxDias(){
+    const info=(typeof wizDayInfo==="function")?wizDayInfo():null, out=[], d=new Date(); d.setHours(0,0,0,0);
+    for(let i=0;i<60&&out.length<(info?4:6);i++){ const x=new Date(d); x.setDate(d.getDate()+i); const w=x.getDay(); if(info? w===info.wd : (w>0&&w<6)) out.push(x); }
+    return out;
+  }
+  const chip=(attr,val,on,txt,sub)=>'<button type="button" class="ar-c'+(on?" on":"")+'" '+attr+'="'+val+'">'+txt+(sub?'<small>'+sub+'</small>':'')+'</button>';
+  window.renderWizard=function(content){
+    if(state.wizStep==="fim") return orig(content);
+    const t=state.wizTipo, presOk=t!=="presencial"||!!UNIT_DAY[state.unidade];
+    let h='<section class="wiz ar"><div class="wiz-top"><span class="wiz-ic">📅</span> Criar agenda</div>';
+    h+='<div><div class="ar-l">Tipo</div><div class="ar-chips">'+[["online","💻 Online"],["presencial","🏥 Presencial"],["retorno","🔄 Retorno"],["acompanhamento","📈 Acompanhamento"]].map(o=>chip("data-art",o[0],t===o[0],o[1])).join("")+'</div></div>';
+    if(t==="presencial") h+='<div><div class="ar-l">Unidade</div><div class="ar-chips">'+[["Tijuca","Ter"],["Barra da Tijuca","Qua"],["Botafogo","Qui"],["Niterói","Sex"]].map(o=>chip("data-aru",o[0],state.unidade===o[0],o[0]==="Barra da Tijuca"?"Barra":o[0],o[1])).join("")+'</div></div>';
+    if(t==="retorno"){ const ri=MSGS.findIndex(m=>m.atalho==="retorno"); if(ri>=0) h+='<details class="ar-note"><summary>💬 Antes, tente resolver pelo WhatsApp</summary><div class="msg copyable" style="margin-top:8px">'+resolveHtml(MSGS[ri].org||MSGS[ri].text)+'</div><div class="cardbtns"><button class="btn btn-copy" data-copyo="'+ri+'">'+iconCopy()+' Copiar</button><button class="btn btn-wa" data-wao="'+ri+'">💬 WhatsApp</button></div></details>'; }
+    h+='<div><div class="ar-l">Paciente</div><input id="arNome" class="ar-in" type="text" placeholder="Ex: Juliana" autocomplete="off" value="'+esc(state.paciente||"")+'"></div>';
+    if(t&&presOk){
+      const dias=proxDias(), dSel=state.arDia||"", noChips=dSel&&!dias.some(x=>iso(x)===dSel);
+      h+='<div><div class="ar-l">Dia</div><div class="ar-chips">'+dias.map(x=>chip("data-ard",iso(x),dSel===iso(x),WD[x.getDay()]+" "+String(x.getDate()).padStart(2,"0")+"/"+String(x.getMonth()+1).padStart(2,"0"))).join("")+chip("data-ard","outro",noChips||state.arDiaOutro,"📆 Outro dia")+'</div>'+
+        ((noChips||state.arDiaOutro)?'<input id="arDiaIn" class="ar-in" type="date" style="margin-top:8px" value="'+esc(dSel)+'">':'')+'<div id="arHint">'+(dSel?wizDayHint(dSel):"")+'</div></div>';
+      const hs=wizSlots(), hSel=state.arHora||"", hOutro=state.arHoraOutro||(hSel&&hs.indexOf(hSel)<0);
+      h+='<div><div class="ar-l">Horário</div><div class="ar-h">'+hs.map(s=>chip("data-arh",s,hSel===s,fmtHHmm(s).replace(/^0/,""))).join("")+chip("data-arh","outro",hOutro,"⏰ outro")+'</div>'+
+        (hOutro?'<input id="arHoraIn" class="ar-in" type="time" style="margin-top:8px" value="'+esc(hSel)+'">':'')+'</div>';
+    }
+    const falta=!t?"Escolha o tipo":!presOk?"Escolha a unidade":!(state.paciente||"").trim()?"Escreva o nome da paciente":!state.arDia?"Escolha o dia":!state.arHora?"Escolha o horário":"";
+    h+='<button class="ar-go" data-arfim '+(falta?"disabled":"")+'>Gerar agenda ›</button>'+(falta?'<div class="ar-falta">'+falta+'</div>':'');
+    h+='<button class="wiz-nav home" data-wiz-home>⌂ Menu inicial</button></section>';
+    content.innerHTML=h;
+    const re=()=>{ const y=window.scrollY; render(); window.scrollTo(0,y); };
+    content.querySelectorAll("[data-art]").forEach(b=>b.addEventListener("click",()=>{ state.wizTipo=b.dataset.art; if(state.wizTipo!=="presencial"&&state.wizTipo!=="online") state.unidade=""; if(state.wizTipo==="online") state.unidade="Online"; else if(state.unidade==="Online") state.unidade=""; state.arHora=""; re(); }));
+    content.querySelectorAll("[data-aru]").forEach(b=>b.addEventListener("click",()=>{ state.unidade=b.dataset.aru; re(); }));
+    content.querySelectorAll("[data-ard]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.ard==="outro"){ state.arDiaOutro=true; } else { state.arDia=b.dataset.ard; state.arDiaOutro=false; } re(); }));
+    content.querySelectorAll("[data-arh]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.arh==="outro"){ state.arHoraOutro=true; } else { state.arHora=b.dataset.arh; state.arHoraOutro=false; } re(); }));
+    const nm=content.querySelector("#arNome"); if(nm){ nm.addEventListener("input",()=>{ state.paciente=nm.value; const p=document.getElementById("paciente"); if(p) p.value=nm.value; const g=content.querySelector("[data-arfim]"); if(g&&(!!nm.value.trim())!==!g.disabled) { g.disabled=!nm.value.trim()||!state.wizTipo||!state.arDia||!state.arHora; const f=content.querySelector(".ar-falta"); if(f) f.textContent=g.disabled?(nm.value.trim()?"":"Escreva o nome da paciente"):""; } }); nm.addEventListener("change",re); }
+    const di=content.querySelector("#arDiaIn"); if(di) di.addEventListener("change",()=>{ state.arDia=di.value; re(); });
+    const hi=content.querySelector("#arHoraIn"); if(hi) hi.addEventListener("change",()=>{ state.arHora=hi.value; re(); });
+    const go=content.querySelector("[data-arfim]"); if(go) go.addEventListener("click",()=>{ state.paciente=(nm?nm.value:state.paciente||"").trim(); wizSetData(state.arDia,state.arHora); state.wizStep="fim"; render(); window.scrollTo(0,0); });
+    content.querySelectorAll("[data-wiz-home]").forEach(b=>b.addEventListener("click",()=>{ state.wiz=false; if(typeof showCover==="function") showCover(); }));
+  };
+  // "Nova agenda": volta para a tela única limpa (mantém a paciente)
+  document.addEventListener("click",function(e){ if(e.target.closest("[data-wiz-restart]")){ state.arDia=""; state.arHora=""; state.arDiaOutro=false; state.arHoraOutro=false; } },true);
+})();</script>
+
 <script>/* Acompanhamento: ?nome=...&tel=... já preenche a paciente */
 (function(){ try{ const q=new URLSearchParams(location.search), nome=q.get("nome"), tel=q.get("tel");
   const put=(id,v)=>{ const el=document.getElementById(id); if(el&&v){ el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); } };
