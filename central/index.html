@@ -3274,6 +3274,7 @@ render();
 .ar-mm{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .ar-hh .ar-c,.ar-mm .ar-c{border-radius:10px;padding:10px 2px;text-align:center}
 .ar-c:disabled{opacity:.3;cursor:default}
+.ar-mais{font-weight:800;color:var(--brown);border-style:dashed}
 .ar-sel{margin-top:10px;font-weight:800;font-size:1rem;color:var(--brown)}
 .ar-in{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:.95rem}
 .ar-in:focus{outline:none;border-color:var(--brown)}
@@ -3338,9 +3339,11 @@ render();
         ((noChips||state.arDiaOutro)?'<input id="arDiaIn" class="ar-in" type="date" style="margin-top:8px" value="'+esc(dSel)+'">':'')+'<div id="arHint">'+(dSel?wizDayHint(dSel):"")+'</div></div>';
       const hSel=state.arHora||"", hh=state.arHH||(hSel?hSel.slice(0,2):""), mm=state.arMM||(hSel?hSel.slice(3,5):"");
       const seg=dSel&&new Date(dSel+"T00:00:00").getDay()===1; // segunda: a partir das 12h; demais dias: a partir das 8h
-      const HS=(seg?["12","13","14","15","16","17"]:["08","09","10","11","12","13","14","15","16","17"]), MS=["00","10","20","30","40","50"];
-      h+='<div><div class="ar-l">Hora</div><div class="ar-hh">'+HS.map(x=>chip("data-arhh",x,hh===x,(+x)+"h")).join("")+'</div>'+
-        '<div class="ar-l" style="margin-top:10px">Minutos</div><div class="ar-mm">'+MS.map(x=>'<button type="button" class="ar-c'+(mm===x?" on":"")+'" data-armm="'+x+'"'+(hh==="17"&&+x>30?" disabled":"")+'>'+x+'</button>').join("")+'</div>'+
+      const mais=!!state.arMais, base=seg?["12","13","14","15","16","17"]:["08","09","10","11","12","13","14","15","16","17"];
+      const extra=seg?["08","09","10","11"]:["18","19","20"]; // "mais horários": segunda mais cedo; terça a sexta mais tarde
+      const HS=mais?(seg?extra.concat(base):base.concat(extra)):base.concat(hh&&extra.indexOf(hh)>=0?[hh]:[]).sort(), MS=["00","10","20","30","40","50"];
+      h+='<div><div class="ar-l">Hora</div><div class="ar-hh">'+HS.map(x=>chip("data-arhh",x,hh===x,(+x)+"h")).join("")+'<button type="button" class="ar-c ar-mais" data-armais>'+(mais?"− menos":"+ mais")+'</button></div>'+
+        '<div class="ar-l" style="margin-top:10px">Minutos</div><div class="ar-mm">'+MS.map(x=>'<button type="button" class="ar-c'+(mm===x?" on":"")+'" data-armm="'+x+'"'+(hh==="17"&&+x>30&&!mais?" disabled":"")+'>'+x+'</button>').join("")+'</div>'+
         (hh&&mm?'<div class="ar-sel">⏰ '+(+hh)+'h'+(mm==="00"?"":mm)+'</div>':'')+'</div>';
     }
     const falta=!t?"Escolha o tipo":!presOk?"Escolha a unidade":!(state.paciente||"").trim()?"Escreva o nome da paciente":!state.arDia?"Escolha o dia":!state.arHora?"Escolha o horário":"";
@@ -3353,7 +3356,8 @@ render();
     const ajHora=()=>{ if(state.arDia&&new Date(state.arDia+"T00:00:00").getDay()===1&&state.arHH&&+state.arHH<12){ state.arHH=""; state.arMM=""; state.arHora=""; } };
     content.querySelectorAll("[data-ard]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.ard==="outro"){ state.arDiaOutro=true; } else { state.arDia=b.dataset.ard; state.arDiaOutro=false; ajHora(); } re(); }));
     const setH=()=>{ state.arHora=(state.arHH&&state.arMM)?state.arHH+":"+state.arMM:""; re(); };
-    content.querySelectorAll("[data-arhh]").forEach(b=>b.addEventListener("click",()=>{ state.arHH=b.dataset.arhh; if(state.arHH==="17"&&+(state.arMM||0)>30) state.arMM=""; if(!state.arMM) state.arMM="00"; setH(); }));
+    content.querySelectorAll("[data-arhh]").forEach(b=>b.addEventListener("click",()=>{ state.arHH=b.dataset.arhh; if(state.arHH==="17"&&+(state.arMM||0)>30&&!state.arMais) state.arMM=""; if(!state.arMM) state.arMM="00"; setH(); }));
+    content.querySelectorAll("[data-armais]").forEach(b=>b.addEventListener("click",()=>{ state.arMais=!state.arMais; re(); }));
     content.querySelectorAll("[data-armm]").forEach(b=>b.addEventListener("click",()=>{ state.arMM=b.dataset.armm; if(!state.arHH) return re(); setH(); }));
     const nm=content.querySelector("#arNome"); if(nm){ nm.addEventListener("input",()=>{ state.paciente=nm.value; const p=document.getElementById("paciente"); if(p) p.value=nm.value; const g=content.querySelector("[data-arfim]"); if(g&&(!!nm.value.trim())!==!g.disabled) { g.disabled=!nm.value.trim()||!state.wizTipo||!state.arDia||!state.arHora; const f=content.querySelector(".ar-falta"); if(f) f.textContent=g.disabled?(nm.value.trim()?"":"Escreva o nome da paciente"):""; } }); nm.addEventListener("change",re); }
     const di=content.querySelector("#arDiaIn"); if(di) di.addEventListener("change",()=>{ state.arDia=di.value; ajHora(); re(); });
@@ -3361,7 +3365,7 @@ render();
     content.querySelectorAll("[data-wiz-home]").forEach(b=>b.addEventListener("click",()=>{ state.wiz=false; if(typeof showCover==="function") showCover(); }));
   };
   // "Nova agenda": volta para a tela única limpa (mantém a paciente)
-  document.addEventListener("click",function(e){ if(e.target.closest("[data-wiz-restart]")){ state.arDia=""; state.arHora=""; state.arHH=""; state.arMM=""; state.arDiaOutro=false; } },true);
+  document.addEventListener("click",function(e){ if(e.target.closest("[data-wiz-restart]")){ state.arDia=""; state.arHora=""; state.arHH=""; state.arMM=""; state.arDiaOutro=false; state.arMais=false; } },true);
 })();</script>
 
 <script>/* Acompanhamento: ?nome=...&tel=... já preenche a paciente */
