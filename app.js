@@ -730,7 +730,7 @@
       fb().filter(t => estado(t) !== "ok").forEach(t => a.push(t));
       dvDra().filter(t => Date.now() - new Date(t.data_ref) < D || estado(t) !== "ok").forEach(t => a.push(t));
       acAnalise().forEach(t => a.push(t)); // lâmina paga: dar o retorno da análise
-      acAg().filter(t => !t.msg_enviada_em && Date.now() - new Date(t.pago_em || t.lamina_info_em || t.data_ref) < 3 * D).forEach(t => a.push(t)); // só aviso: pagou, a equipe agenda
+      acAg().filter(t => !t.msg_enviada_em && t.lamina_info_por !== "equipe" && Date.now() - new Date(t.pago_em || t.lamina_info_em || t.data_ref) < 3 * D).forEach(t => a.push(t)); // só aviso: pagou, a equipe agenda (o que a equipe lançou sozinha não vai para a Dra.)
     } else {
       acAg().filter(t => t.liberada_em && !t.msg_enviada_em).forEach(t => a.push(t)); // a Dra. liberou a data: agendar
       acPagar().forEach(t => a.push(t)); // pendência de pagamento: sempre avisa, com o que falta
@@ -1101,7 +1101,7 @@
   function avisarNovasPendencias() {
     const dra = ehDraDeVerdade();
     // equipe: novas cobranças e datas liberadas pela Dra.; Dra.: pagamentos confirmados (informar data / dar retorno)
-    const itens = dra ? [...acAg().filter(t => !t.msg_enviada_em).map(t => [t, "lib"]), ...acAnalise().map(t => [t, "ana"])]
+    const itens = dra ? [...acAg().filter(t => !t.msg_enviada_em && t.lamina_info_por !== "equipe").map(t => [t, "lib"]), ...acAnalise().map(t => [t, "ana"])]
       : [...acPagar().map(t => [t, "pag:" + t.pagamento]), ...acAg().filter(t => t.liberada_em && !t.msg_enviada_em).map(t => [t, "dat"])];
     const chave = ([t, k]) => t.id + ":" + k, conhecidas = S.pendConhecidas;
     S.pendConhecidas = new Set(itens.map(chave));
@@ -2216,8 +2216,9 @@
         <p class="hint" style="margin:0">Não está na lista? Busque o nome acima.</p>` : `<p class="hint" style="margin:0">Escolha a paciente para ver a situação dela.</p>`; }
     const esp = abertas("acompanhamento").find(t => t.paciente_id === pid && etapa(t) === "aguardando");
     const k = pacoteLivre(pid);
-    const pacote = k ? `<label class="check"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(pid)})</label>` : "";
+    let pacote = k ? `<label class="check"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(pid)})</label>` : "";
     const op = (v, t, sub, on) => `<label class="opcao"><input type="radio" name="pagamento" value="${v}" ${on ? "checked" : ""}/><span><b>${t}</b><small>${sub}</small></span></label>`;
+    if (!ehDra()) pacote += `<p class="hint" style="margin:0">${ic("check", "xs")} Lançado pela equipe: se está pago, vai direto para você agendar, <b>sem passar pela Dra.</b></p>`;
     if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="info ok">${ic("check", "sm")}<span>Consulta paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. A lâmina fica <b>ligada a essa consulta</b>.</span></div>
       <div class="campo"><span class="rot">Pagamento ok?</span><div class="opcoes">${op("pago", "Sim, está pago · marcar consulta", "Vai para Agendar", true)}${op("acomp", "Está pago · só a lâmina (acompanhamento)", "Não precisa agendar consulta")}
       ${op("pendente_complemento", "Falta complementar", "O prazo da consulta paga venceu")}${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não vale mais a consulta paga")}</div></div>${vpCampo()}${pacote}`;
