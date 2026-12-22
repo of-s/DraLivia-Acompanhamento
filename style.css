@@ -1608,3 +1608,7 @@ body.modo-central #top, body.modo-central #view { display: none; }
 .foco-dica2 { display: none; text-align: center; font-size: 11.5px; font-weight: 600; opacity: .75; margin-top: 10px; }
 .espiando .foco-dica2 { display: block; }
 @media (pointer: fine) { .foco-dica2 { display: none !important; } }
+/* Falta complementar: quanto ela já pagou (só aparece com essa opção marcada) */
+.vp-campo { display: flex; flex-direction: column; gap: 6px; flex-basis: 100%; }
+.vp-campo .rot { font-size: 13px; font-weight: 700; color: var(--muted); }
+form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none; }

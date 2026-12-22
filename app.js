@@ -524,7 +524,7 @@
           if (v.pagamento === "acomp") return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: null, pacote_id: k ? k.id : (t0.pacote_id || null), status: "concluida", so_lamina: true, concluida_em: agora.toISOString(), ...info }),
             `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar`, () => DB.alterar("tarefas", tId, antes));
           const pg0 = v.pagamento && v.pagamento !== "pago" ? v.pagamento : null;
-          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: pg0 ? null : prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...(pg0 ? { pagamento: pg0 } : {}), ...info }),
+          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: pg0 ? null : prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...(pg0 ? { pagamento: pg0 } : {}), ...(pg0 === "pendente_complemento" ? { valor_pago: +v.valor_pago || 250 } : {}), ...info }),
             pg0 ? `✓ Lâmina de ${nome} registrada · ${PAG[pg0].toLowerCase()} (foi para Pagamentos)` : `✓ Lâmina de ${nome} ligada à consulta paga${t0.pago_em ? " em " + fmtData(t0.pago_em).slice(0, 5) : ""} · foi para Agendar`,
             () => DB.alterar("tarefas", tId, antes));
         }
@@ -533,7 +533,7 @@
         // pagou a consulta e a lâmina chegou: vai direto para Agendar
         if (pg === "agendar") return comDesfazer(async () => { const lamD = new Date(lam + "T12:00").toISOString(); const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", so_lamina: false, pagamento: "pago", pago_em: lamD, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: lamD, prazo: prazoAg, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
           `✓ Lâmina de ${nome} registrada · está pago, foi para Agendar`, () => novoId ? DB.excluir("tarefas", novoId) : null);
-        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
+        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, ...(pg === "pendente_complemento" ? { valor_pago: +v.valor_pago || 250 } : {}), pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
           pg === "pago" ? `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar` : `✓ Lâmina de ${nome} registrada · ${PAG[pg].toLowerCase()}`,
           () => novoId ? DB.excluir("tarefas", novoId) : null);
       }
@@ -566,6 +566,7 @@
             if (v.pagamento === "pago") { patch.pago_em = patch.pago_em || t.pago_em || agora.toISOString(); patch.prazo = new Date(new Date((v.lamina_em || laminaEm(t)) + "T12:00").getTime() + CFG.prazoAgendarDias * D).toISOString(); }
             else patch.prazo = null;
           }
+          if (v.pagamento === "pendente_complemento" && v.valor_pago) patch.valor_pago = +v.valor_pago;
         }
         return acao(async () => { await DB.alterar("tarefas", v.id, patch); fim(); }, "✓ Alterações salvas");
       }
@@ -641,9 +642,13 @@
     duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\n*Cadastrei a sua dúvida aqui.*\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\n*O prazo é de até 72 horas úteis.* 💜",
     pendente_lamina: "Olá, {nome}!\n\n*Recebemos sua lâmina.*\n\nPara a Dra. seguir com a análise, *falta apenas o pagamento.*\n\nPosso te enviar os dados?",
     pendente_consulta: "Olá, {nome}!\n\nAqui é Stephany, da equipe da Dra. Lívia.\n\n*Recebemos sua lâmina.* 💜\n\nComo já se passaram mais de 2 meses desde a sua última consulta, *será necessário agendar uma nova.*\n\nAssim que o pagamento for feito, a Dra. libera a data e eu entro em contato para agendarmos. 😊\n\nPosso te enviar os dados?",
-    pendente_complemento: "Olá, {nome}!\n\n*Recebemos sua lâmina.* 💜\n\nPara a Dra. seguir com a análise, *falta apenas concluirmos o pagamento.*\n\nPosso te enviar os dados?"
+    pendente_complemento: "Olá, {nome}!\n\n*Recebemos sua lâmina.* 💜\n\nComo já se passaram mais de 2 meses desde a sua última consulta, *será necessário passar por uma nova consulta.*\n\nO valor que você já pagou pela análise é abatido: 😊\n\n*Consulta on-line:* R$ 620,00\n*Já pago:* R$ {pago}\n*Falta complementar:* R$ {falta}\n\nPosso te enviar os dados para o pagamento?"
   }, CFG.mensagens || {});
-  const msg = (k, p, extra = {}) => MSG[k].replace("{nome}", primeiroNome(p.nome)).replace("{resposta}", extra.resposta || "");
+  const msg = (k, p, extra = {}) => MSG[k].replace("{nome}", primeiroNome(p.nome)).replace("{resposta}", extra.resposta || "").replace("{pago}", extra.pago || "").replace("{falta}", extra.falta || "");
+  // complemento: consulta on-line (620) menos o que ela já pagou na análise (220 ou 250)
+  const CONSULTA_ONLINE = 620, rs2 = n => n.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+  const msgPag = (t, p) => { const pg = +t.valor_pago || 250; return msg(t.pagamento, p, { pago: rs2(pg), falta: rs2(CONSULTA_ONLINE - pg) }); };
+  const vpCampo = (cur = 250) => `<div class="vp-campo"><span class="rot">Quanto ela já pagou na análise?</span><div class="pills">${[250, 220].map(x => `<label class="pill"><input type="radio" name="valor_pago" value="${x}" ${+cur === x ? "checked" : ""}/><span>R$ ${x} · falta ${CONSULTA_ONLINE - x}</span></label>`).join("")}</div></div>`;
   const FORMA = { pix: "Pix", cartao: "Cartão" };
   const formaTag = f => f && FORMA[f] ? `<span class="tag">${FORMA[f]}</span>` : "";
   const pillsForma = () => `<div class="pills">${Object.entries(FORMA).map(([v, l]) => `<label class="pill"><input type="radio" name="forma" value="${v}"/><span>${ic(v === "pix" ? "send" : "pag", "sm")}${l}</span></label>`).join("")}</div>`;
@@ -857,13 +862,13 @@
         if (aberto) { const k = pacoteLivre(t.paciente_id);
           extra = `<div class="exp" data-exp="${t.id}"><form class="inline-f" data-form="chegou"><input type="hidden" name="vincular" value="${t.id}"/>
             <label>A lâmina chegou em<input type="date" name="lamina_em" value="${toDateInput(new Date())}" required/></label>
-            <label>Pagamento<select name="pagamento"><option value="pago">Está pago</option><option value="pendente_complemento">${PAG.pendente_complemento}</option><option value="pendente_lamina">${PAG.pendente_lamina}</option><option value="pendente_consulta">${PAG.pendente_consulta}</option></select></label>
+            <label>Pagamento<select name="pagamento"><option value="pago">Está pago</option><option value="pendente_complemento">${PAG.pendente_complemento}</option><option value="pendente_lamina">${PAG.pendente_lamina}</option><option value="pendente_consulta">${PAG.pendente_consulta}</option></select></label>${vpCampo()}
             <button class="btn pri" type="submit">${ic("check", "sm")}Confirmar</button>${cancelar}
             ${k ? `<label class="check" style="flex-basis:100%"><input type="checkbox" name="usar_pacote" checked/>Usar 1 lâmina do pacote (tem ${saldoPaciente(t.paciente_id)})</label>` : ""}</form></div>`; }
       } else if (et === "pagar") {
         st = `<span>lâmina chegou ${dm(laminaEm(t))}</span>`;
         acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` +
-          `<a class="btn wa-ag ic-only" href="${waTexto(p.telefone, msg(t.pagamento, p))}" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
+          `<a class="btn wa-ag ic-only" href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "analise" || et === "liberar") {
         // pagamento ok: agora é com a Dra. (retorno da análise ou informar a data)
@@ -927,7 +932,7 @@
     const p = pac(t.paciente_id), et = t.tipo === "acompanhamento" ? etapa(t) : null;
     if (t.tipo === "feedback") return { ty: "ret", k: "Dar retorno", sub: `pediu ${quandoCurto(t.data_ref)}`, rot: "Retorno feito", act: "concluir", wa: "" };
     if (t.tipo === "duvida") return { ty: "duv", k: "Responder dúvida", sub: `avisada ${quandoCurto(t.data_ref)}`, rot: "Respondida", act: "concluir", wa: "" };
-    if (et === "pagar") return { ty: t.cobrado_em ? "agu" : "pag", k: PAG[t.pagamento] || "Pagamento pendente", sub: `lâmina chegou ${dm(laminaEm(t))}`, rot: "Pagou", act: "pago", wa: msg(t.pagamento, p), waCobrar: true };
+    if (et === "pagar") return { ty: t.cobrado_em ? "agu" : "pag", k: PAG[t.pagamento] || "Pagamento pendente", sub: `lâmina chegou ${dm(laminaEm(t))}`, rot: "Pagou", act: "pago", wa: msgPag(t, p), waCobrar: true };
     if (et === "analise") return { ty: "lam", k: "Dar retorno da análise", sub: `lâmina paga ${dm(t.pago_em)} · chegou ${dm(laminaEm(t))}`, rot: "Retorno dado", act: "analiseOk", wa: "" };
     if (et === "liberar") return { ty: "con", k: "Informar data da consulta", sub: `${t.pagamento ? "pagamento ok" : ""}${t.pago_em ? " · pago " + dm(t.pago_em) : ""} · a equipe agenda depois`, rot: "Informar data", act: "liberar", wa: "" };
     if (t.msg_enviada_em) return { ty: "agu", k: "Marcar consulta", sub: `proposto: ${propostaTxt(t)}`, rot: "Agendada", act: "agendada", waAcao: true };
@@ -1062,7 +1067,7 @@
         return `<div class="ap-it"><button class="ap-nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
           <div class="ap-falta">${esc(PAG[t.pagamento] || "Pagamento pendente")}</div>
           <small>${laminaEm(t) ? "lâmina chegou " + dm(laminaEm(t)) : ""}${t.lamina_info_em ? ` · registrado ${quem ? quem + " " : ""}${quandoCurto(t.lamina_info_em)}` : ""}</small>
-          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" href="${waTexto(p.telefone, msg(t.pagamento, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
+          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
       ${pedirAviso ? `<button class="lnk ap-notif" data-action="ativarAvisos">${ic("sino", "xs")}Avisar também com notificação neste aparelho</button>` : ""}</section>`;
   }
   // quando chega uma pendência nova ao vivo (a Dra. registrou agora), avisa na hora
@@ -2163,7 +2168,7 @@
     } else {
       titulo = "Editar consulta paga";
       if (t.pago_em) corpo += `<label>Data do pagamento<input type="date" name="pago_em" value="${toDateInput(t.pago_em)}" required/></label>`;
-      if (laminaEm(t) && t.status !== "concluida") corpo += `<div class="pag-banner ${pendente(t) ? "" : "ok"}" data-pag-banner>${ic(pendente(t) ? "pag" : "check", "sm")}<b>${pendente(t) ? PAG[t.pagamento] : "Pagamento ok"}</b></div><label>Situação do pagamento<select name="pagamento" data-pag-sel>${[["pago", "Pago · marcar consulta"], ["acomp", "Pago · só a lâmina (não agendar)"], ["pendente_lamina", PAG.pendente_lamina], ["pendente_consulta", PAG.pendente_consulta], ["pendente_complemento", PAG.pendente_complemento]].map(([k, l]) => `<option value="${k}" ${(t.pagamento || "pago") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+      if (laminaEm(t) && t.status !== "concluida") corpo += `<div class="pag-banner ${pendente(t) ? "" : "ok"}" data-pag-banner>${ic(pendente(t) ? "pag" : "check", "sm")}<b>${pendente(t) ? PAG[t.pagamento] : "Pagamento ok"}</b></div><label>Situação do pagamento<select name="pagamento" data-pag-sel>${[["pago", "Pago · marcar consulta"], ["acomp", "Pago · só a lâmina (não agendar)"], ["pendente_lamina", PAG.pendente_lamina], ["pendente_consulta", PAG.pendente_consulta], ["pendente_complemento", PAG.pendente_complemento]].map(([k, l]) => `<option value="${k}" ${(t.pagamento || "pago") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>${vpCampo(t.valor_pago || 250)}`;
       if (laminaEm(t)) corpo += `<label>A lâmina chegou em<input type="date" name="lamina_em" value="${laminaEm(t)}" required/></label>
         ${t.status !== "concluida" ? `<button type="button" class="btn voltar-lam" data-action="voltarLamina" data-id="${t.id}">${ic("reabrir", "sm")}A lâmina não chegou · voltar para Aguardando lâmina</button>
         <p class="hint">Use se marcou "Lâmina chegou" por engano. A consulta paga continua guardada.</p>` : ""}`;
@@ -2188,11 +2193,11 @@
     const op = (v, t, sub, on) => `<label class="opcao"><input type="radio" name="pagamento" value="${v}" ${on ? "checked" : ""}/><span><b>${t}</b><small>${sub}</small></span></label>`;
     if (esp) return `<input type="hidden" name="vincular" value="${esp.id}"/><div class="info ok">${ic("check", "sm")}<span>Consulta paga${esp.pago_em ? " em " + fmtData(esp.pago_em) : ""}. A lâmina fica <b>ligada a essa consulta</b>.</span></div>
       <div class="campo"><span class="rot">Pagamento ok?</span><div class="opcoes">${op("pago", "Sim, está pago · marcar consulta", "Vai para Agendar", true)}${op("acomp", "Está pago · só a lâmina (acompanhamento)", "Não precisa agendar consulta")}
-      ${op("pendente_complemento", "Falta complementar", "O prazo da consulta paga venceu")}${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não vale mais a consulta paga")}</div></div>${pacote}`;
+      ${op("pendente_complemento", "Falta complementar", "O prazo da consulta paga venceu")}${op("pendente_lamina", "Falta pagar a lâmina", "Só a lâmina")}${op("pendente_consulta", "Falta pagar nova consulta", "Não vale mais a consulta paga")}</div></div>${vpCampo()}${pacote}`;
     return `<div class="campo"><span class="rot">Situação do pagamento</span><div class="opcoes">${op("pago", "Está pago · dentro do acompanhamento", "Não precisa agendar consulta", true)}
       ${op("agendar", "Está pago · agendar consulta", "Vai para Agendar")}
       ${op("pendente_lamina", "Falta pagar a lâmina", "Depois de pagar, encerra (sem consulta)")}${op("pendente_complemento", "Falta complementar", "Depois de pagar, vai para Agendar")}
-      ${op("pendente_consulta", "Falta pagar nova consulta", "Depois de pagar, vai para Agendar")}</div></div>${pacote}`;
+      ${op("pendente_consulta", "Falta pagar nova consulta", "Depois de pagar, vai para Agendar")}</div></div>${vpCampo()}${pacote}`;
   }
   function formPaciente(p = {}) {
     return form("paciente", `<input type="hidden" name="id" value="${p.id || ""}"/>
