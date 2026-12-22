@@ -792,7 +792,7 @@
   /* ---------- Central de atendimento (a antiga "Agenda"): fica numa camada fixa ao lado da tela,
      para não recarregar (nem perder o que se digitou) quando o app se atualiza ao vivo ---------- */
   function vCentral() { return `<div class="central-sp"></div>`; }
-  function centralSrc(pid) { const p = pid && pac(pid), q = new URLSearchParams({ embed: "1", v: "20261222a" }); // v: troque ao mudar central/index.html
+  function centralSrc(pid) { const p = pid && pac(pid), q = new URLSearchParams({ embed: "1", v: "20261222b" }); // v: troque ao mudar central/index.html
     if (p) { q.set("nome", primeiroNome(p.nome)); if (p.telefone) q.set("tel", so(p.telefone).replace(/^55(?=\d{10,11}$)/, "")); }
     return "central/index.html?" + q; }
   function mostrarCentral() {
@@ -2639,8 +2639,9 @@
     return `${DIAS[d.getDay()].slice(0, 3)} ${ddmm(d)}${t.proposta_hora ? " · " + t.proposta_hora : ""}${t.proposta_local ? " · " + t.proposta_local : ""}`; };
   const localDoDia = d => (CFG.agendaSemana[d.getDay()] || "Online").replace(/\s*\(.*\)/, "");
   function msgAgendamento(data, hora, local, nome) {
-    const h = new Date().getHours(), saud = h < 12 ? "bom dia" : h < 18 ? "boa tarde" : "boa noite";
-    return `Olá${nome ? ", " + nome : ""}, ${saud}.\n\nEstou entrando em contato para agendar sua consulta de acompanhamento com a Dra. Lívia.\n\nA doutora disponibilizou esse horário e me pediu para te agendar.\n\n📅 *Data:* ${data}\n⏰ *Horário:* ${hora} (horário de Brasília)\n${/online/i.test(local) ? "💻" : "📍"} *${local}*\n\nPoderia, por gentileza, me confirmar se consegue realizar a consulta? 😊`;
+    const h = new Date().getHours(), saud = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+    const on = /online/i.test(local), hr = hora ? hora.replace(/^0?(\d+):(\d\d)$/, (_, a, b) => a + "h" + (b === "00" ? "" : b)) : "";
+    return `Olá${nome ? ", " + nome : ""}! ${saud} 💜\n\nA *Dra. Lívia* abriu um horário para o seu *acompanhamento* e me pediu para te agendar. 😊\n\n🗓️ *${data}*\n⏰ *${hr}* (horário de Brasília)\n${on ? "💻 *On-line* · chamada de vídeo no WhatsApp" : "📍 *Consultório " + local + "*"}\n\nConsegue nesse horário? É só me confirmar por aqui. ✨`;
   }
   const horaMsgAg = fd => fd.get("hh") ? `${fd.get("hh")}:${fd.get("mm") || "00"}` : "";
   const localMsgAg = fd => fd.get("modo") === "presencial" ? (fd.get("local") || "") : "Online";
@@ -2654,9 +2655,9 @@
     if (uni) link += "&u=" + encodeURIComponent(AG_UNID[uni] || uni);
     link += "&p=" + encodeURIComponent(primeiroNome(pac(t.paciente_id).nome)) + (on ? "&a=1" : ""); // a=1: orientações de acompanhamento (só on-line)
     return on ? `✅ *Acompanhamento agendado!* 🎉\n\nO acompanhamento será por *chamada de vídeo no WhatsApp*: a Dra. te chamará no horário.\n\n📅 *Data e horário:* ${quando} (horário de Brasília)\n\n📲 *Adicione na sua agenda:*\n${link}\n\n🚨 *Tolerância de atraso: 5 minutos.*`
-      : `✅ *Acompanhamento agendado!* 🎉\n\n📍 *Consultório:* ${AG_UNID[uni] || uni}\n📅 *Data e horário:* ${quando}\n\n📲 *Adicione na sua agenda:*\n${link}\n\n🚨 *Tolerância de atraso: 5 minutos.*`;
+      : `✅ *Acompanhamento agendado!* 🎉\n\n📍 *Consultório:* ${AG_UNID[uni] || uni}\n📅 *Data e horário:* ${quando} (horário de Brasília)\n\n📲 *Adicione na sua agenda:*\n${link}\n\n🚨 *Tolerância de atraso: 5 minutos.*`;
   }
-  const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"), t = S.tarefas.find(x => x.id === fd.get("id")); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", horaMsgAg(fd), localMsgAg(fd), t ? primeiroNome(pac(t.paciente_id).nome) : ""); };
+  const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"), t = S.tarefas.find(x => x.id === fd.get("id")); const dt = d && new Date(d + "T12:00"), dn = dt ? DIAS[dt.getDay()] : ""; return msgAgendamento(dt ? `${dn[0].toUpperCase() + dn.slice(1)}${/feira|sábado|domingo/i.test(dn) ? "" : "-feira"}, ${ddmm(dt)}` : "", horaMsgAg(fd), localMsgAg(fd), t ? primeiroNome(pac(t.paciente_id).nome) : ""); };
   function modalMsgAgendar(id, liberar) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
     const dias = []; let x = util(new Date()) ? new Date() : proxUtil(new Date());
