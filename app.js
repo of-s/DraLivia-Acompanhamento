@@ -3216,6 +3216,20 @@
     window.addEventListener("scroll", () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; bt.classList.toggle("on", window.scrollY > 700 && !$("#app").classList.contains("hidden")); }); }, { passive: true });
   })();
 
+  // iPhone: depois que o teclado abre e fecha, a barra de baixo às vezes fica "solta" no meio da tela.
+  // Some enquanto o teclado está aberto e, quando fecha, força o iPhone a recolocar a barra no rodapé.
+  (() => {
+    const vv = window.visualViewport;
+    const recoloca = () => { const tb = $("#tabbar"); if (!tb) return; window.scrollTo(window.scrollX, window.scrollY); tb.style.display = "none"; void tb.offsetHeight; tb.style.display = ""; };
+    const teclado = () => !!vv && window.innerHeight - vv.height > 150;
+    let aberto = false;
+    const olha = () => { const t = teclado(); document.body.classList.toggle("teclado-aberto", t); if (aberto && !t) setTimeout(recoloca, 60); aberto = t; };
+    if (vv) { vv.addEventListener("resize", olha); vv.addEventListener("scroll", olha); }
+    document.addEventListener("focusout", () => setTimeout(() => { if (!teclado()) recoloca(); }, 250));
+    window.addEventListener("orientationchange", () => setTimeout(recoloca, 400));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(recoloca, 200); });
+  })();
+
   // Puxar a tela para baixo para atualizar
   (() => {
     let y0 = null, dy = 0; const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = ic("reabrir"); document.body.appendChild(ind);

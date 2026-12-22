@@ -1636,3 +1636,5 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .ma-copia:active { opacity: .85; }
 .ma-copia.copiou { box-shadow: 0 0 0 3px #25D366; }
 .ma-dica { display: block; text-align: right; font-size: 11.5px; font-weight: 700; opacity: .6; margin-top: 6px; }
+/* teclado aberto no celular: esconde a barra de baixo (evita ficar solta no meio da tela) */
+@media (max-width: 900px) { body.teclado-aberto .tabbar { display: none !important; } }
