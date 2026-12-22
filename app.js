@@ -524,7 +524,7 @@
           if (v.pagamento === "acomp") return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: null, pacote_id: k ? k.id : (t0.pacote_id || null), status: "concluida", so_lamina: true, concluida_em: agora.toISOString(), ...info }),
             `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar`, () => DB.alterar("tarefas", tId, antes));
           const pg0 = v.pagamento && v.pagamento !== "pago" ? v.pagamento : null;
-          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: pg0 ? null : prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...(pg0 ? { pagamento: pg0 } : {}), ...(pg0 === "pendente_complemento" ? { valor_pago: +v.valor_pago || 250 } : {}), ...info }),
+          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: pg0 ? null : prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...(pg0 ? { pagamento: pg0 } : {}), ...(pg0 === "pendente_complemento" ? { valor_pago: +v.valor_pago || null } : {}), ...info }),
             pg0 ? `✓ Lâmina de ${nome} registrada · ${PAG[pg0].toLowerCase()} (foi para Pagamentos)` : `✓ Lâmina de ${nome} ligada à consulta paga${t0.pago_em ? " em " + fmtData(t0.pago_em).slice(0, 5) : ""} · foi para Agendar`,
             () => DB.alterar("tarefas", tId, antes));
         }
@@ -533,7 +533,7 @@
         // pagou a consulta e a lâmina chegou: vai direto para Agendar
         if (pg === "agendar") return comDesfazer(async () => { const lamD = new Date(lam + "T12:00").toISOString(); const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", so_lamina: false, pagamento: "pago", pago_em: lamD, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: lamD, prazo: prazoAg, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
           `✓ Lâmina de ${nome} registrada · está pago, foi para Agendar`, () => novoId ? DB.excluir("tarefas", novoId) : null);
-        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, ...(pg === "pendente_complemento" ? { valor_pago: +v.valor_pago || 250 } : {}), pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
+        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, ...(pg === "pendente_complemento" ? { valor_pago: +v.valor_pago || null } : {}), pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
           pg === "pago" ? `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar` : `✓ Lâmina de ${nome} registrada · ${PAG[pg].toLowerCase()}`,
           () => novoId ? DB.excluir("tarefas", novoId) : null);
       }
@@ -654,7 +654,25 @@
     const info = pg === 300 ? "\n_No Pix abatemos R$ 250, o valor da análise. Os R$ 50 a mais foram a taxa do cartão._\n"
       : pg === 220 ? "\n_Seu kit de 3 análises (R$ 660) sai R$ 220 cada._\n" : "";
     return msg(t.pagamento, p, { pago: pg, abatido: base, pix: CONSULTA_PIX - base, cartao: CONSULTA_CARTAO - pg, info }); };
-  const vpCampo = (cur = 250) => `<div class="vp-campo"><span class="rot">Quanto ela já pagou na análise?</span><div class="pills vp-pills">${[250, 300, 220].map(x => `<label class="pill"><input type="radio" name="valor_pago" value="${x}" ${+cur === x ? "checked" : ""}/><span>${{ 250: "250 Pix", 300: "300 cartão", 220: "220 kit 3" }[x]}</span></label>`).join("")}</div><small class="vp-hint">220 = kit de 3 análises (R$ 660). A mensagem já explica a conta para a paciente.</small></div>`;
+  const vpCampo = (cur = null, rot = "Quanto ela já pagou na análise? <i>(opcional)</i>") => `<div class="vp-campo"><span class="rot">${rot}</span><div class="pills vp-pills">${[250, 300, 220].map(x => `<label class="pill"><input type="radio" name="valor_pago" value="${x}" ${+cur === x ? "checked" : ""}/><span>${{ 250: "250 Pix", 300: "300 cartão", 220: "220 kit 3" }[x]}</span></label>`).join("")}</div><small class="vp-hint">220 = kit de 3 análises (R$ 660). Se ninguém marcar, a equipe escolhe na hora de cobrar.</small></div>`;
+  // Cobrar o complemento: sempre mostra o valor pago (escolhe aqui se a Dra. não informou) e a mensagem pronta
+  function modalComplemento(id) {
+    const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
+    const pinta = () => { const tx = msgPag(t, p), ok = VP[+t.valor_pago];
+      $("#compPrev").innerHTML = ok ? esc(tx).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(^|\s)_([^_\n]+)_/g, "$1<i>$2</i>") : "Escolha acima quanto ela já pagou.";
+      const a = $("#compEnviar"); a.classList.toggle("desab", !ok); a.href = ok ? waTexto(p.telefone, tx) : "#"; };
+    abrirModal(`<div class="sh-b"><div class="form">
+      <p class="expl" style="margin:0"><b>${esc(p.nome)}</b> · falta complementar a nova consulta.</p>
+      ${vpCampo(t.valor_pago, t.valor_pago ? "Ela já pagou na análise (a Dra. informou)" : "Quanto ela já pagou na análise?")}
+      <div class="campo"><span class="rot">Mensagem</span><div class="comp-prev" id="compPrev"></div></div>
+      <a class="btn wa comp-env" id="compEnviar" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a></div></div>`, "sheet", "Cobrar complemento");
+    $("#modalCard .vp-hint").remove();
+    $("#modalCard").addEventListener("change", async e => { if (e.target.name !== "valor_pago") return; t.valor_pago = +e.target.value; pinta();
+      try { await DB.alterar("tarefas", t.id, { valor_pago: t.valor_pago }); } catch (er) { toast("⚠️ " + er.message); } });
+    $("#compEnviar").addEventListener("click", e => { if (!VP[+t.valor_pago]) { e.preventDefault(); toast("Escolha quanto ela já pagou."); } });
+    pinta();
+  }
+  window.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-comp]"); if (!a) return; e.preventDefault(); e.stopPropagation(); modalComplemento(a.dataset.comp); }, true);
   const FORMA = { pix: "Pix", cartao: "Cartão" };
   const formaTag = f => f && FORMA[f] ? `<span class="tag">${FORMA[f]}</span>` : "";
   const pillsForma = () => `<div class="pills">${Object.entries(FORMA).map(([v, l]) => `<label class="pill"><input type="radio" name="forma" value="${v}"/><span>${ic(v === "pix" ? "send" : "pag", "sm")}${l}</span></label>`).join("")}</div>`;
@@ -874,7 +892,7 @@
       } else if (et === "pagar") {
         st = `<span>lâmina chegou ${dm(laminaEm(t))}</span>`;
         acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` +
-          `<a class="btn wa-ag ic-only" href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
+          `<a class="btn wa-ag ic-only" ${t.pagamento === "pendente_complemento" ? `data-comp="${t.id}"` : ""} href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "analise" || et === "liberar") {
         // pagamento ok: agora é com a Dra. (retorno da análise ou informar a data)
@@ -966,7 +984,7 @@
     let foco = "";
     if (atual) {
       const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
-      const wa = !S.espiar && ps.waCobrar && p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a><a class="btn wa-ag foco-wa2" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener">${ic("pag", "sm")}${atual.cobrado_em ? "Cobrar de novo" : "Cobrar"}</a>`
+      const wa = !S.espiar && ps.waCobrar && p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a><a class="btn wa-ag foco-wa2" ${atual.pagamento === "pendente_complemento" ? `data-comp="${atual.id}"` : ""} href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener">${ic("pag", "sm")}${atual.cobrado_em ? "Cobrar de novo" : "Cobrar"}</a>`
         : S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? (p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a>` : "") + `<button class="btn wa-ag foco-wa2" data-action="msgAgendar" data-id="${atual.id}">${ic("cal", "sm")}Agendar</button>`
         : p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
       const novoFoco = S.focoAnt !== atual.id || S.focoChega; S.focoAnt = atual.id; S.focoChega = false; S.focoFila = fila.map(t => t.id);
@@ -1073,7 +1091,7 @@
         return `<div class="ap-it"><button class="ap-nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
           <div class="ap-falta">${esc(PAG[t.pagamento] || "Pagamento pendente")}</div>
           <small>${laminaEm(t) ? "lâmina chegou " + dm(laminaEm(t)) : ""}${t.lamina_info_em ? ` · registrado ${quem ? quem + " " : ""}${quandoCurto(t.lamina_info_em)}` : ""}</small>
-          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
+          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" ${t.pagamento === "pendente_complemento" ? `data-comp="${t.id}"` : ""} href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
       ${pedirAviso ? `<button class="lnk ap-notif" data-action="ativarAvisos">${ic("sino", "xs")}Avisar também com notificação neste aparelho</button>` : ""}</section>`;
   }
   // quando chega uma pendência nova ao vivo (a Dra. registrou agora), avisa na hora
@@ -2174,7 +2192,7 @@
     } else {
       titulo = "Editar consulta paga";
       if (t.pago_em) corpo += `<label>Data do pagamento<input type="date" name="pago_em" value="${toDateInput(t.pago_em)}" required/></label>`;
-      if (laminaEm(t) && t.status !== "concluida") corpo += `<div class="pag-banner ${pendente(t) ? "" : "ok"}" data-pag-banner>${ic(pendente(t) ? "pag" : "check", "sm")}<b>${pendente(t) ? PAG[t.pagamento] : "Pagamento ok"}</b></div><label>Situação do pagamento<select name="pagamento" data-pag-sel>${[["pago", "Pago · marcar consulta"], ["acomp", "Pago · só a lâmina (não agendar)"], ["pendente_lamina", PAG.pendente_lamina], ["pendente_consulta", PAG.pendente_consulta], ["pendente_complemento", PAG.pendente_complemento]].map(([k, l]) => `<option value="${k}" ${(t.pagamento || "pago") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>${vpCampo(t.valor_pago || 250)}`;
+      if (laminaEm(t) && t.status !== "concluida") corpo += `<div class="pag-banner ${pendente(t) ? "" : "ok"}" data-pag-banner>${ic(pendente(t) ? "pag" : "check", "sm")}<b>${pendente(t) ? PAG[t.pagamento] : "Pagamento ok"}</b></div><label>Situação do pagamento<select name="pagamento" data-pag-sel>${[["pago", "Pago · marcar consulta"], ["acomp", "Pago · só a lâmina (não agendar)"], ["pendente_lamina", PAG.pendente_lamina], ["pendente_consulta", PAG.pendente_consulta], ["pendente_complemento", PAG.pendente_complemento]].map(([k, l]) => `<option value="${k}" ${(t.pagamento || "pago") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>${vpCampo(t.valor_pago)}`;
       if (laminaEm(t)) corpo += `<label>A lâmina chegou em<input type="date" name="lamina_em" value="${laminaEm(t)}" required/></label>
         ${t.status !== "concluida" ? `<button type="button" class="btn voltar-lam" data-action="voltarLamina" data-id="${t.id}">${ic("reabrir", "sm")}A lâmina não chegou · voltar para Aguardando lâmina</button>
         <p class="hint">Use se marcou "Lâmina chegou" por engano. A consulta paga continua guardada.</p>` : ""}`;

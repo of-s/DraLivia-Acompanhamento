@@ -1615,3 +1615,8 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .vp-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .vp-pills .pill span { justify-content: center; text-align: center; font-size: 13px; padding-inline: 4px; }
 .vp-hint { color: var(--muted); font-size: 12px; }
+.vp-campo .rot i { font-weight: 600; font-style: normal; opacity: .8; }
+.comp-prev { white-space: pre-wrap; font-size: 14px; line-height: 1.45; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.comp-env { width: 100%; justify-content: center; min-height: 50px; }
+.comp-env.desab { opacity: .45; }
+.comp-env.btn.wa { background: #25D366; color: #fff; border: 0; font-weight: 800; }
