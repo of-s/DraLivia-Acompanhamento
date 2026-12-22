@@ -1612,3 +1612,6 @@ body.modo-central #top, body.modo-central #view { display: none; }
 .vp-campo { display: flex; flex-direction: column; gap: 6px; flex-basis: 100%; }
 .vp-campo .rot { font-size: 13px; font-weight: 700; color: var(--muted); }
 form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none; }
+.vp-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.vp-pills .pill span { justify-content: center; text-align: center; font-size: 13px; padding-inline: 4px; }
+.vp-hint { color: var(--muted); font-size: 12px; }
