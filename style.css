@@ -1631,3 +1631,8 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .ma-bts2 { min-width: 0; }
 .ma-bts2 .btn.wa, :root[data-theme="dark"] .ma-bts2 .btn.wa { background: #25D366 !important; color: #fff !important; opacity: 1; }
 #modalCard { overflow-x: clip; }
+/* Mensagem de agendamento: tocar no texto copia */
+.ma-copia { cursor: pointer; position: relative; transition: box-shadow .2s; }
+.ma-copia:active { opacity: .85; }
+.ma-copia.copiou { box-shadow: 0 0 0 3px #25D366; }
+.ma-dica { display: block; text-align: right; font-size: 11.5px; font-weight: 700; opacity: .6; margin-top: 6px; }

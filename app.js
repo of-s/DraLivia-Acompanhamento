@@ -1029,7 +1029,7 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : alertaPendencias()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoPonto()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : catNF() ? categorias : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoPonto()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : catNF() ? categorias : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Rotina do dia (checklist da secretária) ---------- */
@@ -2658,8 +2658,8 @@
         <label class="ma-ch"><input type="radio" name="modo" value="online" ${modoSel === "online" ? "checked" : ""}/><span><b>💻 Online</b></span></label>
         <label class="ma-ch"><input type="radio" name="modo" value="presencial" ${modoSel === "presencial" ? "checked" : ""}/><span><b>📍 Presencial</b></span></label></div></div>
       <label class="ma-unid" ${modoSel === "presencial" ? "" : "hidden"}>Unidade<select name="local">${locais.filter(l => !/online/i.test(l)).map(l => `<option ${l === lSel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      ${liberar ? `<p class="dica-f">A equipe recebe a data e manda a mensagem de agendamento para a paciente.</p>` : `<div class="ma-prev"><pre id="maPrev"></pre></div>
-      <div class="campo ma-2"><span class="rot">2ª mensagem · quando ela confirmar</span><div class="ma-prev"><pre id="maPrev2"></pre></div>
+      ${liberar ? `<p class="dica-f">A equipe recebe a data e manda a mensagem de agendamento para a paciente.</p>` : `<div class="ma-prev ma-copia" data-action="copiarPrev" data-k="1" role="button" title="Toque para copiar"><pre id="maPrev"></pre><span class="ma-dica">toque para copiar</span></div>
+      <div class="campo ma-2"><span class="rot">2ª mensagem · quando ela confirmar</span><div class="ma-prev ma-copia" data-action="copiarPrev" data-k="2" role="button" title="Toque para copiar"><pre id="maPrev2"></pre><span class="ma-dica">toque para copiar</span></div>
         <div class="ma-bts2">${temTel(p) ? `<a class="btn wa" id="maEnviar2" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar 2ª mensagem</a>` : ""}<button type="button" class="btn" data-action="copiarMsgAg2">${ic("check", "sm")}Copiar</button></div></div>`}
     </div></div>${liberar ? `<div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Enviar data para a equipe</button></div></form>` : ""}${liberar ? "" : `<div class="sh-f ma-bts">${temTel(p) ? `<a class="btn pri big" id="maEnviar" data-marca-msg target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}
       <button type="button" class="btn ${temTel(p) ? "" : "pri big"}" data-action="copiarMsgAg">${ic("check", "sm")}Copiar mensagem</button></div>`}${liberar ? "" : "</form>"}`, "sheet", liberar ? "Informar data da consulta" : "Mensagem de agendamento");
@@ -2854,6 +2854,7 @@
       case "msgToggle": { const c = campoMsg(t); acao(() => DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }), t[c] ? "Desmarcado" : "Mensagem enviada ✓ · aguardando retorno"); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
       case "msgAgendar": modalMsgAgendar(id); break;
+      case "copiarPrev": { const f = el.closest("form"), tx = el.dataset.k === "2" ? textoMsgAg2(f) : textoMsgAg(f); if (tx) { copiarTexto(tx, (el.dataset.k === "2" ? "2ª mensagem" : "Mensagem") + " copiada ✓ · cole no WhatsApp"); el.classList.add("copiou"); setTimeout(() => el.classList.remove("copiou"), 900); } break; }
       case "copiarMsgAg2": { const f = el.closest("form"); copiarTexto(textoMsgAg2(f), "2ª mensagem copiada ✓ · cole no WhatsApp"); break; }
       case "copiarMsgAg": { const f = el.closest("form"); copiarTexto(textoMsgAg(f), "Mensagem copiada ✓ · cole no WhatsApp"); marcarMsgEnviada(f); break; }
       case "msgDia": case "msgHora": break;
