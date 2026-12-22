@@ -2627,6 +2627,18 @@
   }
   const horaMsgAg = fd => fd.get("hh") ? `${fd.get("hh")}:${fd.get("mm") || "00"}` : "";
   const localMsgAg = fd => fd.get("modo") === "presencial" ? (fd.get("local") || "") : "Online";
+  // 2ª mensagem (depois que a paciente confirma): convite com o link da agenda, igual ao da Central
+  const AG_UNID = { Barra: "Barra da Tijuca" };
+  function textoMsgAg2(f) {
+    const fd = new FormData(f), d = fd.get("dia"), hh = fd.get("hh"), mm = fd.get("mm") || "00", t = S.tarefas.find(x => x.id === fd.get("id")); if (!d || !hh || !t) return "";
+    const dt = new Date(d + "T12:00"), on = fd.get("modo") !== "presencial", uni = on ? "" : (fd.get("local") || "").replace(/\s*\(.*\)/, "");
+    const dn = DIAS[dt.getDay()], quando = `${dn[0].toUpperCase() + dn.slice(1)} - ${ddmm(dt)} às ${+hh}h${mm === "00" ? "" : mm}`;
+    let link = "https://of-s.github.io/DraLivia-Agenda/agenda.html?t=" + (on ? "on" : "pres") + "&d=" + d.replace(/-/g, "") + "T" + hh + mm;
+    if (uni) link += "&u=" + encodeURIComponent(AG_UNID[uni] || uni);
+    link += "&p=" + encodeURIComponent(primeiroNome(pac(t.paciente_id).nome)) + (on ? "&a=1" : ""); // a=1: orientações de acompanhamento (só on-line)
+    return on ? `✅ *Acompanhamento agendado!* 🎉\n\nO acompanhamento será por *chamada de vídeo no WhatsApp*: a Dra. te chamará no horário.\n\n📅 *Data e horário:* ${quando}\n\n📲 *Adicione na sua agenda:*\n${link}\n\n🚨 *Tolerância de atraso: 5 minutos.*`
+      : `✅ *Acompanhamento agendado!* 🎉\n\n📍 *Consultório:* ${AG_UNID[uni] || uni}\n📅 *Data e horário:* ${quando}\n\n📲 *Adicione na sua agenda:*\n${link}\n\n🚨 *Tolerância de atraso: 5 minutos.*`;
+  }
   const textoMsgAg = f => { const fd = new FormData(f), d = fd.get("dia"), t = S.tarefas.find(x => x.id === fd.get("id")); return msgAgendamento(d ? ddmm(new Date(d + "T12:00")) : "", horaMsgAg(fd), localMsgAg(fd), t ? primeiroNome(pac(t.paciente_id).nome) : ""); };
   function modalMsgAgendar(id, liberar) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
@@ -2645,7 +2657,9 @@
         <label class="ma-ch"><input type="radio" name="modo" value="online" ${modoSel === "online" ? "checked" : ""}/><span><b>💻 Online</b></span></label>
         <label class="ma-ch"><input type="radio" name="modo" value="presencial" ${modoSel === "presencial" ? "checked" : ""}/><span><b>📍 Presencial</b></span></label></div></div>
       <label class="ma-unid" ${modoSel === "presencial" ? "" : "hidden"}>Unidade<select name="local">${locais.filter(l => !/online/i.test(l)).map(l => `<option ${l === lSel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      ${liberar ? `<p class="dica-f">A equipe recebe a data e manda a mensagem de agendamento para a paciente.</p>` : `<div class="ma-prev"><pre id="maPrev"></pre></div>`}
+      ${liberar ? `<p class="dica-f">A equipe recebe a data e manda a mensagem de agendamento para a paciente.</p>` : `<div class="ma-prev"><pre id="maPrev"></pre></div>
+      <div class="campo ma-2"><span class="rot">2ª mensagem · quando ela confirmar</span><div class="ma-prev"><pre id="maPrev2"></pre></div>
+        <div class="ma-bts2">${temTel(p) ? `<a class="btn wa" id="maEnviar2" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar 2ª mensagem</a>` : ""}<button type="button" class="btn" data-action="copiarMsgAg2">${ic("check", "sm")}Copiar</button></div></div>`}
     </div></div>${liberar ? `<div class="sh-f"><button class="btn pri big" type="submit">${ic("check", "sm")}Enviar data para a equipe</button></div></form>` : ""}${liberar ? "" : `<div class="sh-f ma-bts">${temTel(p) ? `<a class="btn pri big" id="maEnviar" data-marca-msg target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}
       <button type="button" class="btn ${temTel(p) ? "" : "pri big"}" data-action="copiarMsgAg">${ic("check", "sm")}Copiar mensagem</button></div>`}${liberar ? "" : "</form>"}`, "sheet", liberar ? "Informar data da consulta" : "Mensagem de agendamento");
     atualizarMsgAg();
@@ -2655,6 +2669,8 @@
     const t = S.tarefas.find(x => x.id === f.querySelector("[name=id]").value), txt = textoMsgAg(f);
     $("#maPrev").textContent = txt;
     const a = $("#maEnviar"); if (a && t) a.href = waTexto(pac(t.paciente_id).telefone, txt);
+    const t2 = textoMsgAg2(f); if ($("#maPrev2")) $("#maPrev2").textContent = t2 || "Escolha o dia e a hora.";
+    const a2 = $("#maEnviar2"); if (a2 && t) a2.href = waTexto(pac(t.paciente_id).telefone, t2);
   }
   document.addEventListener("change", e => {
     const f = e.target.closest && e.target.closest("form[data-form=msgAg], form[data-form=liberar]"); if (!f) return;
@@ -2837,6 +2853,7 @@
       case "msgToggle": { const c = campoMsg(t); acao(() => DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }), t[c] ? "Desmarcado" : "Mensagem enviada ✓ · aguardando retorno"); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
       case "msgAgendar": modalMsgAgendar(id); break;
+      case "copiarMsgAg2": { const f = el.closest("form"); copiarTexto(textoMsgAg2(f), "2ª mensagem copiada ✓ · cole no WhatsApp"); break; }
       case "copiarMsgAg": { const f = el.closest("form"); copiarTexto(textoMsgAg(f), "Mensagem copiada ✓ · cole no WhatsApp"); marcarMsgEnviada(f); break; }
       case "msgDia": case "msgHora": break;
       case "pendVista": { const v2 = lerVistas(); v2.push(el.dataset.k); try { localStorage.setItem("livia_pend_vistas", JSON.stringify(v2.slice(-300))); } catch (er) { } const sec = el.closest(".ap-it"); if (sec) { sec.classList.add("saindo-ap"); setTimeout(() => render(true), 300); } else render(true); break; }

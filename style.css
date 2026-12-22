@@ -1621,3 +1621,13 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .comp-env.desab { opacity: .45; }
 .comp-env.btn.wa { background: #25D366; color: #fff; border: 0; font-weight: 800; }
 .vp-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Mensagem de agendamento: 2ª mensagem (convite com link da agenda) */
+.ma-2 { margin-top: 6px; }
+.ma-bts2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+.ma-bts2 .btn { justify-content: center; min-height: 46px; }
+.ma-bts2 .btn.wa { background: #25D366; color: #fff; border: 0; font-weight: 800; }
+.ma-2 { min-width: 0; }
+.ma-2 pre { font-weight: 400; overflow-wrap: anywhere; }
+.ma-bts2 { min-width: 0; }
+.ma-bts2 .btn.wa, :root[data-theme="dark"] .ma-bts2 .btn.wa { background: #25D366 !important; color: #fff !important; opacity: 1; }
+#modalCard { overflow-x: clip; }
