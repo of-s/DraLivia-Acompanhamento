@@ -1638,3 +1638,17 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .ma-dica { display: block; text-align: right; font-size: 11.5px; font-weight: 700; opacity: .6; margin-top: 6px; }
 /* teclado aberto no celular: esconde a barra de baixo (evita ficar solta no meio da tela) */
 @media (max-width: 900px) { body.teclado-aberto .tabbar { display: none !important; } }
+/* ===== Hoje: Central em destaque + painel de atalhos (substitui os cartões de Ponto, Rotina, Notas e Avisar lâmina) ===== */
+.pt-central { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; margin: 0 0 10px; border: 0; border-radius: 22px; font: inherit; text-align: left; cursor: pointer; color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 85%, #fff 15%), var(--brand) 55%, var(--brand-deep)); box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--brand) 90%, transparent); }
+.pt-central:active { transform: scale(.98); }
+.pt-central .bol { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.2); flex: none; }
+.pt-central .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pt-central b { font-size: 16.5px; font-weight: 800; }
+.pt-central small { font-size: 13px; font-weight: 600; opacity: .85; }
+.pt-painel { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); margin-bottom: 16px; }
+.pt-tile { gap: 6px; padding-bottom: 10px; }
+.pt-tile > span:not(.bol) { line-height: 1.15; text-align: center; }
+.pt-st { font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
+.pt-st.pend { color: var(--late); }
+@media (min-width: 960px) { .pt-tile { flex-direction: column; } }

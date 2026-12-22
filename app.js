@@ -1029,7 +1029,7 @@
     const dica = !dicaVista && matchMedia("(pointer: coarse)").matches && fila.length > 1 ? `<div class="dica-sw">👉 Na lista também dá para deslizar: direita resolve, esquerda edita</div>` : "";
     if (S.fazerAnt > 0 && fila.length === 0) setTimeout(comemorar, 350);
     S.fazerAnt = fila.length;
-    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : alertaNF()}${ehDra() ? "" : cartaoRecebidas()}${ehDra() ? "" : cartaoPonto()}${ehDra() ? "" : cartaoRotina()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : catNF() ? categorias : ""}${resumoSemana()}</div></div>`;
+    return `<div class="hoje solo h2"><div>${resumo}${ehDra() ? "" : painelTopo()}${foco}${rapido}${comItens.length ? categorias + dica + `<div class="h2-lista">${lista}</div>` : catNF() ? categorias : ""}${resumoSemana()}</div></div>`;
   }
 
   /* ---------- Rotina do dia (checklist da secretária) ---------- */
@@ -1131,6 +1131,22 @@
     try { await DB.alterar("tarefas", id, { aviso_recebida_em: nowISO() }); await carregar(); render(true); if (!silencioso) toast("Paciente avisada ✓"); } catch (e) { toast("⚠️ " + e.message); }
   }
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-avisa-recebida]"); if (a && !S.espiar) setTimeout(() => marcarAvisoRecebida(a.dataset.avisaRecebida, true), 400); }, true);
+  // Topo da tela Hoje (equipe): Central em destaque + painel de atalhos no estilo do "Registrar"
+  function painelTopo() {
+    const central = `<button class="pt-central" data-action="nav" data-tab="central"><span class="bol">${ic("wa")}</span><span class="tx"><b>Central de atendimento</b><small>mensagens prontas e criar agenda</small></span>${ic("seta", "sm")}</button>`;
+    const tiles = [];
+    const dia = ymd(new Date());
+    if (!ehContador() && (jornadaMin(dia) || pontoDe(dia).length)) { const prox = proximaMarca(dia), f = folgaDe(dia), m = marcas(dia), ult = PONTO_T.filter(([k]) => m[k]).pop();
+      tiles.push(`<button class="rp pt-tile ty-${prox ? "pag" : "duv"}" data-action="nav" data-tab="ponto"><span class="bol">${ic("clock")}</span><span>Ponto</span><em class="pt-st ${prox ? "pend" : ""}">${f ? "folga" : prox ? prox[1] : "dia fechado"}${!f && ult && prox ? " · " + hm(m[ult[0]].hora) : ""}</em></button>`); }
+    const r = rotinaHoje();
+    if (r.todas.length) { const liv = r.todas.some(x => /^livance/.test(x.chave) && !feitoEm(x.dia, x.chave));
+      tiles.push(`<button class="rp pt-tile ty-con" data-action="nav" data-tab="rotina"><span class="bol">${ic(r.feitas === r.todas.length ? "check" : "lista")}</span><span>Rotina</span><em class="pt-st ${liv ? "pend" : ""}">${r.feitas}/${r.todas.length}${liv ? " · Livance" : ""}</em></button>`); }
+    const nf = nfFaltam().filter(n => refNF(n) >= "2026-12-01").length;
+    tiles.push(`<button class="rp pt-tile ty-pag" data-action="tile" data-tab="notas" data-k="nf" data-v="${nf ? "faltam" : "emitir"}"><span class="bol">${ic("nf")}</span><span>Notas</span><em class="pt-st ${nf ? "pend" : ""}">${nf ? nf + " sem dados" : "em dia"}</em></button>`);
+    const rec = recebidasParaAvisar().length;
+    if (rec) tiles.push(`<button class="rp pt-tile ty-lam" data-action="avisarRecebidas"><span class="bol">${ic("lam")}</span><span>Avisar lâmina</span><em class="pt-st pend">${rec} ${plural(rec, "paciente", "pacientes")}</em></button>`);
+    return central + `<div class="rapido pt-painel" style="--n:${tiles.length}">${tiles.join("")}</div>`;
+  }
   function cartaoRotina() {
     const r = rotinaHoje(); if (!r.todas.length) return "";
     const prox = r.todas.find(x => !feitoEm(x.dia, x.chave));
@@ -2854,6 +2870,7 @@
       case "msgToggle": { const c = campoMsg(t); acao(() => DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }), t[c] ? "Desmarcado" : "Mensagem enviada ✓ · aguardando retorno"); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
       case "msgAgendar": modalMsgAgendar(id); break;
+      case "avisarRecebidas": abrirModal(`<div class="sh-b"><div class="form">${cartaoRecebidas()}</div></div>`, "sheet", "Avisar lâmina recebida"); break;
       case "copiarPrev": { const f = el.closest("form"), tx = el.dataset.k === "2" ? textoMsgAg2(f) : textoMsgAg(f); if (tx) { copiarTexto(tx, (el.dataset.k === "2" ? "2ª mensagem" : "Mensagem") + " copiada ✓ · cole no WhatsApp"); el.classList.add("copiou"); setTimeout(() => el.classList.remove("copiou"), 900); } break; }
       case "copiarMsgAg2": { const f = el.closest("form"); copiarTexto(textoMsgAg2(f), "2ª mensagem copiada ✓ · cole no WhatsApp"); break; }
       case "copiarMsgAg": { const f = el.closest("form"); copiarTexto(textoMsgAg(f), "Mensagem copiada ✓ · cole no WhatsApp"); marcarMsgEnviada(f); break; }
