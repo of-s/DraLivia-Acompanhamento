@@ -1620,3 +1620,4 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .comp-env { width: 100%; justify-content: center; min-height: 50px; }
 .comp-env.desab { opacity: .45; }
 .comp-env.btn.wa { background: #25D366; color: #fff; border: 0; font-weight: 800; }
+.vp-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }

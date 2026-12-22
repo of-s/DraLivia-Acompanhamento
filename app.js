@@ -524,7 +524,7 @@
           if (v.pagamento === "acomp") return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: null, pacote_id: k ? k.id : (t0.pacote_id || null), status: "concluida", so_lamina: true, concluida_em: agora.toISOString(), ...info }),
             `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar`, () => DB.alterar("tarefas", tId, antes));
           const pg0 = v.pagamento && v.pagamento !== "pago" ? v.pagamento : null;
-          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: pg0 ? null : prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...(pg0 ? { pagamento: pg0 } : {}), ...(pg0 === "pendente_complemento" ? { valor_pago: +v.valor_pago || null } : {}), ...info }),
+          return comDesfazer(() => DB.alterar("tarefas", tId, { lamina_em: lam, prazo: pg0 ? null : prazoAg, pacote_id: k ? k.id : (t0.pacote_id || null), ...(pg0 ? { pagamento: pg0 } : {}), ...(pg0 === "pendente_complemento" ? { valor_pago: v.valor_pago != null && v.valor_pago !== "" ? +v.valor_pago : null } : {}), ...info }),
             pg0 ? `✓ Lâmina de ${nome} registrada · ${PAG[pg0].toLowerCase()} (foi para Pagamentos)` : `✓ Lâmina de ${nome} ligada à consulta paga${t0.pago_em ? " em " + fmtData(t0.pago_em).slice(0, 5) : ""} · foi para Agendar`,
             () => DB.alterar("tarefas", tId, antes));
         }
@@ -533,7 +533,7 @@
         // pagou a consulta e a lâmina chegou: vai direto para Agendar
         if (pg === "agendar") return comDesfazer(async () => { const lamD = new Date(lam + "T12:00").toISOString(); const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: "aberta", so_lamina: false, pagamento: "pago", pago_em: lamD, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: lamD, prazo: prazoAg, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
           `✓ Lâmina de ${nome} registrada · está pago, foi para Agendar`, () => novoId ? DB.excluir("tarefas", novoId) : null);
-        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, ...(pg === "pendente_complemento" ? { valor_pago: +v.valor_pago || null } : {}), pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
+        return comDesfazer(async () => { const [novo] = await DB.inserir("tarefas", [{ paciente_id: pid, tipo: "acompanhamento", status: pg === "pago" ? "concluida" : "aberta", concluida_em: pg === "pago" ? agora.toISOString() : null, so_lamina: pg === "pago", pagamento: pg, ...(pg === "pendente_complemento" ? { valor_pago: v.valor_pago != null && v.valor_pago !== "" ? +v.valor_pago : null } : {}), pago_em: pg === "pago" ? agora.toISOString() : null, lamina_em: lam, ...info, pacote_id: k ? k.id : null, data_ref: new Date(lam + "T12:00").toISOString(), prazo: null, descricao: v.descricao || "" }]); novoId = novo && novo.id; },
           pg === "pago" ? `✓ Lâmina de ${nome} registrada · dentro do acompanhamento, não precisa agendar` : `✓ Lâmina de ${nome} registrada · ${PAG[pg].toLowerCase()}`,
           () => novoId ? DB.excluir("tarefas", novoId) : null);
       }
@@ -566,7 +566,7 @@
             if (v.pagamento === "pago") { patch.pago_em = patch.pago_em || t.pago_em || agora.toISOString(); patch.prazo = new Date(new Date((v.lamina_em || laminaEm(t)) + "T12:00").getTime() + CFG.prazoAgendarDias * D).toISOString(); }
             else patch.prazo = null;
           }
-          if (v.pagamento === "pendente_complemento" && v.valor_pago) patch.valor_pago = +v.valor_pago;
+          if (v.pagamento === "pendente_complemento" && v.valor_pago != null && v.valor_pago !== "") patch.valor_pago = +v.valor_pago;
         }
         return acao(async () => { await DB.alterar("tarefas", v.id, patch); fim(); }, "✓ Alterações salvas");
       }
@@ -642,34 +642,37 @@
     duvida_recebida: "Olá, {nome}! Tudo bem? 😊\n\n*Cadastrei a sua dúvida aqui.*\n\nA Dra. Lívia não consegue dar esse retorno de imediato por conta das demandas de consultas e análises, mas já deixei registrado e, assim que ela conseguir verificar, ela te dá um retorno.\n\n*O prazo é de até 72 horas úteis.* 💜",
     pendente_lamina: "Olá, {nome}!\n\n*Recebemos sua lâmina.*\n\nPara a Dra. seguir com a análise, *falta apenas o pagamento.*\n\nPosso te enviar os dados?",
     pendente_consulta: "Olá, {nome}!\n\nAqui é Stephany, da equipe da Dra. Lívia.\n\n*Recebemos sua lâmina.* 💜\n\nComo já se passaram mais de 2 meses desde a sua última consulta, *será necessário agendar uma nova.*\n\nAssim que o pagamento for feito, a Dra. libera a data e eu entro em contato para agendarmos. 😊\n\nPosso te enviar os dados?",
-    pendente_complemento: "Olá, {nome}! 💜\n\n*Recebemos sua lâmina.*\n\nComo sua última consulta foi há mais de 2 meses, a Dra. precisa de uma *nova consulta on-line* para fazer a análise.\n\nO que você já pagou é *abatido*:\n\n💠 *Pix:* R$ 620 − R$ {abatido} = *R$ {pix}*\n💳 *Cartão (até 2x):* R$ 690 − R$ {pago} = *R$ {cartao}*\n{info}\nPosso te enviar os dados?"
+    pendente_complemento: "Olá, {nome}! 💜\n\n*Recebemos sua lâmina.*\n\nComo sua última consulta foi há mais de 2 meses, a Dra. precisa de uma *nova consulta on-line* para fazer a análise.\n\nO que você já pagou é *abatido*:\n\n💠 *Pix:* R$ 620 − R$ {abatido} = *R$ {pix}*\n💳 *Cartão (até 2x):* R$ 690 − R$ {pago} = *R$ {cartao}*\n{info}\nPosso te enviar os dados?",
+    complemento_zero: "Olá, {nome}! 💜\n\n*Recebemos sua lâmina.*\n\nComo sua última consulta foi há mais de 2 meses, a Dra. precisa de uma *nova consulta on-line* para fazer a análise.\n\n💠 *Pix:* *R$ 620*\n💳 *Cartão (até 2x):* *R$ 690*\n\nPosso te enviar os dados?"
   }, CFG.mensagens || {});
   const msg = (k, p, extra = {}) => MSG[k].replace("{nome}", primeiroNome(p.nome)).replace("{resposta}", extra.resposta || "").replace("{pago}", extra.pago || "").replace("{falta}", extra.falta || "").replace("{abatido}", extra.abatido || "").replace("{pix}", extra.pix || "").replace("{cartao}", extra.cartao || "").replace("{info}", extra.info || "");
   // complemento: consulta on-line (620) menos o que ela já pagou na análise (220 ou 250)
   // complemento: valor pago na análise → 250 no Pix, 300 no cartão (vale 250: R$ 50 eram a taxa) ou 220 (kit de 3 = 660)
   // Pix: 620 − valor da análise · Cartão: 690 − o que ela pagou de fato
   const CONSULTA_PIX = 620, CONSULTA_CARTAO = 690, rs2 = n => n.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-  const VP = { 250: "R$ 250 no Pix", 300: "R$ 300 no cartão", 220: "R$ 220 · kit de 3" };
-  const msgPag = (t, p) => { const pg = VP[+t.valor_pago] ? +t.valor_pago : 250, base = pg === 300 ? 250 : pg;
+  const VP = { 250: "R$ 250 no Pix", 300: "R$ 300 no cartão", 220: "R$ 220 · kit de 3", 0: "não pagou nada" };
+  const temVP = t => t.valor_pago != null && t.valor_pago !== "" && VP[+t.valor_pago] != null;
+  const msgPag = (t, p) => { const pg = temVP(t) ? +t.valor_pago : 250, base = pg === 300 ? 250 : pg;
+    if (t.pagamento === "pendente_complemento" && pg === 0) return MSG.complemento_zero.replace("{nome}", primeiroNome(p.nome));
     const info = pg === 300 ? "\n_No Pix abatemos R$ 250, o valor da análise. Os R$ 50 a mais foram a taxa do cartão._\n"
       : pg === 220 ? "\n_Seu kit de 3 análises (R$ 660) sai R$ 220 cada._\n" : "";
     return msg(t.pagamento, p, { pago: pg, abatido: base, pix: CONSULTA_PIX - base, cartao: CONSULTA_CARTAO - pg, info }); };
-  const vpCampo = (cur = null, rot = "Quanto ela já pagou na análise? <i>(opcional)</i>") => `<div class="vp-campo"><span class="rot">${rot}</span><div class="pills vp-pills">${[250, 300, 220].map(x => `<label class="pill"><input type="radio" name="valor_pago" value="${x}" ${+cur === x ? "checked" : ""}/><span>${{ 250: "250 Pix", 300: "300 cartão", 220: "220 kit 3" }[x]}</span></label>`).join("")}</div><small class="vp-hint">220 = kit de 3 análises (R$ 660). Se ninguém marcar, a equipe escolhe na hora de cobrar.</small></div>`;
+  const vpCampo = (cur = null, rot = "Quanto ela já pagou na análise? <i>(opcional)</i>") => `<div class="vp-campo"><span class="rot">${rot}</span><div class="pills vp-pills">${[250, 300, 220, 0].map(x => `<label class="pill"><input type="radio" name="valor_pago" value="${x}" ${cur != null && cur !== "" && +cur === x ? "checked" : ""}/><span>${{ 250: "250 Pix", 300: "300 cartão", 220: "220 kit 3", 0: "Não pagou" }[x]}</span></label>`).join("")}</div><small class="vp-hint">220 = kit de 3 análises (R$ 660). Se ninguém marcar, a equipe escolhe na hora de cobrar.</small></div>`;
   // Cobrar o complemento: sempre mostra o valor pago (escolhe aqui se a Dra. não informou) e a mensagem pronta
   function modalComplemento(id) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
-    const pinta = () => { const tx = msgPag(t, p), ok = VP[+t.valor_pago];
+    const pinta = () => { const tx = msgPag(t, p), ok = temVP(t);
       $("#compPrev").innerHTML = ok ? esc(tx).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(^|\s)_([^_\n]+)_/g, "$1<i>$2</i>") : "Escolha acima quanto ela já pagou.";
       const a = $("#compEnviar"); a.classList.toggle("desab", !ok); a.href = ok ? waTexto(p.telefone, tx) : "#"; };
     abrirModal(`<div class="sh-b"><div class="form">
       <p class="expl" style="margin:0"><b>${esc(p.nome)}</b> · falta complementar a nova consulta.</p>
-      ${vpCampo(t.valor_pago, t.valor_pago ? "Ela já pagou na análise (a Dra. informou)" : "Quanto ela já pagou na análise?")}
+      ${vpCampo(t.valor_pago, temVP(t) ? "Ela já pagou na análise (a Dra. informou)" : "Quanto ela já pagou na análise?")}
       <div class="campo"><span class="rot">Mensagem</span><div class="comp-prev" id="compPrev"></div></div>
       <a class="btn wa comp-env" id="compEnviar" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a></div></div>`, "sheet", "Cobrar complemento");
     $("#modalCard .vp-hint").remove();
     $("#modalCard").addEventListener("change", async e => { if (e.target.name !== "valor_pago") return; t.valor_pago = +e.target.value; pinta();
       try { await DB.alterar("tarefas", t.id, { valor_pago: t.valor_pago }); } catch (er) { toast("⚠️ " + er.message); } });
-    $("#compEnviar").addEventListener("click", e => { if (!VP[+t.valor_pago]) { e.preventDefault(); toast("Escolha quanto ela já pagou."); } });
+    $("#compEnviar").addEventListener("click", e => { if (!temVP(t)) { e.preventDefault(); toast("Escolha quanto ela já pagou."); } });
     pinta();
   }
   window.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-comp]"); if (!a) return; e.preventDefault(); e.stopPropagation(); modalComplemento(a.dataset.comp); }, true);
