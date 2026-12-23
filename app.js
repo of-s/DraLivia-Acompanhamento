@@ -2341,15 +2341,16 @@
 
   /* ---------- Mais, Avisos e Busca ---------- */
   /* ---------- Materiais (PDFs da Dra.), guardados no app, sem link público ---------- */
-  const nomeMat = n => n.replace(/\.pdf$/i, "").replace(/[-_]+/g, " ");
+  const NOMES_MAT = { "Cuidados-Saude-Feminina-Dra-Livia.pdf": "Cuidados com a saúde feminina", "Orientacoes-Dra-Livia.pdf": "Orientações para envio da lâmina" };
+  const nomeMat = n => NOMES_MAT[n] || n.replace(/\.pdf$/i, "").replace(/[-_]+/g, " ");
   const arqMat = n => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
   async function abrirMateriais() {
     if (!DB.materiais) { abrirModal(`<div class="sh-b"><div class="info">${ic("lock", "sm")}<span>Os PDFs ficam guardados só no app oficial (com login). Abra pelo app no celular.</span></div></div>`, "sheet", "Materiais"); return; }
     abrirModal(`<div class="sh-b"><p class="expl" style="margin:0 0 10px">Ficam guardados só aqui no app (sem link público). Abra ou envie o arquivo pelo WhatsApp.</p><div id="matLista"><div class="info">Carregando…</div></div>
-      <label class="btn pri mat-add">${ic("plus", "sm")}Adicionar PDF<input type="file" accept="application/pdf" id="matNovo" hidden/></label></div>`, "sheet", "Materiais");
+      <label class="btn pri mat-add">${ic("plus", "sm")}Adicionar PDF<input type="file" accept="application/pdf" id="matNovo" class="arq-oculto"/></label></div>`, "sheet", "Materiais");
     try { const fs = await DB.materiais.listar(); const el = $("#matLista"); if (!el) return;
       el.innerHTML = fs.length ? `<div class="group">${fs.map(f => `<div class="row mat-row"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("nf")}</span></div><div class="mid"><span class="nm">${esc(nomeMat(f.name))}</span><div class="st"><span>${f.metadata && f.metadata.size ? (f.metadata.size / 1048576).toFixed(1).replace(".", ",") + " MB · " : ""}atualizado ${quandoCurto(f.updated_at || f.created_at)}</span></div>
-        <div class="mat-bts"><button class="btn sm" data-action="matAbrir" data-n="${esc(f.name)}">Abrir</button><button class="btn sm wa" data-action="matEnviar" data-n="${esc(f.name)}">${ic("wa", "sm")}Enviar</button><label class="btn sm ghost">Trocar<input type="file" accept="application/pdf" data-mat-trocar="${esc(f.name)}" hidden/></label></div></div></div>`).join("")}</div>`
+        <div class="mat-bts"><button class="btn sm" data-action="matAbrir" data-n="${esc(f.name)}">Abrir</button><button class="btn sm wa" data-action="matEnviar" data-n="${esc(f.name)}">${ic("wa", "sm")}Enviar</button><label class="btn sm">Trocar<input type="file" accept="application/pdf" data-mat-trocar="${esc(f.name)}" class="arq-oculto"/></label></div></div></div>`).join("")}</div>`
         : `<div class="info">${ic("nf", "sm")}<span>Nenhum PDF ainda. Toque em <b>Adicionar PDF</b>.</span></div>`;
     } catch (e) { const el = $("#matLista"); if (el) el.innerHTML = `<div class="info">⚠️ ${esc(e.message)}</div>`; }
   }

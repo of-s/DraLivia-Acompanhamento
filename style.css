@@ -1662,8 +1662,8 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 a.row.clk { text-decoration: none; color: inherit; }
 a.row.clk .nm { color: var(--ink); }
 /* Materiais (PDFs) */
-.mat-row { flex-wrap: wrap; row-gap: 8px; }
-.mat-row .mid { min-width: 0; flex: 1; }
-.mat-bts { display: flex; gap: 6px; flex-basis: 100%; padding-left: 58px; }
-.mat-bts .btn { cursor: pointer; }
-.mat-add { margin-top: 14px; width: 100%; justify-content: center; cursor: pointer; }
+.row.mat-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 10px; }
+.mat-bts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mat-bts .btn { cursor: pointer; justify-content: center; white-space: nowrap; position: relative; overflow: hidden; }
+.arq-oculto { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none; overflow: hidden; clip: rect(0 0 0 0); margin: 0 !important; padding: 0 !important; border: 0 !important; }
+.mat-add { margin-top: 14px; width: 100%; justify-content: center; cursor: pointer; position: relative; overflow: hidden; }
