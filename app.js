@@ -63,7 +63,15 @@
   function supaDB() {
     const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
     const ck = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+    const mat = () => sb.storage.from("materiais"); // PDFs privados: só Dra. e Equipe (com login)
     return {
+      materiais: {
+        async listar() { return (ck(await mat().list("", { limit: 100, sortBy: { column: "name", order: "asc" } })) || []).filter(f => f.id); },
+        async url(n) { return ck(await mat().createSignedUrl(n, 600)).signedUrl; },
+        async baixar(n) { return ck(await mat().download(n)); },
+        async subir(n, f) { return ck(await mat().upload(n, f, { upsert: true, contentType: "application/pdf" })); },
+        async excluir(n) { return ck(await mat().remove([n])); }
+      },
       // Login por perfil (Dra. Lívia ou Equipe) com senha; a sessão vale 10 dias neste aparelho
       async sessao() {
         const { data } = await sb.auth.getSession(); if (!data.session) return null;
@@ -2332,6 +2340,33 @@
   }
 
   /* ---------- Mais, Avisos e Busca ---------- */
+  /* ---------- Materiais (PDFs da Dra.), guardados no app, sem link público ---------- */
+  const nomeMat = n => n.replace(/\.pdf$/i, "").replace(/[-_]+/g, " ");
+  const arqMat = n => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
+  async function abrirMateriais() {
+    if (!DB.materiais) { abrirModal(`<div class="sh-b"><div class="info">${ic("lock", "sm")}<span>Os PDFs ficam guardados só no app oficial (com login). Abra pelo app no celular.</span></div></div>`, "sheet", "Materiais"); return; }
+    abrirModal(`<div class="sh-b"><p class="expl" style="margin:0 0 10px">Ficam guardados só aqui no app (sem link público). Abra ou envie o arquivo pelo WhatsApp.</p><div id="matLista"><div class="info">Carregando…</div></div>
+      <label class="btn pri mat-add">${ic("plus", "sm")}Adicionar PDF<input type="file" accept="application/pdf" id="matNovo" hidden/></label></div>`, "sheet", "Materiais");
+    try { const fs = await DB.materiais.listar(); const el = $("#matLista"); if (!el) return;
+      el.innerHTML = fs.length ? `<div class="group">${fs.map(f => `<div class="row mat-row"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("nf")}</span></div><div class="mid"><span class="nm">${esc(nomeMat(f.name))}</span><div class="st"><span>${f.metadata && f.metadata.size ? (f.metadata.size / 1048576).toFixed(1).replace(".", ",") + " MB · " : ""}atualizado ${quandoCurto(f.updated_at || f.created_at)}</span></div>
+        <div class="mat-bts"><button class="btn sm" data-action="matAbrir" data-n="${esc(f.name)}">Abrir</button><button class="btn sm wa" data-action="matEnviar" data-n="${esc(f.name)}">${ic("wa", "sm")}Enviar</button><label class="btn sm ghost">Trocar<input type="file" accept="application/pdf" data-mat-trocar="${esc(f.name)}" hidden/></label></div></div></div>`).join("")}</div>`
+        : `<div class="info">${ic("nf", "sm")}<span>Nenhum PDF ainda. Toque em <b>Adicionar PDF</b>.</span></div>`;
+    } catch (e) { const el = $("#matLista"); if (el) el.innerHTML = `<div class="info">⚠️ ${esc(e.message)}</div>`; }
+  }
+  async function subirMaterial(file, nome) {
+    if (!file) return; if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { toast("Escolha um arquivo PDF"); return; }
+    toast("Enviando o PDF…"); try { await DB.materiais.subir(nome || arqMat(file.name), file); toast("PDF guardado ✓"); abrirMateriais(); } catch (e) { toast("⚠️ " + e.message); }
+  }
+  document.addEventListener("change", e => {
+    if (e.target.id === "matNovo") subirMaterial(e.target.files[0]);
+    else if (e.target.dataset && e.target.dataset.matTrocar) { if (confirm("Trocar este PDF pela nova versão?")) subirMaterial(e.target.files[0], e.target.dataset.matTrocar); }
+  });
+  async function enviarMaterial(n) {
+    try { const b = await DB.materiais.baixar(n), f = new File([b], n, { type: "application/pdf" });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nomeMat(n) }); return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = n; document.body.appendChild(a); a.click(); a.remove(); toast("PDF baixado ✓ · anexe no WhatsApp");
+    } catch (e) { if (e.name !== "AbortError") toast("⚠️ " + e.message); }
+  }
   const PAGINA_ATEND = "https://of-s.github.io/DraLivia-Acompanhamento/atendimento/";
   function abrirMais() {
     const c = contagens(), it = (tab, icon, label, n, ty) => `<div class="row clk" data-action="nav" data-tab="${tab}"><div class="ava ty-${ty}"><span class="av" style="background:var(--cb);color:var(--c)">${ic(icon)}</span></div><div class="mid"><span class="nm">${label}</span></div>${n ? `<span class="tag late">${n}</span>` : `<span class="chev">${ic("seta", "sm")}</span>`}</div>`;
@@ -2342,7 +2377,8 @@
         <button class="espiar-mais" data-action="espiar" data-v="contador"><span class="av" style="width:46px;height:46px;border-radius:50%;background:#1E7F78;color:#fff;display:grid;place-items:center;font-weight:800;flex:none">CT</span><span><b>Ver a tela do Contador</b><small>${nfPendentes().length ? `${nfPendentes().length} ${plural(nfPendentes().length, "nota", "notas")} para ele emitir` : "nada para ele emitir"} · só visualizar</small></span>${ic("seta", "sm")}</button>`}<div class="group">${it("rotina", "lista", "Rotina do dia", rotinaHoje().faltam, "con")}${ehDra() ? "" : it("central", "wa", "Central de atendimento", 0, "con") + it("ponto", "clock", "Ponto", 0, "duv")}<div class="row clk" data-action="envio"><div class="ava ty-lam"><span class="av" style="background:var(--cb);color:var(--c)">${ic("send")}</span></div><div class="mid"><span class="nm">Envio de kit</span><div class="st"><span>endereço para a paciente confirmar e para os Correios</span></div></div><span class="chev">${ic("seta", "sm")}</span></div><div class="row clk" data-action="nomesPlanilha"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("nf")}</span></div><div class="mid"><span class="nm">Nomes para a planilha</span><div class="st"><span>sugestão de paciente na coluna C da planilha de notas</span></div></div><span class="chev">${ic("seta", "sm")}</span></div>${it("demandas", "send", "Pedidos para a equipe", 0, "ret")}${it("notas", "nf", "Notas fiscais", nfFaltam().length + nfPendentes().length, "pag")}${it("relatorio", "graf", "Relatório de consultas", 0, "con")}${it("retornos", "ret", "Retornos 72h", c.retornos.n, "ret")}${it("duvidas", "duv", "Dúvidas", c.duvidas.n, "duv")}${it("pacotes", "box", "Pacotes de lâminas", 0, "pac")}${it("importar", "upload", "Importar do DS", 0, "con")}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="recuperacao"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">"Esqueci a senha" com autenticador</span><div class="st"><span>ativar para o perfil ${esc(S.eu || "")}</span></div></div><span class="chev">${ic("seta", "sm")}</span></div>` : ""}${MODO === "supabase" && !S.espiar ? `<div class="row clk" data-action="senha"><div class="ava ty-ret"><span class="av" style="background:var(--cb);color:var(--c)">${ic("lock")}</span></div><div class="mid"><span class="nm">Trocar senha</span><div class="st"><span>só do perfil ${esc(S.eu || "")}</span></div></div><span class="chev">${ic("seta", "sm")}</span></div>` : ""}<div class="row clk" data-action="frete"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("box")}</span></div><div class="mid"><span class="nm">Calcular frete</span><div class="st"><span>SuperFrete · só precisa do CEP</span></div></div><span class="chev">${ic("seta", "sm")}</span></div><div class="row clk" data-action="backup"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("baixar")}</span></div><div class="mid"><span class="nm">Cópia de segurança</span><div class="st"><span>baixa uma planilha com tudo · faça 1 vez por mês</span></div></div><span class="chev">${ic("seta", "sm")}</span></div>${MODO === "supabase" ? `<div class="row clk" data-action="sair"><div class="ava"><span class="av" style="background:var(--surface2);color:var(--muted)">${ic("x")}</span></div><div class="mid"><span class="nm">Sair</span><div class="st"><span>conectada como ${esc(S.eu)}</span></div></div><span class="chev">${ic("seta", "sm")}</span></div>` : ""}</div>
       ${MODO === "supabase" ? "" : secT("Mostrar o início como")}<div class="pills" ${MODO === "supabase" ? "hidden" : ""}>${[["equipe", "Equipe"], ["dra", "Dra. Lívia"]].map(([v, l]) => `<label class="pill"><input type="radio" name="visaoMais" value="${v}" ${(ehDra() ? "dra" : "equipe") === v ? "checked" : ""} data-action="visao" data-v="${v}"/><span>${ic(v === "dra" ? "dra" : "users", "sm")}${l}</span></label>`).join("")}</div>
       ${ehContador() ? "" : `${secT("Página para pacientes")}<div class="group"><a class="row clk" href="${PAGINA_ATEND}" target="_blank" rel="noopener"><div class="ava ty-duv"><span class="av" style="background:var(--cb);color:var(--c)">${ic("wa")}</span></div><div class="mid"><span class="nm">Página de atendimento</span><div class="st"><span>formulário da bio e do WhatsApp</span></div></div>${ic("seta", "sm")}</a>
-        <div class="row clk" data-action="copiarLinkAtend"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("send")}</span></div><div class="mid"><span class="nm">Copiar link da página</span><div class="st"><span>para mandar à paciente</span></div></div>${ic("seta", "sm")}</div></div>`}
+        <div class="row clk" data-action="copiarLinkAtend"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("send")}</span></div><div class="mid"><span class="nm">Copiar link da página</span><div class="st"><span>para mandar à paciente</span></div></div>${ic("seta", "sm")}</div>
+        <div class="row clk" data-action="materiais"><div class="ava ty-pag"><span class="av" style="background:var(--cb);color:var(--c)">${ic("nf")}</span></div><div class="mid"><span class="nm">Materiais (PDFs)</span><div class="st"><span>orientações e cuidados · só no app</span></div></div>${ic("seta", "sm")}</div></div>`}
       ${secT("Aparência")}<div class="pills tres">${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, l]) => `<label class="pill"><input type="radio" name="temaMais" value="${v}" ${S.tema === v ? "checked" : ""} data-action="tema" data-v="${v}"/><span>${l}</span></label>`).join("")}</div>
       ${MODO === "artefato" ? "" : `${secT("Ícone na tela do celular")}<div class="group">${S.instalar ? `<div class="row clk" data-action="instalar"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("plus")}</span></div><div class="mid"><span class="nm">Instalar o app</span><div class="st"><span>abre em tela cheia, como um aplicativo</span></div></div></div>` :
         `<div class="row"><div class="ava ty-con"><span class="av" style="background:var(--cb);color:var(--c)">${ic("upload")}</span></div><div class="mid"><span class="nm">No iPhone (Safari)</span><div class="st"><span>Compartilhar ⬆️ → "Tela de Início"</span></div></div></div>
@@ -2883,6 +2919,9 @@
       case "msgToggle": { const c = campoMsg(t), naFicha = !!el.closest(".jor-msg"); acao(async () => { await DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }); }, t[c] ? "Desmarcado · voltou para a etapa anterior" : "Mensagem enviada ✓ · aguardando retorno").then(() => { if (naFicha) modalFicha(t.paciente_id); }); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
       case "msgAgendar": modalMsgAgendar(id); break;
+      case "materiais": abrirMateriais(); break;
+      case "matAbrir": { const w = window.open("", "_blank"); DB.materiais.url(el.dataset.n).then(u => { if (w) w.location = u; else location.href = u; }).catch(er => { if (w) w.close(); toast("⚠️ " + er.message); }); break; }
+      case "matEnviar": enviarMaterial(el.dataset.n); break;
       case "copiarLinkAtend": copiarTexto(PAGINA_ATEND, "Link da página de atendimento copiado ✓"); break;
       case "avisarRecebidas": abrirModal(`<div class="sh-b"><div class="form">${cartaoRecebidas()}</div></div>`, "sheet", "Avisar lâmina recebida"); break;
       case "copiarPrev": { const f = el.closest("form"), tx = el.dataset.k === "2" ? textoMsgAg2(f) : textoMsgAg(f); if (tx) { copiarTexto(tx, (el.dataset.k === "2" ? "2ª mensagem" : "Mensagem") + " copiada ✓ · cole no WhatsApp"); el.classList.add("copiou"); setTimeout(() => el.classList.remove("copiou"), 900); } break; }

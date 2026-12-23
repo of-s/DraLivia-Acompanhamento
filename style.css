@@ -1661,3 +1661,9 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .pg-bts .btn { white-space: nowrap; }
 a.row.clk { text-decoration: none; color: inherit; }
 a.row.clk .nm { color: var(--ink); }
+/* Materiais (PDFs) */
+.mat-row { flex-wrap: wrap; row-gap: 8px; }
+.mat-row .mid { min-width: 0; flex: 1; }
+.mat-bts { display: flex; gap: 6px; flex-basis: 100%; padding-left: 58px; }
+.mat-bts .btn { cursor: pointer; }
+.mat-add { margin-top: 14px; width: 100%; justify-content: center; cursor: pointer; }

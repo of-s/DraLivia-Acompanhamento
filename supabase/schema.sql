@@ -319,3 +319,6 @@ alter table public.tarefas add column if not exists valor_pago numeric; -- quant
 
 -- motivo da nova consulta: "2meses" (padrão) ou "manutencao" (paciente em manutenção com lâmina alterada)
 alter table public.tarefas add column if not exists motivo_consulta text;
+
+-- PDFs da Dra. (orientações, cuidados): bucket privado "materiais", só livia/equipe com login
+-- (ver migração storage_materiais_privado)
