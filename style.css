@@ -1652,3 +1652,6 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 .pt-st { font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
 .pt-st.pend { color: var(--late); }
 @media (min-width: 960px) { .pt-tile { flex-direction: column; } }
+/* ficha: marcar/desmarcar "mensagem enviada" logo abaixo da jornada */
+.jor-msg { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin: 10px 2px 14px; }
+.jor-msg small { font-size: 12.5px; color: var(--muted); font-weight: 600; }

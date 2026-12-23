@@ -2868,7 +2868,7 @@
         const arr = notas(t).map((n, k) => k === i ? { ...n, texto: tx, editado_em: nowISO() } : n);
         try { await DB.alterar("tarefas", id, { comentarios: arr }); await carregar(); render(true); modalComentarios(id); toast("Comentário atualizado ✓"); } catch (er) { toast("⚠️ " + er.message); } break; }
       case "apToggle": { let m = false; try { m = localStorage.getItem("livia_ap_min") === "1"; localStorage.setItem("livia_ap_min", m ? "0" : "1"); } catch (er) { } render(true); break; }
-      case "msgToggle": { const c = campoMsg(t); acao(() => DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }), t[c] ? "Desmarcado" : "Mensagem enviada ✓ · aguardando retorno"); break; }
+      case "msgToggle": { const c = campoMsg(t), naFicha = !!el.closest(".jor-msg"); acao(async () => { await DB.alterar("tarefas", id, { [c]: t[c] ? null : nowISO() }); }, t[c] ? "Desmarcado · voltou para a etapa anterior" : "Mensagem enviada ✓ · aguardando retorno").then(() => { if (naFicha) modalFicha(t.paciente_id); }); break; }
       case "avisoRecebida": marcarAvisoRecebida(id); break;
       case "msgAgendar": modalMsgAgendar(id); break;
       case "avisarRecebidas": abrirModal(`<div class="sh-b"><div class="form">${cartaoRecebidas()}</div></div>`, "sheet", "Avisar lâmina recebida"); break;
@@ -3275,7 +3275,7 @@
       { n: "Agendada", feito: e === "feita", atual: e === "agendar", sub: e === "feita" ? dm(agendadaEm(t) || t.concluida_em) : e === "agendar" ? "falta agendar" : "" }
     ];
     return `<div class="jornada">${passos.map((p, i) => `<div class="pj ${p.feito ? "feito" : ""} ${p.atual ? "atual" : ""} ${p.alerta ? "alerta" : ""}">
-      <span class="pt">${p.feito ? ic("check", "xs") : i + 1}</span><b>${p.n}</b><small>${esc(p.sub)}</small></div>`).join(`<span class="lig"></span>`)}</div>`;
+      <span class="pt">${p.feito ? ic("check", "xs") : i + 1}</span><b>${p.n}</b><small>${esc(p.sub)}</small></div>`).join(`<span class="lig"></span>`)}</div>${t.tipo === "acompanhamento" && t.status !== "concluida" && (e === "agendar" || e === "pagar") ? `<div class="jor-msg">${botaoMsg(t)}<small>${t[campoMsg(t)] ? "marcou sem querer? toque para desmarcar" : "toque quando enviar a mensagem"}</small></div>` : ""}`;
   }
 
   // Resumo dos últimos 7 dias (gráfico de barras + números)
