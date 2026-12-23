@@ -652,7 +652,12 @@
   const CONSULTA_PIX = 620, CONSULTA_CARTAO = 690, rs2 = n => n.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
   const VP = { 250: "R$ 250 no Pix", 300: "R$ 300 no cartão", 220: "R$ 220 · kit de 3", 0: "não pagou nada" };
   const temVP = t => t.valor_pago != null && t.valor_pago !== "" && VP[+t.valor_pago] != null;
-  const msgPag = (t, p) => { const pg = temVP(t) ? +t.valor_pago : 250, base = pg === 300 ? 250 : pg;
+  // motivo da nova consulta: mais de 2 meses (padrão) ou paciente em manutenção com lâmina alterada
+  const MOTIVO_2M = "Como sua última consulta foi há mais de 2 meses, a Dra. precisa de uma *nova consulta on-line* para fazer a análise.";
+  const MOTIVO_MAN = "Como você está em *manutenção* e sua lâmina veio com *alteração*, a Dra. precisa de uma *nova consulta on-line* para avaliar e ajustar o seu tratamento.";
+  const comMotivo = (t, tx) => t.motivo_consulta === "manutencao" ? tx.replace(MOTIVO_2M, MOTIVO_MAN) : tx;
+  const msgPag = (t, p) => comMotivo(t, msgPag0(t, p));
+  const msgPag0 = (t, p) => { const pg = temVP(t) ? +t.valor_pago : 250, base = pg === 300 ? 250 : pg;
     if (t.pagamento === "pendente_complemento" && pg === 0) return MSG.complemento_zero.replace("{nome}", primeiroNome(p.nome));
     const info = pg === 300 ? "\n_No Pix abatemos R$ 250, o valor da análise. Os R$ 50 a mais foram a taxa do cartão._\n"
       : pg === 220 ? "\n_Seu kit de 3 análises (R$ 660) sai R$ 220 cada._\n" : "";
@@ -661,18 +666,22 @@
   // Cobrar o complemento: sempre mostra o valor pago (escolhe aqui se a Dra. não informou) e a mensagem pronta
   function modalComplemento(id) {
     const t = S.tarefas.find(x => x.id === id); if (!t) return; const p = pac(t.paciente_id);
-    const pinta = () => { const tx = msgPag(t, p), ok = temVP(t);
+    const comp = t.pagamento === "pendente_complemento";
+    const pinta = () => { const tx = msgPag(t, p), ok = !comp || temVP(t);
       $("#compPrev").innerHTML = ok ? esc(tx).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(^|\s)_([^_\n]+)_/g, "$1<i>$2</i>") : "Escolha acima quanto ela já pagou.";
       const a = $("#compEnviar"); a.classList.toggle("desab", !ok); a.href = ok ? waTexto(p.telefone, tx) : "#"; };
     abrirModal(`<div class="sh-b"><div class="form">
-      <p class="expl" style="margin:0"><b>${esc(p.nome)}</b> · falta complementar a nova consulta.</p>
-      ${vpCampo(t.valor_pago, temVP(t) ? "Ela já pagou na análise (a Dra. informou)" : "Quanto ela já pagou na análise?")}
+      <p class="expl" style="margin:0"><b>${esc(p.nome)}</b> · ${comp ? "falta complementar a nova consulta." : "falta pagar a nova consulta."}</p>
+      ${comp ? vpCampo(t.valor_pago, temVP(t) ? "Ela já pagou na análise (a Dra. informou)" : "Quanto ela já pagou na análise?") : ""}
+      <div class="campo"><span class="rot">Por que precisa de nova consulta?</span><div class="pills vp-pills mot-pills">${[["2meses", "Mais de 2 meses"], ["manutencao", "Manutenção · lâmina alterada"]].map(([v, l]) => `<label class="pill"><input type="radio" name="motivo_consulta" value="${v}" ${(t.motivo_consulta || "2meses") === v ? "checked" : ""}/><span>${l}</span></label>`).join("")}</div></div>
       <div class="campo"><span class="rot">Mensagem</span><div class="comp-prev" id="compPrev"></div></div>
-      <a class="btn wa comp-env" id="compEnviar" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a></div></div>`, "sheet", "Cobrar complemento");
-    $("#modalCard .vp-hint").remove();
-    $("#modalCard").addEventListener("change", async e => { if (e.target.name !== "valor_pago") return; t.valor_pago = +e.target.value; pinta();
+      <a class="btn wa comp-env" id="compEnviar" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a></div></div>`, "sheet", comp ? "Cobrar complemento" : "Cobrar nova consulta");
+    $("#modalCard .vp-hint")?.remove();
+    $("#modalCard").addEventListener("change", async e => { if (e.target.name === "motivo_consulta") { t.motivo_consulta = e.target.value; pinta();
+        try { await DB.alterar("tarefas", t.id, { motivo_consulta: t.motivo_consulta }); } catch (er) { toast("⚠️ " + er.message); } return; }
+      if (e.target.name !== "valor_pago") return; t.valor_pago = +e.target.value; pinta();
       try { await DB.alterar("tarefas", t.id, { valor_pago: t.valor_pago }); } catch (er) { toast("⚠️ " + er.message); } });
-    $("#compEnviar").addEventListener("click", e => { if (!temVP(t)) { e.preventDefault(); toast("Escolha quanto ela já pagou."); } });
+    $("#compEnviar").addEventListener("click", e => { if (comp && !temVP(t)) { e.preventDefault(); toast("Escolha quanto ela já pagou."); } });
     pinta();
   }
   window.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-comp]"); if (!a) return; e.preventDefault(); e.stopPropagation(); modalComplemento(a.dataset.comp); }, true);
@@ -895,7 +904,7 @@
       } else if (et === "pagar") {
         st = `<span>lâmina chegou ${dm(laminaEm(t))}</span>`;
         acts = (p.telefone ? `<a class="btn wa-ver ic-only" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener" title="Ver conversa" aria-label="Ver conversa no WhatsApp">${ic("wa")}</a>` +
-          `<a class="btn wa-ag ic-only" ${t.pagamento === "pendente_complemento" ? `data-comp="${t.id}"` : ""} href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
+          `<a class="btn wa-ag ic-only" ${/^pendente_(complemento|consulta)$/.test(t.pagamento) ? `data-comp="${t.id}"` : ""} href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener" title="Cobrar no WhatsApp" aria-label="Cobrar no WhatsApp">${ic("pag")}</a>` : "") + acao("Pagou", "pago", "check", true);
         if (t.descricao) extra = `<div class="txt">${esc(t.descricao)}</div>`;
       } else if (et === "analise" || et === "liberar") {
         // pagamento ok: agora é com a Dra. (retorno da análise ou informar a data)
@@ -987,7 +996,7 @@
     let foco = "";
     if (atual) {
       const ps = passo(atual), p = pac(atual.paciente_id), i = fila.indexOf(atual);
-      const wa = !S.espiar && ps.waCobrar && p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a><a class="btn wa-ag foco-wa2" ${atual.pagamento === "pendente_complemento" ? `data-comp="${atual.id}"` : ""} href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener">${ic("pag", "sm")}${atual.cobrado_em ? "Cobrar de novo" : "Cobrar"}</a>`
+      const wa = !S.espiar && ps.waCobrar && p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a><a class="btn wa-ag foco-wa2" ${/^pendente_(complemento|consulta)$/.test(atual.pagamento) ? `data-comp="${atual.id}"` : ""} href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener">${ic("pag", "sm")}${atual.cobrado_em ? "Cobrar de novo" : "Cobrar"}</a>`
         : S.espiar && p.telefone ? `<a class="btn wa foco-wa" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa")}WhatsApp</a>` : ps.waAcao ? (p.telefone ? `<a class="btn wa-ver foco-wa2" href="${waTexto(p.telefone, "")}" target="_blank" rel="noopener">${ic("wa", "sm")}Conversa</a>` : "") + `<button class="btn wa-ag foco-wa2" data-action="msgAgendar" data-id="${atual.id}">${ic("cal", "sm")}Agendar</button>`
         : p.telefone ? `<a class="btn wa ic-only foco-wa" href="${waTexto(p.telefone, ps.wa)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic("wa")}</a>` : "";
       const novoFoco = S.focoAnt !== atual.id || S.focoChega; S.focoAnt = atual.id; S.focoChega = false; S.focoFila = fila.map(t => t.id);
@@ -1094,7 +1103,7 @@
         return `<div class="ap-it"><button class="ap-nm" data-action="ficha" data-id="${p.id}">${esc(p.nome)}</button>
           <div class="ap-falta">${esc(PAG[t.pagamento] || "Pagamento pendente")}</div>
           <small>${laminaEm(t) ? "lâmina chegou " + dm(laminaEm(t)) : ""}${t.lamina_info_em ? ` · registrado ${quem ? quem + " " : ""}${quandoCurto(t.lamina_info_em)}` : ""}</small>
-          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" ${t.pagamento === "pendente_complemento" ? `data-comp="${t.id}"` : ""} href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
+          <div class="ap-bts">${temTel(p) ? `<a class="btn wa sm" ${/^pendente_(complemento|consulta)$/.test(t.pagamento) ? `data-comp="${t.id}"` : ""} href="${waTexto(p.telefone, msgPag(t, p))}" target="_blank" rel="noopener">${ic("wa", "sm")}Cobrar no WhatsApp</a>` : ""}<button class="btn sm" data-action="pendVista" data-k="${chavePend(t)}">${ic("check", "sm")}Ok, vi</button></div></div>`; }).join("")}
       ${pedirAviso ? `<button class="lnk ap-notif" data-action="ativarAvisos">${ic("sino", "xs")}Avisar também com notificação neste aparelho</button>` : ""}</section>`;
   }
   // quando chega uma pendência nova ao vivo (a Dra. registrou agora), avisa na hora

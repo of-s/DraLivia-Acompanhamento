@@ -316,3 +316,6 @@ end $$;
 -- cadastros juntados (mescla): finais de celular que a importação deve tratar como esta paciente
 alter table public.pacientes add column if not exists mesclados text[];
 alter table public.tarefas add column if not exists valor_pago numeric; -- quanto a paciente já pagou na análise (220/250): a mensagem de complemento usa a diferença
+
+-- motivo da nova consulta: "2meses" (padrão) ou "manutencao" (paciente em manutenção com lâmina alterada)
+alter table public.tarefas add column if not exists motivo_consulta text;

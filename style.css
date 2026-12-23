@@ -1655,3 +1655,4 @@ form:not(:has([value="pendente_complemento"]:checked)) .vp-campo { display: none
 /* ficha: marcar/desmarcar "mensagem enviada" logo abaixo da jornada */
 .jor-msg { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin: 10px 2px 14px; }
 .jor-msg small { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.mot-pills .pill span { white-space: normal; line-height: 1.2; text-align: center; }
