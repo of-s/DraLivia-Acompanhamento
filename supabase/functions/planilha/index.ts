@@ -98,8 +98,8 @@ Deno.serve(async (req) => {
     try { pl = JSON.parse(txt); } catch { return json({ erro: "A planilha não respondeu direito. Confira se o Apps Script está publicado (Implantar → App da Web, acesso: qualquer pessoa)." }, 502); }
     if (pl.erro || !Array.isArray(pl.linhas)) return json({ erro: "Planilha: " + (pl.erro || "resposta inesperada") }, 502);
     // guarda a última leitura (tabela privada, sem acesso pelo site) para conferir depois o que veio de cada aba
-    await rest("config_privada?on_conflict=chave", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ chave: "planilha_ultima_leitura", valor: JSON.stringify({ abas: pl.abas || null, linhas: pl.linhas }), atualizado_em: new Date().toISOString() }) }).catch(() => null);
+    await rest("planilha_leitura?on_conflict=id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ id: 1, dados: { abas: pl.abas || null, linhas: pl.linhas }, lida_em: new Date().toISOString() }) }).catch(() => null);
 
     const notas: Nota[] = await todos<Nota>("notas?select=id,nome,procedimento,valor,data_consulta,status,numero_nf,paciente_id,nome_planilha&order=id");
     const pacs: { id: string; nome: string }[] = await todos<{ id: string; nome: string }>("pacientes?select=id,nome&order=id");

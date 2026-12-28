@@ -322,3 +322,5 @@ alter table public.tarefas add column if not exists motivo_consulta text;
 
 -- PDFs da Dra. (orientações, cuidados): bucket privado "materiais", só livia/equipe com login
 -- (ver migração storage_materiais_privado)
+-- planilha_leitura: última leitura da planilha de NF (só a função "planilha" grava/lê; sem acesso pelo site)
+-- create table planilha_leitura (id int primary key default 1, dados jsonb not null, lida_em timestamptz not null default now()); RLS ligado, só service_role.
