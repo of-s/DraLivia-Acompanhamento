@@ -1672,7 +1672,9 @@
     return [...out, ...extrasNF(n)];
   }
   // não seguram a nota, mas a equipe cobra junto: e-mail e data de nascimento (da nota ou da ficha)
-  const extrasNF = n => { const p = (n.paciente_id && pac(n.paciente_id)) || {}; return [[n.email || p.email, "E-mail"], [n.nascimento || p.nascimento, "Data de nascimento"]].filter(x => !x[0]).map(x => x[1]); };
+  // não seguram a nota (ela já vai para o contador), mas continuam sendo cobradas da paciente: e-mail, nascimento e o resto do endereço
+  const extrasNF = n => { const p = (n.paciente_id && pac(n.paciente_id)) || {}, v = k => n[k] || p[k];
+    return [[v("email"), "E-mail"], [v("nascimento"), "Data de nascimento"], [so(v("cep")).length === 8, "CEP"], [v("rua"), "Rua"], [v("numero"), "Número da casa (ou do prédio)"], [v("bairro"), "Bairro"], [v("uf"), "Estado"]].filter(x => !x[0]).map(x => x[1]); };
   // pagou (sinal/consulta) mas ainda não tem data: espera a lâmina chegar para agendar
   const nfSemData = () => S.notas.filter(n => n.status === "pendente" && !n.data_consulta && !ehAnaliseNF(n)).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
   // só falta a data da consulta: não é coisa para cobrar da paciente
@@ -1884,7 +1886,7 @@
     let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : k === "antigas" ? ANT : E;
     if (q) arr = filtraBuscaNF(arr);
     const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis a partir da data da consulta (na análise, do pagamento)." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis a partir da data da consulta).",
-      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail ou data de nascimento. As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número (inclui as da planilha). Busque pelo nome da paciente ou pelo nº da nota.",
+      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail, nascimento ou endereço (CEP, rua, número, bairro, estado). As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número (inclui as da planilha). Busque pelo nome da paciente ou pelo nº da nota.",
       antigas: cont ? "Notas de antes de outubro/2026, separadas do dia a dia. Já têm todos os dados e também precisam ser emitidas." : "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
       semdata: "Pagaram (sinal ou consulta) e estão esperando a lâmina chegar para agendar. Quando marcar a consulta, toque em Atualizar dados e coloque a data: aí a nota segue para o contador." };
     return `<div class="narrow">${cont ? painelContador() : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button>${S.espiar ? "" : `<button class="btn" data-action="planilhaNF" title="Traz para o app as notas e pedidos lançados na planilha do Google">${ic("reabrir", "sm")}Atualizar com a planilha</button>`}</div>`}
@@ -1893,7 +1895,7 @@
       <button class="btn" data-action="baixarNFmenu">${ic("baixar", "sm")}Baixar</button></div>
       <p class="expl">${TXT[k]}</p>
       ${arr.length && k === "antigas" ? [["Faltam dados", arr.filter(n => faltaNF(n).length), !cont], ["Com o contador", arr.filter(n => !faltaNF(n).length), false]].filter(g => g[1].length).map(([t, g, ag]) => [t, ag ? umaPorPessoaNF(g) : g, ag]).map(([t, g, ag]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(n => linhaNF(n, ag)).join("")}</div>`).join("")
-        : arr.length && k === "faltam" ? [["Faltam dados da nota", arr.filter(n => faltaNF(n).length)], ["Já com o contador · só cobrar e-mail ou nascimento", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, umaPorPessoaNF(g).sort((a, b) => !!cobradoPessoaNF(a) - !!cobradoPessoaNF(b))]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(n => linhaNF(n, true)).join("")}</div>`).join("")
+        : arr.length && k === "faltam" ? [["Faltam dados da nota", arr.filter(n => faltaNF(n).length)], ["Já com o contador · cobrar e-mail, nascimento ou endereço", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, umaPorPessoaNF(g).sort((a, b) => !!cobradoPessoaNF(a) - !!cobradoPessoaNF(b))]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(n => linhaNF(n, true)).join("")}</div>`).join("")
         : arr.length && k === "emitidas" ? (() => { const G = gruposEmit(arr), mx = q ? G.length : 40; return `<div class="nf-lista">${G.slice(0, mx).map(caixaEmit).join("")}</div>${G.length > mx ? `<p class="expl nf-mais">Mostrando as ${mx} pacientes com notas mais recentes (de ${G.length}). Para achar uma mais antiga, busque pelo nome, nº da nota ou CPF.</p>` : ""}`; })()
         : arr.length ? `<div class="nf-lista">${arr.map(n => linhaNF(n)).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
