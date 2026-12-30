@@ -1697,11 +1697,15 @@
   const rotuloNF = p => { p = p || ""; return /^an[áa]lise/i.test(p) ? "Análise de lâmina" : /^sinal/i.test(p) ? "Sinal da consulta" : /telemedicina/i.test(p) ? "Consulta on-line" : /kit/i.test(p) ? "Consulta + kit coleta" : /microsc/i.test(p) ? "Consulta + análise de lâmina" : /^consulta/i.test(p) ? "Consulta ginecológica" : /não informado/i.test(p) ? "Atendimento" : p; };
   const emitidasDaPessoa = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
     return S.notas.filter(x => x.status === "emitida" && (x.id === n.id || (n.paciente_id && x.paciente_id === n.paciente_id) || (c && so(x.cpf) === c) || norm(x.nome) === k)).sort((a, b) => refNF(a).localeCompare(refNF(b))); };
-  function msgNotasEmit(arr) {
+  function msgNotasEmit(arr, pend) {
+    pend = pend || [];
     arr = [...arr].sort((a, b) => refNF(a).localeCompare(refNF(b)) || (parseInt(numNF(a.numero_nf)) || 0) - (parseInt(numNF(b.numero_nf)) || 0)); // pela data, da mais antiga para a mais nova
-    const pns = [...new Set(arr.map(n => norm(primeiroNome(n.nome))))], pn = pns.length === 1 ? primeiroNome(arr[0].nome) : "";
+    const pns = [...new Set([...arr, ...pend].map(n => norm(primeiroNome(n.nome))))], pn = pns.length === 1 ? primeiroNome((arr[0] || pend[0]).nome) : "";
     const lin = n => `🧾 *NF ${numNF(n.numero_nf) || "—"}*\n${/^an[áa]lise/i.test(n.procedimento || "") ? "🔬 " : ""}_${rotuloNF(n.procedimento)}_${n.data_consulta || totalNF(n) ? "\n" + [n.data_consulta && "📅 " + dataBR(n.data_consulta), totalNF(n) && "💳 " + reaisNF(totalNF(n))].filter(Boolean).join("\n") : ""}`;
-    return `Olá${pn ? ", *" + pn + "*" : ""}! 😊\n${arr.length === 1 ? "Segue a *nota fiscal* emitida" : `Seguem as *${arr.length} notas fiscais* emitidas`}${pn ? " em seu nome" : ""}:\n\n${arr.map(lin).join("\n\n")}\n\n_Qualquer dúvida, é só chamar!_`;
+    const linP = n => `⏳ ${/^an[áa]lise/i.test(n.procedimento || "") ? "🔬 " : ""}_${rotuloNF(n.procedimento)}_${n.data_consulta || totalNF(n) ? "\n" + [n.data_consulta && "📅 " + dataBR(n.data_consulta), totalNF(n) && "💳 " + reaisNF(totalNF(n))].filter(Boolean).join("\n") : ""}`;
+    const pedir = [...new Set(pend.flatMap(pedidoPaciente))], trava = pend.some(n => faltaNF(n).length);
+    const blocoP = pend.length ? `${arr.length ? "\n\n" : "\n"}⚠️ *Identificamos ${pend.length === 1 ? "1 pendência" : pend.length + " pendências"}:*\n\n${pend.map(linP).join("\n\n")}\n\n${trava ? `Para emitir, preciso que você me envie: *${listaE(pedir)}*.` : `${pend.length === 1 ? "Essa nota já está em emissão e te envio assim que ficar pronta. 💜" : "Essas notas já estão em emissão e te envio assim que ficarem prontas. 💜"}${pedir.length ? `\nPara completar seu cadastro, me envie também: *${listaE(pedir)}*.` : ""}`}` : "";
+    return `Olá${pn ? ", *" + pn + "*" : ""}! 😊${arr.length ? `\n${arr.length === 1 ? "Segue a *nota fiscal* emitida" : `Seguem as *${arr.length} notas fiscais* emitidas`}${pn ? " em seu nome" : ""}:\n\n${arr.map(lin).join("\n\n")}` : ""}${blocoP}\n\n_Qualquer dúvida, é só chamar!_`;
   }
   // emitidas: uma caixinha por pessoa, com todas as notas dela dentro
   function gruposEmit(arr) {
@@ -1709,11 +1713,14 @@
     const G = new Map(); for (const n of arr) { const key = n.paciente_id || pidNome[norm(n.nome)] || "n:" + norm(n.nome); if (!G.has(key)) G.set(key, []); G.get(key).push(n); }
     return [...G.values()].map(g => g.sort((a, b) => refNF(a).localeCompare(refNF(b)) || (parseInt(numNF(a.numero_nf)) || 0) - (parseInt(numNF(b.numero_nf)) || 0))); // pela data, da mais antiga para a mais nova
   }
-  function caixaEmit(g) {
-    const n0 = g.find(n => n.paciente_id) || g[0], nome = (n0.paciente_id && (pac(n0.paciente_id) || {}).nome) || n0.nome, cont = ehContador();
-    const tel = g.map(telNF).find(Boolean), h = !cont && tel ? waTexto(tel, msgNotasEmit(g)) : "", ids = g.map(n => n.id).join(",");
-    return `<div class="nf-grp"><div class="nf-c-top">${av(nome)}<div class="nf-c-nm"><b>${esc(nome)}</b><small>${g.length === 1 ? "1 nota emitida" : `${g.length} notas emitidas`}</small></div><span class="nf-grp-q" title="${g.length} ${g.length === 1 ? "nota" : "notas"}">${g.length}</span></div>
+  function caixaEmit(g, comPend) {
+    // aba "Todas": g traz emitidas e pendentes da pessoa; as pendentes vão embaixo
+    const pend0 = comPend ? g.filter(n => n.status === "pendente") : []; g = g.filter(n => n.status === "emitida");
+    const n0 = [...g, ...pend0].find(n => n.paciente_id) || g[0] || pend0[0], nome = (n0.paciente_id && (pac(n0.paciente_id) || {}).nome) || n0.nome, cont = ehContador();
+    const pend = cont ? [] : pend0, todos = [...g, ...pend], tel = todos.map(telNF).find(Boolean), h = !cont && tel ? waTexto(tel, msgNotasEmit(g, pend)) : "", ids = todos.map(n => n.id).join(",");
+    return `<div class="nf-grp"><div class="nf-c-top">${av(nome)}<div class="nf-c-nm"><b>${esc(nome)}</b><small>${[g.length && (g.length === 1 ? "1 nota emitida" : `${g.length} notas emitidas`), pend0.length && (pend0.length === 1 ? "1 pendente" : pend0.length + " pendentes")].filter(Boolean).join(" · ")}</small></div><span class="nf-grp-q" title="${g.length + pend0.length} notas">${g.length + pend0.length}</span></div>
       <div class="nf-grp-l">${g.map(n => `<button class="nf-grp-i" data-action="verNota" data-id="${n.id}"><b>NF ${esc(numNF(n.numero_nf) || "—")}</b><span>${esc(rotuloNF(n.procedimento))}</span><small>${n.data_consulta ? dataBR(n.data_consulta) : "sem data"}</small><em>${totalNF(n) ? reaisNF(totalNF(n)) : ""}</em></button>`).join("")}</div>
+      ${pend.length ? `<div class="nf-grp-pt">${ic("clock", "xs")}${pend.length === 1 ? "1 pendência" : pend.length + " pendências"}</div><div class="nf-grp-l">${pend.map(n => { const st = faltaNF(n).length ? "faltam dados da nota" : extrasNF(n).length ? "com o contador · cobrar cadastro" : "com o contador"; return `<button class="nf-grp-i nf-grp-pend" data-action="verNota" data-id="${n.id}"><b>Pendente</b><span>${esc(rotuloNF(n.procedimento))}</span><small>${n.data_consulta ? dataBR(n.data_consulta) : "sem data"}${" · " + st}</small><em>${totalNF(n) ? reaisNF(totalNF(n)) : ""}</em></button>`; }).join("")}</div>` : ""}
       ${cont ? "" : `<div class="nf-env-b nf-grp-b"><button class="btn sm" data-action="copiarIdsEmit" data-ids="${ids}">${ic("lista", "sm")}Copiar mensagem</button>${h ? `<a class="btn wa-ag sm" href="${esc(h)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div>`}</div>`;
   }
   // prévia do "Atualizar com a planilha": mostra o que vai mudar antes de gravar
@@ -1882,13 +1889,13 @@
     // as anteriores a outubro ficam numa aba só delas (para todos; o contador vê só as que já têm todos os dados)
     const F = nfFaltam().filter(nova), P = nfPendentes().filter(nova), X = cont ? [] : nfSoCobrar().filter(nova), SD = cont ? [] : nfSemData().filter(nova), Fc = F.filter(n => !soFaltaData(n));
     const ANT = cont ? nfPendAnt() : S.notas.filter(n => n.status === "pendente" && antigaNF(n)).sort((a, b) => refNF(a).localeCompare(refNF(b)));
-    const abas = cont ? [["emitir", "Para emitir", P.length], ["antigas", "Anteriores a outubro", ANT.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "A cobrar", Fc.length + X.length], ["semdata", "Aguardando consulta", SD.length], ["emitidas", "Emitidas", null], ["antigas", "Anteriores a outubro", ANT.length]];
+    const abas = cont ? [["emitir", "Para emitir", P.length], ["antigas", "Anteriores a outubro", ANT.length], ["emitidas", "Emitidas", null]] : [["emitir", "Com o contador", P.length], ["faltam", "A cobrar", Fc.length + X.length], ["semdata", "Aguardando consulta", SD.length], ["emitidas", "Emitidas", null], ["todas", "Todas", null], ["antigas", "Anteriores a outubro", ANT.length]];
     if (!abas.some(a => a[0] === S.f.nf)) S.f.nf = !cont && F.length && !P.length ? "faltam" : "emitir";
     const k = S.f.nf, q = norm(S.f.nfBusca || "");
-    let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : k === "antigas" ? ANT : E;
+    let arr = k === "emitir" ? P : k === "faltam" ? [...Fc, ...X] : k === "semdata" ? SD : k === "antigas" ? ANT : k === "todas" ? S.notas.filter(n => n.status === "emitida" || n.status === "pendente").sort((a, b) => refNF(b).localeCompare(refNF(a))) : E;
     if (q) arr = filtraBuscaNF(arr);
     const TXT = { emitir: cont ? "Toque na paciente para ver os dados, copiar a descrição e informar o número da nota. Prazo: 48 horas úteis a partir da data da consulta (na análise, do pagamento)." : "Pedidos completos, esperando o contador emitir (prazo de 48 horas úteis a partir da data da consulta).",
-      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail, nascimento ou endereço (CEP, rua, número, bairro, estado). As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número (inclui as da planilha). Busque pelo nome da paciente ou pelo nº da nota.",
+      faltam: "Tudo o que precisa cobrar da paciente. As de cima ainda não foram para o contador (faltam dados da nota); as do fim já estão com o contador e só falta e-mail, nascimento ou endereço (CEP, rua, número, bairro, estado). As anteriores a outubro ficam na última aba.", emitidas: "Notas já emitidas, com o número (inclui as da planilha). Busque pelo nome da paciente ou pelo nº da nota.", todas: "Tudo de cada paciente: as notas emitidas e, embaixo, as pendentes. A mensagem leva as duas partes.",
       antigas: cont ? "Notas de antes de outubro/2026, separadas do dia a dia. Já têm todos os dados e também precisam ser emitidas." : "Notas pendentes de antes de outubro/2026, separadas do dia a dia. As que já têm todos os dados estão com o contador; as outras ainda precisam de dados.",
       semdata: "Pagaram (sinal ou consulta) e estão esperando a lâmina chegar para agendar. Quando marcar a consulta, toque em Atualizar dados e coloque a data: aí a nota segue para o contador." };
     return `<div class="narrow">${cont ? painelContador() : `<div class="page-acts"><button class="btn pri" data-action="pedirNota">${ic("nf", "sm")}Pedir nota fiscal</button>${S.espiar ? "" : `<button class="btn" data-action="planilhaNF" title="Traz para o app as notas e pedidos lançados na planilha do Google">${ic("reabrir", "sm")}Atualizar com a planilha</button>`}</div>`}
@@ -1898,7 +1905,7 @@
       <p class="expl">${TXT[k]}</p>
       ${arr.length && k === "antigas" ? [["Faltam dados", arr.filter(n => faltaNF(n).length), !cont], ["Com o contador", arr.filter(n => !faltaNF(n).length), false]].filter(g => g[1].length).map(([t, g, ag]) => [t, ag ? umaPorPessoaNF(g) : g, ag]).map(([t, g, ag]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(n => linhaNF(n, ag)).join("")}</div>`).join("")
         : arr.length && k === "faltam" ? [["Faltam dados da nota", arr.filter(n => faltaNF(n).length)], ["Já com o contador · cobrar e-mail, nascimento ou endereço", arr.filter(n => !faltaNF(n).length)]].filter(g => g[1].length).map(([t, g]) => [t, umaPorPessoaNF(g).sort((a, b) => !!cobradoPessoaNF(a) - !!cobradoPessoaNF(b))]).map(([t, g]) => `<div class="sec-t">${t}<span class="q">${g.length}</span></div><div class="nf-lista">${g.map(n => linhaNF(n, true)).join("")}</div>`).join("")
-        : arr.length && k === "emitidas" ? (() => { const G = gruposEmit(arr), mx = q ? G.length : 40; return `<div class="nf-lista">${G.slice(0, mx).map(caixaEmit).join("")}</div>${G.length > mx ? `<p class="expl nf-mais">Mostrando as ${mx} pacientes com notas mais recentes (de ${G.length}). Para achar uma mais antiga, busque pelo nome, nº da nota ou CPF.</p>` : ""}`; })()
+        : arr.length && (k === "emitidas" || k === "todas") ? (() => { const G = gruposEmit(arr), mx = q ? G.length : 40; return `<div class="nf-lista">${G.slice(0, mx).map(g => caixaEmit(g, k === "todas")).join("")}</div>${G.length > mx ? `<p class="expl nf-mais">Mostrando as ${mx} pacientes com notas mais recentes (de ${G.length}). Para achar uma mais antiga, busque pelo nome, nº da nota ou CPF.</p>` : ""}`; })()
         : arr.length ? `<div class="nf-lista">${arr.map(n => linhaNF(n)).join("")}</div>` : `<div class="group">${vazio(k === "emitidas" ? "Nenhuma nota emitida ainda" : k === "faltam" ? "Nada para cobrar ✨" : k === "semdata" ? "Nenhuma paciente esperando data de consulta ✨" : k === "antigas" ? "Nenhuma nota pendente de antes de outubro ✨" : "Nada para emitir agora ✨", "", "nf", k !== "emitidas")}</div>`}</div>`;
   }
   const campoNF = (rot, v, copia = true) => v ? `<div class="nf-f"><span>${rot}</span><b>${esc(v)}</b>${copia ? `<button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(v)}">copiar</button>` : ""}</div>` : "";
@@ -2898,8 +2905,8 @@
           .then(() => { if (feitas == null) { el.disabled = false; el.textContent = "Atualizar os marcados"; return; } toast(feitas ? `${feitas} ${feitas === 1 ? "importada" : "importadas"} da planilha ✓` : "Sem importação · tá tudo atualizado ✓"); }); break; }
       case "copiarNF": copiarTexto(el.dataset.v, "Copiado ✓"); break;
       case "copiarNotasEmit": { const n = S.notas.find(x => x.id === id); if (n) copiarTexto(msgNotasEmit(emitidasDaPessoa(n)), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
-      case "copiarIdsEmit": { const ids = (el.dataset.ids || "").split(","), arr = S.notas.filter(n => ids.includes(n.id)).sort((a, b) => refNF(a).localeCompare(refNF(b)));
-        if (arr.length) copiarTexto(msgNotasEmit(arr), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
+      case "copiarIdsEmit": { const ids = (el.dataset.ids || "").split(","), sel = S.notas.filter(n => ids.includes(n.id)).sort((a, b) => refNF(a).localeCompare(refNF(b))), arr = sel.filter(n => n.status === "emitida");
+        if (sel.length) copiarTexto(msgNotasEmit(arr, sel.filter(n => n.status === "pendente")), "Mensagem copiada ✓ · cole no WhatsApp da paciente"); break; }
       case "valorConferidoNF": { const n = S.notas.find(x => x.id === id); if (!n) break;
         DB.alterar("notas", id, { valor_conferido: true }).then(() => { n.valor_conferido = true; render(true); toast("✓ Valor conferido"); }).catch(er => toast("⚠️ " + er.message)); break; }
       case "nfValor": { const i = el.closest("form") && el.closest("form").querySelector("[name=valor]"); if (i) { i.value = el.dataset.v; el.parentNode.querySelectorAll(".nf-val").forEach(x => x.classList.toggle("on", x === el)); } break; }
