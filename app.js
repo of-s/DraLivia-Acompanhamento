@@ -1649,9 +1649,10 @@
   const totalNF = n => n.valor == null || n.valor === "" ? n.valor : Number(n.valor) + (kitNF(n) ? Number(n.valor_kit) : 0);
   const dataBR = d => d ? new Date(d + (String(d).length === 10 ? "T12:00" : "")).toLocaleDateString("pt-BR") : "";
   // o que falta para a nota poder ir para o contador
+  // endereço: o relatório novo do DS só traz a cidade, então basta a cidade (CEP, rua etc. vão junto quando tiver)
   // análise da lâmina não tem consulta: a data (quando tem) é a do pagamento, e não é obrigatória para o contador emitir
   const ehAnaliseNF = n => /^an[áa]lise/i.test(n.procedimento || "");
-  const faltaNF = n => [[so(n.cpf).length === 11, "CPF"], [so(n.cep).length === 8, "CEP"], [!!n.rua, "rua"], [!!n.numero, "número"], [!!n.bairro, "bairro"], [!!n.cidade, "cidade"], [!!n.uf, "UF"], [!!n.data_consulta || ehAnaliseNF(n), "data da consulta"], [n.valor != null && n.valor !== "", "valor"],
+  const faltaNF = n => [[so(n.cpf).length === 11, "CPF"], [!!n.cidade, "cidade"], [!!n.data_consulta || ehAnaliseNF(n), "data da consulta"], [n.valor != null && n.valor !== "", "valor"],
     [!n.pagador_nome || so(n.pagador_cpf).length === 11, "CPF de quem pagou"]].filter(x => !x[0]).map(x => x[1]);
   const nfFaltam = () => S.notas.filter(n => n.status === "pendente" && faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
   const nfPendentes = () => S.notas.filter(n => n.status === "pendente" && !faltaNF(n).length).sort((a, b) => (a.pedida_em || "").localeCompare(b.pedida_em || ""));
