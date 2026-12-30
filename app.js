@@ -1691,27 +1691,29 @@
   }
   const abrirWA = h => { if (h.startsWith("whatsapp://")) location.href = h; else window.open(h, "_blank", "noopener"); };
   // paciente sem celular cadastrado: pede o número, guarda na nota (e na ficha, se estiver vazia) e abre o WhatsApp
+  // nº da nota sem o "NF" que às vezes já vem gravado ("NF 1697" → "1697"), para não aparecer "NF NF"
+  const numNF = v => String(v || "").replace(/^\s*nf\s*[nº°.:-]*\s*/i, "").replace(/\s*\/\s*nf\s*/gi, " / ");
   // mensagem com as notas já emitidas da paciente (número, o que é, data e valor)
   const rotuloNF = p => { p = p || ""; return /^an[áa]lise/i.test(p) ? "Análise de lâmina" : /^sinal/i.test(p) ? "Sinal da consulta" : /telemedicina/i.test(p) ? "Consulta on-line" : /kit/i.test(p) ? "Consulta + kit coleta" : /microsc/i.test(p) ? "Consulta + análise de lâmina" : /^consulta/i.test(p) ? "Consulta ginecológica" : /não informado/i.test(p) ? "Atendimento" : p; };
   const emitidasDaPessoa = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
     return S.notas.filter(x => x.status === "emitida" && (x.id === n.id || (n.paciente_id && x.paciente_id === n.paciente_id) || (c && so(x.cpf) === c) || norm(x.nome) === k)).sort((a, b) => refNF(a).localeCompare(refNF(b))); };
   function msgNotasEmit(arr) {
-    arr = [...arr].sort((a, b) => (parseInt(a.numero_nf) || 0) - (parseInt(b.numero_nf) || 0));
+    arr = [...arr].sort((a, b) => refNF(a).localeCompare(refNF(b)) || (parseInt(numNF(a.numero_nf)) || 0) - (parseInt(numNF(b.numero_nf)) || 0)); // pela data, da mais antiga para a mais nova
     const pns = [...new Set(arr.map(n => norm(primeiroNome(n.nome))))], pn = pns.length === 1 ? primeiroNome(arr[0].nome) : "";
-    const lin = n => `🧾 *NF ${n.numero_nf || "—"}*\n${/^an[áa]lise/i.test(n.procedimento || "") ? "🔬 " : ""}_${rotuloNF(n.procedimento)}_${n.data_consulta || totalNF(n) ? "\n" + [n.data_consulta && "📅 " + dataBR(n.data_consulta), totalNF(n) && "💳 " + reaisNF(totalNF(n))].filter(Boolean).join("\n") : ""}`;
+    const lin = n => `🧾 *NF ${numNF(n.numero_nf) || "—"}*\n${/^an[áa]lise/i.test(n.procedimento || "") ? "🔬 " : ""}_${rotuloNF(n.procedimento)}_${n.data_consulta || totalNF(n) ? "\n" + [n.data_consulta && "📅 " + dataBR(n.data_consulta), totalNF(n) && "💳 " + reaisNF(totalNF(n))].filter(Boolean).join("\n") : ""}`;
     return `Olá${pn ? ", *" + pn + "*" : ""}! 😊\n${arr.length === 1 ? "Segue a *nota fiscal* emitida" : `Seguem as *${arr.length} notas fiscais* emitidas`}${pn ? " em seu nome" : ""}:\n\n${arr.map(lin).join("\n\n")}\n\n_Qualquer dúvida, é só chamar!_`;
   }
   // emitidas: uma caixinha por pessoa, com todas as notas dela dentro
   function gruposEmit(arr) {
     const pidNome = {}; for (const n of arr) if (n.paciente_id) pidNome[norm(n.nome)] = n.paciente_id;
     const G = new Map(); for (const n of arr) { const key = n.paciente_id || pidNome[norm(n.nome)] || "n:" + norm(n.nome); if (!G.has(key)) G.set(key, []); G.get(key).push(n); }
-    return [...G.values()].map(g => g.sort((a, b) => refNF(b).localeCompare(refNF(a))));
+    return [...G.values()].map(g => g.sort((a, b) => refNF(a).localeCompare(refNF(b)) || (parseInt(numNF(a.numero_nf)) || 0) - (parseInt(numNF(b.numero_nf)) || 0))); // pela data, da mais antiga para a mais nova
   }
   function caixaEmit(g) {
     const n0 = g.find(n => n.paciente_id) || g[0], nome = (n0.paciente_id && (pac(n0.paciente_id) || {}).nome) || n0.nome, cont = ehContador();
-    const tel = g.map(telNF).find(Boolean), h = !cont && tel ? waTexto(tel, msgNotasEmit([...g].reverse())) : "", ids = g.map(n => n.id).join(",");
+    const tel = g.map(telNF).find(Boolean), h = !cont && tel ? waTexto(tel, msgNotasEmit(g)) : "", ids = g.map(n => n.id).join(",");
     return `<div class="nf-grp"><div class="nf-c-top">${av(nome)}<div class="nf-c-nm"><b>${esc(nome)}</b><small>${g.length === 1 ? "1 nota emitida" : `${g.length} notas emitidas`}</small></div><span class="nf-grp-q" title="${g.length} ${g.length === 1 ? "nota" : "notas"}">${g.length}</span></div>
-      <div class="nf-grp-l">${g.map(n => `<button class="nf-grp-i" data-action="verNota" data-id="${n.id}"><b>NF ${esc(n.numero_nf || "—")}</b><span>${esc(rotuloNF(n.procedimento))}</span><small>${n.data_consulta ? dataBR(n.data_consulta) : "sem data"}</small><em>${totalNF(n) ? reaisNF(totalNF(n)) : ""}</em></button>`).join("")}</div>
+      <div class="nf-grp-l">${g.map(n => `<button class="nf-grp-i" data-action="verNota" data-id="${n.id}"><b>NF ${esc(numNF(n.numero_nf) || "—")}</b><span>${esc(rotuloNF(n.procedimento))}</span><small>${n.data_consulta ? dataBR(n.data_consulta) : "sem data"}</small><em>${totalNF(n) ? reaisNF(totalNF(n)) : ""}</em></button>`).join("")}</div>
       ${cont ? "" : `<div class="nf-env-b nf-grp-b"><button class="btn sm" data-action="copiarIdsEmit" data-ids="${ids}">${ic("lista", "sm")}Copiar mensagem</button>${h ? `<a class="btn wa-ag sm" href="${esc(h)}" target="_blank" rel="noopener">${ic("wa", "sm")}Enviar no WhatsApp</a>` : ""}</div>`}</div>`;
   }
   // prévia do "Atualizar com a planilha": mostra o que vai mudar antes de gravar
@@ -1802,7 +1804,7 @@
     const diasDe = n => Math.floor((Date.now() - new Date(refNF(n) + "T12:00")) / D);
     const rec = arr.filter(n => diasDe(n) <= 120);
     const sinal = rec.find(n => ehSinalNF(n) && !rec.some(x => !ehSinalNF(x) && !/^an[áa]lise/i.test(x.procedimento || "") && x.data_consulta && x.data_consulta >= refNF(n)));
-    const lin = n => `<li><b>${dataBR(refNF(n))}</b> · ${esc(n.procedimento)} · ${reaisNF(totalNF(n))} · ${n.status === "emitida" ? `<span class="ok-t">NF ${esc(n.numero_nf || "")}</span>` : "pendente"}</li>`;
+    const lin = n => `<li><b>${dataBR(refNF(n))}</b> · ${esc(n.procedimento)} · ${reaisNF(totalNF(n))} · ${n.status === "emitida" ? `<span class="ok-t">NF ${esc(numNF(n.numero_nf) || "")}</span>` : "pendente"}</li>`;
     return (sinal ? `<div class="warn-nf"><b>💡 Pagou o sinal de ${reaisNF(sinal.valor)} em ${dataBR(refNF(sinal))}</b><br>Na nota da consulta, desconte o sinal: consulta + lâmina 940 → <b>740</b>; só consulta 690 → <b>490</b>.</div>` : "") +
       (rec.length ? `<div class="${rec.some(n => diasDe(n) <= 30) ? "warn-nf" : "info"}"><b>⚠️ ${rec.length === 1 ? "Já tem 1 nota recente" : `Já tem ${rec.length} notas recentes`} desta pessoa</b><ul class="nf-rec">${rec.slice(0, 5).map(lin).join("")}</ul>Confira antes de pedir de novo.</div>`
         : `<div class="info">📋 Última nota: ${dataBR(refNF(arr[0]))} · ${esc(arr[0].procedimento)} · ${reaisNF(totalNF(arr[0]))}</div>`);
@@ -1811,7 +1813,7 @@
   function notasDaPaciente(pid) {
     const arr = S.notas.filter(n => n.paciente_id === pid).sort((a, b) => refNF(b).localeCompare(refNF(a)));
     if (!arr.length) return "";
-    return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(n.numero_nf || "") : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(totalNF(n))}</span></button>`).join("")}</div>`;
+    return secT("Notas fiscais", arr.length) + `<div class="nf-hist">${arr.map(n => `<button class="nf-h" data-action="verNota" data-id="${n.id}"><b>${n.status === "emitida" ? "NF " + esc(numNF(n.numero_nf)) : faltaNF(n).length ? "Falta dados" : "Para emitir"}</b><span>${dataBR(n.data_consulta)}</span><span>${esc(n.procedimento)}</span><span>${reaisNF(totalNF(n))}</span></button>`).join("")}</div>`;
   }
   // mesma pessoa: pelo CPF; sem CPF, pela ficha ou pelo nome
   const mesmasNF = n => { const c = so(n.cpf).length === 11 ? so(n.cpf) : "", k = norm(n.nome);
@@ -1839,7 +1841,7 @@
     const cob = n.status === "pendente" ? cobradoPessoaNF(n) : null; // cobrança vale para a pessoa (a mensagem leva todas)
     const junto = agrupa && qtd > 1, ord = junto ? [...grp].sort((a, b) => refNF(a).localeCompare(refNF(b))) : null;
     const emit = n.status === "emitida", falta = emit ? [] : faltaNF(n), extra = emit || ehContador() ? [] : extrasNF(n), tom = emit ? "ok" : falta.length ? "late" : "soon";
-    const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(n.numero_nf || "")}${daPlanilhaNF(n) ? "" : " · " + dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
+    const status = emit ? `<span class="tag ok">${ic("check", "xs")}NF ${esc(numNF(n.numero_nf) || "")}${daPlanilhaNF(n) ? "" : " · " + dm(n.emitida_em)}</span>` : falta.length ? "" : tagPrazoNF(n);
     const semFicha = !n.paciente_id && !emit && !ehContador();
     return `<button class="nf-card t-${tom} ${semFicha ? "sem-ficha" : ""}" data-action="verNota" data-id="${n.id}">
       ${semFicha ? `<span class="nf-semficha">${ic("user", "xs")}Sem cadastro de paciente</span>` : ""}
@@ -1907,7 +1909,7 @@
     const falta = faltaNF(n), desc = descricaoNF(n), cont = ehContador();
     const tW = !cont && waLink(telNF(n));
     abrirModal(`<div class="sh-b">${voltarListaNF ? `<button type="button" class="btn sm nf-voltar" data-action="nfMesma" data-id="${esc(voltarListaNF)}">${ic("voltar", "sm")}Voltar para a lista</button>` : ""}<div class="nf-cab"><div class="nf-cab-n"><b>${esc(n.nome)}</b><div class="nf-cab-b"><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(n.nome)}">copiar nome</button>${tW ? `<a class="btn sm wa-preto" href="${esc(tW)}" target="_blank" rel="noopener" title="Abrir o WhatsApp da paciente, sem mensagem">${ic("wa", "sm")}WhatsApp</a>` : ""}</div></div><span>pedida ${quandoCurto(n.pedida_em)}${n.pedida_por ? " · por " + esc(primeiroNome(n.pedida_por)) : ""}</span>
-        ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(n.numero_nf || "")} ${daPlanilhaNF(n) ? "· registrada na planilha" : "emitida " + quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
+        ${n.status === "emitida" ? `<span class="tag ok">NF ${esc(numNF(n.numero_nf) || "")} ${daPlanilhaNF(n) ? "· registrada na planilha" : "emitida " + quandoCurto(n.emitida_em)}</span>` : falta.length ? `<span class="tag late">falta: ${falta.join(", ")}</span>` : tagPrazoNF(n)}</div>
       <div class="nf-sec">Tomador</div><div class="nf-box">${campoNF("Nome", n.nome)}${campoNF("CPF", fmtCPF(n.cpf))}${campoNF("Telefone", fmtTelNF(n.telefone))}${campoNF("E-mail", n.email)}${campoNF("CEP", fmtCep(n.cep || ""))}${campoNF("Endereço", enderecoNF(n))}${campoNF("Município / UF", [n.cidade, n.uf].filter(Boolean).join(" / "), false)}</div>
       <div class="nf-sec">Serviço</div><div class="nf-box">${campoNF("Cód. tributação", NF_FIXO.codigo)}${campoNF("Código NBS", NF_FIXO.nbs)}${campoNF("Local", NF_FIXO.local, false)}${campoNF("Valor", reaisNF(totalNF(n)))}${kitNF(n) ? campoNF("Consulta + kit", `${reaisNF(n.valor)} + kit ${reaisNF(n.valor_kit)}`, false) : ""}${campoNF("Data consulta", dataBR(n.data_consulta), false)}</div>
       <div class="nf-sec">Descrição do serviço</div><div class="nf-desc">${esc(desc)}<div><button type="button" class="nf-cp" data-action="copiarNF" data-v="${esc(desc)}">copiar descrição</button></div></div>
@@ -3161,7 +3163,7 @@
     if (f.dataset.form === "emitirNF") {
       const fd = new FormData(f), id = fd.get("id"), nnf = (fd.get("numero_nf") || "").toString().trim(); if (!nnf) return;
       const n = S.notas.find(x => x.id === id);
-      try { await DB.alterar("notas", id, { status: "emitida", numero_nf: nnf, emitida_em: nowISO(), emitida_por: S.eu || null }); await carregar(); fecharModal(); render(true); toast(`NF ${nnf} de ${primeiroNome(n ? n.nome : "")} registrada ✓`); }
+      try { await DB.alterar("notas", id, { status: "emitida", numero_nf: nnf, emitida_em: nowISO(), emitida_por: S.eu || null }); await carregar(); fecharModal(); render(true); toast(`NF ${numNF(nnf)} de ${primeiroNome(n ? n.nome : "")} registrada ✓`); }
       catch (er) { toast("⚠️ " + er.message); }
       return;
     }
